@@ -4,6 +4,55 @@ const rad=d=>d*Math.PI/180;
 function haversineKm(a,b){if(!a||!b||!isFinite(a.lat)||!isFinite(b.lat))return null;const R=6371,dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));}
 function parseCoords(text){if(!text)return null;const s=String(text);let m=s.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/)||s.match(/^\s*(-?\d{1,3}[.,]\d+)\s*[,;]\s*(-?\d{1,3}[.,]\d+)\s*$/);if(!m)return null;const lat=parseFloat(m[1].replace(',','.')),lng=parseFloat(m[2].replace(',','.'));return Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;}
 function routeKm(points,roadFactor){let total=0,legs=[];for(let i=1;i<points.length;i++){const d=haversineKm(points[i-1],points[i]);const km=d==null?null:d*(roadFactor||1.3);legs.push(km);if(km!=null)total+=km;}return{total,legs};}
+// Rua e número da casa a partir do endereço: é o que permite enxergar
+// "voltei para a mesma rua" — distância sozinha não enxerga isso.
+function infoRua(stop){
+ const bruto=String((stop&&(stop.enderecoBase||stop.address))||'');
+ const norm=bruto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+ let rua='',numero=null;
+ const virgula=norm.indexOf(',');
+ if(virgula>=0){
+   rua=norm.slice(0,virgula).trim();
+   const m=norm.slice(virgula+1).match(/\d+/);if(m)numero=+m[0];
+ }else{
+   const numeros=[...norm.matchAll(/\d+/g)];
+   if(numeros.length){const ultimo=numeros[numeros.length-1];numero=+ultimo[0];rua=norm.slice(0,ultimo.index).trim();}
+   else rua=norm;
+ }
+ rua=rua.replace(/^(av|avenida)\.?\s+/,'avenida ').replace(/^(r|rua)\.?\s+/,'rua ')
+   .replace(/^(trav|travessa)\.?\s+/,'travessa ').replace(/^(rod|rodovia)\.?\s+/,'rodovia ')
+   .replace(/^(estr|estrada)\.?\s+/,'estrada ').replace(/^(al|alameda)\.?\s+/,'alameda ')
+   .replace(/[.,;]+$/,'').trim();
+ if(!rua||/^[-0-9.\s]+$/.test(rua))rua='';
+ return{rua,numero};
+}
+// Agrupa paradas da mesma rua que estão perto uma da outra (trecho da rua).
+// Mesmo nome longe (outro trecho/bairro) é grupo separado: voltar lá não é
+// vai-e-volta, é outro pedaço da cidade. Sem rua identificada, grupo próprio.
+function clustersRua(stops){
+ const infos=stops.map(infoRua);
+ const pai=stops.map((_,i)=>i);
+ const raiz=i=>pai[i]===i?i:(pai[i]=raiz(pai[i]));
+ for(let i=0;i<stops.length;i++)for(let j=i+1;j<stops.length;j++){
+   if(!infos[i].rua||infos[i].rua!==infos[j].rua)continue;
+   const d=haversineKm(stops[i],stops[j]);
+   if(d!=null&&d<=0.6)pai[raiz(i)]=raiz(j);
+ }
+ return{infos,cluster:stops.map((s,i)=>infos[i].rua?raiz(i):100000+i)};
+}
+// Leitura da ordem para mostrar ao usuário: km e quantas vezes a rota
+// sai de uma rua e depois volta para ela.
+function analisarOrdem(start,stops,opts){
+ opts=opts||{};const road=opts.roadFactor||1.3;
+ const geo=(stops||[]).filter(s=>isFinite(s.lat)&&isFinite(s.lng));
+ const pts=[];if(start&&isFinite(start.lat))pts.push(start);pts.push(...geo);
+ if(opts.returnToStart&&start&&isFinite(start.lat)&&geo.length)pts.push(start);
+ const{cluster}=clustersRua(geo);
+ let revisitas=0;const vistas=new Set();let anterior=-1;
+ geo.forEach((s,i)=>{const c=cluster[i];
+   if(c!==anterior){if(vistas.has(c))revisitas++;vistas.add(c);anterior=c;}});
+ return{km:routeKm(pts,road).total,revisitasRua:revisitas,paradas:geo.length};
+}
 function optimize(start,stops,opts){
  opts=opts||{};const road=opts.roadFactor||1.3;
  const geo=stops.filter(s=>isFinite(s.lat)&&isFinite(s.lng));
@@ -17,15 +66,36 @@ function optimize(start,stops,opts){
  // RNG com semente fixa: mesmo resultado a cada toque, sem depender de sorte.
  let seed=123456789;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
  const exactLimit=opts.exactLimit??12;
- const deadline=Date.now()+(opts.timeBudgetMs??(N<30?250:1200));
+ const deadline=Date.now()+(opts.timeBudgetMs??(N<30?250:(N<=160?2500:3500)));
+ // Inteligência de rua: voltar a um trecho de rua já entregue e inverter o
+ // sentido dos números custam tempo (manobra, procura, vai-e-volta) mesmo
+ // quando o km em linha reta parece curto. Entram no custo como km
+ // equivalentes, então a busca troca um pouco de km por não voltar.
+ const{infos,cluster}=clustersRua(geo);
+ const pesoRevisita=opts.streetRevisitKm??0.15;
+ const pesoInversao=opts.streetReversalKm??0.08;
 
  // Custo de uma sequência de índices: entrada -> paradas -> saída (se houver).
- function cost(seq,entryD,exitD){
+ function costKm(seq,entryD,exitD){
    if(!seq.length)return 0;let c=entryD[seq[0]];
    for(let i=1;i<seq.length;i++)c+=D[seq[i-1]][seq[i]];
    if(exitD)c+=exitD[seq[seq.length-1]];
    return c;
  }
+ function penalidades(seq){
+   let pen=0;const vistas=new Set();let anterior=-1;
+   for(let pos=0;pos<seq.length;pos++){
+     const c=cluster[seq[pos]];
+     if(c!==anterior){if(vistas.has(c))pen+=pesoRevisita;vistas.add(c);anterior=c;}
+     if(pos>=2&&cluster[seq[pos-2]]===c&&cluster[seq[pos-1]]===c){
+       const a=infos[seq[pos-2]].numero,b=infos[seq[pos-1]].numero,d=infos[seq[pos]].numero;
+       if(a!=null&&b!=null&&d!=null&&(b-a)*(d-b)<0&&Math.abs(b-a)>=5&&Math.abs(d-b)>=5)
+         pen+=pesoInversao;
+     }
+   }
+   return pen;
+ }
+ function cost(seq,entryD,exitD){return costKm(seq,entryD,exitD)+penalidades(seq);}
  // Exato (Held-Karp) para grupo pequeno: melhor ordem garantida.
  function exactSolve(idxs,entryD,exitD){
    const n=idxs.length,size=1<<n;
@@ -66,23 +136,22 @@ function optimize(start,stops,opts){
    return seq;
  }
  // Busca local até não melhorar: 2-opt + relocar 1 parada + trocar pares.
+ // Todo movimento é julgado pelo custo completo (km + voltas de rua), não
+ // só pelo trecho mexido: é isso que desfaz o vai-e-volta na mesma rua.
  function localSearch(seqIn,entryD,exitD){
    const seq=seqIn.slice();const n=seq.length;if(n<2)return seq;
-   const before=(pos)=>pos===0?null:seq[pos-1];
-   const after=(pos)=>pos>=n-1?null:seq[pos+1];
-   const legIn=(pos,idx)=>pos===0?entryD[idx]:D[seq[pos-1]][idx];
-   const legOut=(pos,idx)=>pos>=n-1?(exitD?exitD[idx]:0):D[idx][seq[pos+1]];
+   const janela=n>350?20:(n>220?40:n);
+   let atual=cost(seq,entryD,exitD);
    let improved=true,guard=0;
-   while(improved&&guard++<60){improved=false;
+   while(improved&&guard++<40){improved=false;
+     if(Date.now()>deadline+1500)break; // teto duro: nunca travar o celular
      // 2-opt
      for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){
-       const a=seq[i],b=seq[j];
-       const oldC=legIn(i,a)+legOut(j,b),newC=legIn(i,b)+legOut(j,a);
-       if(newC+1e-9<oldC){let l=i,r=j;while(l<r){const t=seq[l];seq[l]=seq[r];seq[r]=t;l++;r--;}improved=true;}
+       const cand=seq.slice();let l=i,r=j;
+       while(l<r){const t=cand[l];cand[l]=cand[r];cand[r]=t;l++;r--;}
+       const c=cost(cand,entryD,exitD);
+       if(c+1e-9<atual){seq.splice(0,n,...cand);atual=c;improved=true;}
      }
-     // relocar uma parada / trocar pares: custo completo do candidato (sem fórmula de delta)
-     const janela=n>350?20:(n>220?40:n);
-     let atual=cost(seq,entryD,exitD);
      for(let i=0;i<n;i++)for(let pos=Math.max(0,i-janela);pos<Math.min(n,i+janela+1);pos++){
        if(pos===i)continue;
        const cand=seq.slice();const idx=cand.splice(i,1)[0];cand.splice(pos,0,idx);
@@ -97,18 +166,85 @@ function optimize(start,stops,opts){
    }
    return seq;
  }
+ // Ordem dentro do trecho de rua: pelo número da casa (sentido único);
+ // sem número, pela posição ao longo do eixo principal do trecho.
+ function ordenarTrecho(idxs){
+   if(idxs.length<2)return idxs.slice();
+   const cx=idxs.reduce((a,i)=>a+geo[i].lng,0)/idxs.length;
+   const cy=idxs.reduce((a,i)=>a+geo[i].lat,0)/idxs.length;
+   const kx=Math.cos(rad(cy));
+   let sxx=0,syy=0,sxy=0;
+   for(const i of idxs){const x=(geo[i].lng-cx)*kx,y=geo[i].lat-cy;sxx+=x*x;syy+=y*y;sxy+=x*y;}
+   const ang=0.5*Math.atan2(2*sxy,sxx-syy),ux=Math.cos(ang),uy=Math.sin(ang);
+   const proj=i=>((geo[i].lng-cx)*kx)*ux+(geo[i].lat-cy)*uy;
+   const comNumero=idxs.filter(i=>infos[i].numero!=null);
+   if(comNumero.length>=Math.ceil(idxs.length*0.6)){
+     const nums=comNumero.map(i=>infos[i].numero);
+     const minN=Math.min(...nums),maxN=Math.max(...nums);
+     const ps=idxs.map(proj),minP=Math.min(...ps),maxP=Math.max(...ps);
+     const chave=i=>infos[i].numero!=null?infos[i].numero
+       :(maxP>minP?minN+(proj(i)-minP)/(maxP-minP)*(maxN-minN):minN);
+     return idxs.slice().sort((a,b)=>chave(a)-chave(b)||proj(a)-proj(b));
+   }
+   return idxs.slice().sort((a,b)=>proj(a)-proj(b));
+ }
+ // Construção por rua: cada trecho de rua é entregue de uma vez, em sentido
+ // único, e os trechos são ligados pelo ponto mais perto (sem cruzar a área).
+ function streetSolve(idxs,entryPt){
+   const porTrecho=new Map();
+   for(const i of idxs){const c=cluster[i];
+     if(!porTrecho.has(c))porTrecho.set(c,[]);porTrecho.get(c).push(i);}
+   const trechos=[...porTrecho.values()].map(ordenarTrecho);
+   const seq=[];let atualPt=entryPt;
+   while(trechos.length){
+     let bt=0,bRev=false,bd=Infinity;
+     trechos.forEach((t,ti)=>{
+       const d1=haversineKm(atualPt,geo[t[0]]),d2=haversineKm(atualPt,geo[t[t.length-1]]);
+       if(d1<bd){bd=d1;bt=ti;bRev=false;}
+       if(d2<bd){bd=d2;bt=ti;bRev=true;}
+     });
+     const trecho=trechos.splice(bt,1)[0];
+     const ordenado=bRev?trecho.slice().reverse():trecho;
+     seq.push(...ordenado);atualPt=geo[ordenado[ordenado.length-1]];
+   }
+   return seq;
+ }
+ // Varredura por setor: gira em torno do centro da área a partir da entrada,
+ // entregando setor por setor em vez de cruzar a área de um lado para outro.
+ function sweepSolve(idxs,entryPt,sentido){
+   const cx=idxs.reduce((a,i)=>a+geo[i].lng,0)/idxs.length;
+   const cy=idxs.reduce((a,i)=>a+geo[i].lat,0)/idxs.length;
+   const kx=Math.cos(rad(cy));
+   const angulo=p=>Math.atan2(p.lat-cy,(p.lng-cx)*kx);
+   const inicio=angulo(entryPt);
+   const volta=a=>{let d=(a-inicio)*sentido;while(d<0)d+=2*Math.PI;while(d>=2*Math.PI)d-=2*Math.PI;return d;};
+   return idxs.slice().sort((a,b)=>volta(angulo(geo[a]))-volta(angulo(geo[b]))
+     ||haversineKm(entryPt,geo[a])-haversineKm(entryPt,geo[b]));
+ }
  function solveGroup(idxs,entryPt,exitPt){
    if(!idxs.length)return[];
    const entryD=geo.map((_,i)=>distPt(entryPt,i));
    const exitD=exitPt?geo.map((_,i)=>distPt(exitPt,i)):null;
-   if(idxs.length<=exactLimit)return exactSolve(idxs,entryD,exitD);
-   const candidates=[nnSolve(idxs,entryD)];
+   const porRua=streetSolve(idxs,entryPt);
+   if(idxs.length<=exactLimit){
+     // Grupo pequeno: exato de km disputando com a ordem por rua pelo custo
+     // completo (sem rua identificada, o exato continua sendo o melhor).
+     const exato=exactSolve(idxs,entryD,exitD);
+     return cost(porRua,entryD,exitD)+1e-9<cost(exato,entryD,exitD)?porRua:exato;
+   }
+   const candidates=[nnSolve(idxs,entryD),porRua,
+     sweepSolve(idxs,entryPt,1),sweepSolve(idxs,entryPt,-1)];
    if(idxs.length<=160)candidates.push(cheapestInsertion(idxs,entryD,exitD));
    // NN começando pela parada mais longe da entrada (outra forma de varrer a área)
    let far=idxs[0];for(const i of idxs)if(entryD[i]>entryD[far])far=i;
    candidates.push(nnSolve(idxs,entryD,far));
    let best=idxs.slice(),bestCost=cost(idxs,entryD,exitD); // nunca pior que a ordem atual
-   for(const cand of candidates){
+   // Refina as construções mais promissoras (a por rua sempre entra).
+   const promissoras=candidates
+     .map(cand=>({cand,c:cost(cand,entryD,exitD)}))
+     .sort((a,b)=>a.c-b.c).slice(0,3).map(x=>x.cand);
+   if(!promissoras.includes(porRua))promissoras.push(porRua);
+   for(const cand of promissoras){
      const seq=localSearch(cand,entryD,exitD),c=cost(seq,entryD,exitD);
      if(c<bestCost){bestCost=c;best=seq;}
    }
@@ -325,5 +461,5 @@ function parseImport(text){
 }
 function fmtKm(km){if(km==null||!isFinite(km))return'—';return km<1?Math.round(km*1000)+' m':km.toFixed(km<10?2:1).replace('.',',')+' km';}
 function fmtMin(min){if(!isFinite(min))return'—';min=Math.round(min);if(min<60)return min+' min';return Math.floor(min/60)+'h'+String(min%60).padStart(2,'0');}
-return{haversineKm,parseCoords,routeKm,optimize,summarize,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin};
+return{haversineKm,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin};
 });

@@ -8,11 +8,15 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 
 - **Sem limite de paradas**: importa a lista do dia inteira (colar, CSV/TXT ou digitar uma a uma),
   inclusive 51–100+ paradas, e otimiza todas — nada fica de fora por plano.
-- **Otimização da ordem**: busca forte para não perder tempo — ordem exata garantida em grupo
-  de até 12 paradas; acima disso, várias construções + 2-opt/relocação/troca + perturbações
-  reotimizadas, respeitando prioridade (alta → normal → baixa), contando a volta ao ponto de
-  partida quando ligada e nunca pior que a ordem atual. Ao otimizar, mostra a economia de km
-  e de minutos. Parada sem ponto localizado fica no fim, sinalizada.
+- **Otimização da ordem**: busca forte para não perder tempo indo e voltando — ela enxerga a
+  rua e o número da casa de cada parada: voltar a um trecho de rua já entregue e inverter o
+  sentido dos números custam no cálculo, cada trecho de rua é entregue de uma vez em sentido
+  único e a área é varrida por setor, sem cruzar de um lado para outro. Ordem exata garantida
+  em grupo de até 12 paradas; acima disso, várias construções (por rua, por setor, vizinho
+  mais próximo, inserção mais barata) + 2-opt/relocação/troca + perturbações reotimizadas,
+  respeitando prioridade (alta → normal → baixa), contando a volta ao ponto de partida quando
+  ligada e nunca pior que a ordem atual. Ao otimizar, mostra a economia de km/minutos e as
+  voltas à mesma rua antes → depois. Parada sem ponto localizado fica no fim, sinalizada.
 - **Km e tempo**: km total estimado, já percorrido, que falta, tempo que falta e chegada estimada,
   recalculando ao marcar entregue/não entregue. Km real pelo GPS com "Iniciar percurso".
 - **Mostrar no mapa**: mapa da rota inteira (base OpenStreetMap, escuro no tema escuro)

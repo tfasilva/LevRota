@@ -100,5 +100,36 @@ t('mapeamento manual: qualquer planilha, usuário indica as colunas',()=>{
   assert.strictEqual(R.parseImportRows(rows,{}),null);});
 
 
+t('rua e número lidos do endereço',()=>{
+  assert.deepStrictEqual(R.infoRua({enderecoBase:'Rua das Flores, 123, portaria'}),{rua:'rua das flores',numero:123});
+  assert.deepStrictEqual(R.infoRua({address:'Av. Brasil, 900, Centro'}),{rua:'avenida brasil',numero:900});
+  assert.strictEqual(R.infoRua({address:'-20.44, -54.64'}).rua,'');});
+t('não volta para a mesma rua: ruas paralelas entregues de uma vez',()=>{
+  // Duas ruas paralelas com casas desencontradas: pela distância em linha
+  // reta o tentador é ziguezaguear entre elas; o certo é fechar uma rua
+  // em sentido único e só então passar para a outra.
+  const paradas=[];
+  for(let i=0;i<10;i++)paradas.push({id:'A'+i,enderecoBase:'Rua Alfa, '+(100+i*100),
+    lat:-20.44,lng:-54.64+i*0.0009,priority:1,status:'pendente',packages:1});
+  for(let i=0;i<10;i++)paradas.push({id:'B'+i,enderecoBase:'Rua Beta, '+(150+i*100),
+    lat:-20.4393,lng:-54.63955+i*0.0009,priority:1,status:'pendente',packages:1});
+  const o=R.optimize({lat:-20.44,lng:-54.641},paradas,{});
+  assert.strictEqual(o.length,20);assert.strictEqual(new Set(o.map(x=>x.id)).size,20);
+  const leitura=R.analisarOrdem({lat:-20.44,lng:-54.641},o,{});
+  assert.ok(leitura.revisitasRua<=1,'revisitas='+leitura.revisitasRua);
+  for(const letra of ['A','B']){
+    const nums=o.filter(x=>x.id[0]===letra).map(x=>R.infoRua(x).numero);
+    const sobe=nums.every((n,i)=>i===0||n>nums[i-1]);
+    const desce=nums.every((n,i)=>i===0||n<nums[i-1]);
+    assert.ok(sobe||desce,letra+' fora de sentido único: '+nums.join(','));}});
+t('mesma rua longe é outro trecho, não conta como volta',()=>{
+  const seq=[
+    {enderecoBase:'Rua Alfa, 100',lat:-20.44,lng:-54.64},
+    {enderecoBase:'Rua Beta, 100',lat:-20.445,lng:-54.645},
+    {enderecoBase:'Rua Alfa, 9000',lat:-20.47,lng:-54.67}];
+  assert.strictEqual(R.analisarOrdem(start,seq,{}).revisitasRua,0);
+  const perto=[seq[0],seq[1],{enderecoBase:'Rua Alfa, 200',lat:-20.4405,lng:-54.6405}];
+  assert.strictEqual(R.analisarOrdem(start,perto,{}).revisitasRua,1);});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
