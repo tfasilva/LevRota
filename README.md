@@ -31,7 +31,7 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   colunas (letra, título e exemplos) e o usuário indica onde está cada
   informação (endereço, bairro, cidade, CEP, código, Stop, sequência,
   latitude/longitude, nome, telefone, pacotes, janela, observação); colunas
-  conhecidas vêm pré-selecionadas para conferir/ajustar. Cada linha/pacote
+  conhecidas vêm pré-selecionadas para conferir/ajustar, e o mapeamento indicado fica salvo neste aparelho: na próxima planilha do mesmo formato ele já vem preenchido do jeito que o usuário indicou. Cada linha/pacote
   vira **uma parada** (o `Stop` pode juntar casas diferentes), na ordem da
   `Sequence`, com código para busca/etiqueta/localizador, endereço com
   bairro/cidade/CEP e **latitude/longitude da planilha**. No mapa, pacotes no

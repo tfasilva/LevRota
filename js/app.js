@@ -474,7 +474,11 @@ function letraColuna(j){let l='';j++;while(j>0){const r=(j-1)%26;l=String.fromCh
 function abrirMapeamento(rows,nomeArquivo){
   const detectado=RotaCore.detectarColunas(rows);
   if(!detectado||rows.length<2){toast('Não achei paradas nesse arquivo — confira a planilha.');return;}
-  mapeamentoPendente={rows,nomeArquivo,headerIdx:detectado.headerIdx};
+  // Mesmo formato de planilha de novo: reaproveita o mapeamento que ele já indicou.
+  const assinatura=detectado.cabecalhos.join('|');
+  try{const salvo=JSON.parse(localStorage.getItem('levrota-mapeamento-'+assinatura)||'null');
+    if(salvo)detectado.mapa=salvo;}catch(_){}
+  mapeamentoPendente={rows,nomeArquivo,headerIdx:detectado.headerIdx,assinatura};
   const totalColunas=Math.max(...rows.map(r=>Array.isArray(r)?r.length:0));
   $('mapeamentoCampos').innerHTML=CAMPOS_MAPEAMENTO.map(([campo,pergunta])=>{
     const opcoes=['<option value="">Não tenho essa informação</option>'];
@@ -498,6 +502,7 @@ $('btnConfirmarMapeamento').onclick=()=>{
     if(sel.value!=='')mapa[sel.dataset.campoMapeamento]=+sel.value;});
   const r=RotaCore.parseImportRows(mapeamentoPendente.rows,mapa);
   if(!r||!r.paradas.length){toast('Indique a coluna do endereço (ou latitude e longitude) para importar.');return;}
+  try{localStorage.setItem('levrota-mapeamento-'+mapeamentoPendente.assinatura,JSON.stringify(mapa));}catch(_){}
   const nome=mapeamentoPendente.nomeArquivo;mapeamentoPendente=null;
   $('painelMapeamento').classList.add('oculto');
   adicionarParadas(r.paradas,'arquivo '+nome,r);
