@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261227-levrota-controle-usuarios">
+<link rel="stylesheet" href="css/app.css?v=20261227-levrota-menu-lateral">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -30,33 +30,65 @@
 <section class="inicio" aria-label="Tela inicial do LevRota">
   <div class="inicio-alca" aria-hidden="true"></div>
   <header class="topo inicio-topo">
+    <button id="btnMenu" class="icone inicio-icone inicio-menu-btn" title="Menu" aria-label="Abrir menu lateral" aria-expanded="false" aria-controls="menuLateral">☰</button>
     <button id="btnUsuarioAtual" class="marca inicio-marca inicio-usuario" title="Gerenciar usuários" aria-label="Gerenciar usuários">
       <span class="logo inicio-avatar" id="usuarioAvatar" aria-hidden="true">🧭</span>
       <span class="inicio-usuario-texto"><strong id="usuarioNome">LevRota</strong><small id="dataHoje"></small></span>
       <span aria-hidden="true">⌄</span>
     </button>
-    <div class="topo-acoes">
-      <span class="inicio-selo">Sem mensalidade</span>
-      <button id="btnTema" class="icone inicio-icone" title="Tema claro/escuro" aria-label="Alternar tema claro e escuro">🌙</button>
-      <button id="btnInstalar" class="icone inicio-icone oculto" title="Instalar aplicativo" aria-label="Instalar aplicativo">⬇️</button>
-    </div>
   </header>
-  <div class="inicio-oferta">
-    <span class="inicio-oferta-icone" aria-hidden="true">🎁</span>
-    <p><strong>Sem limite de paradas</strong><small>Otimize a rota inteira do dia, sem plano pago.</small></p>
-    <button id="btnInicioImportar" class="btn inicio-oferta-btn">Importar lista</button>
-  </div>
 </section>
 
 <section class="inicio-acoes" aria-label="Ações principais">
   <div class="inicio-botoes">
-    <button id="btnInicioAjustes" class="btn inicio-btn-ajustes">⚙️ Ajustes</button>
+    <button id="btnInicioImportar" class="btn inicio-btn-ajustes">📋 Importar lista</button>
     <button id="btnNovaRota" class="btn primario inicio-btn-nova"><span aria-hidden="true">＋</span> Nova rota</button>
   </div>
   <p id="inicioEstado" class="inicio-estado">Toque em “Nova rota” para criar uma rota e adicionar suas paradas.</p>
 </section>
 
-<section class="painel usuarios oculto" id="painelUsuarios" aria-label="Gerenciador de usuários">
+<div id="menuFundo" class="menu-fundo oculto"></div>
+<aside id="menuLateral" class="menu-lateral" aria-label="Menu lateral do LevRota" aria-hidden="true">
+  <div class="menu-cab">
+    <span class="logo inicio-avatar" aria-hidden="true">🧭</span>
+    <span class="menu-cab-texto"><strong id="menuUsuarioNome">LevRota</strong><small>Sem mensalidade · sem limite de paradas</small></span>
+    <button id="btnFecharMenu" class="icone" aria-label="Fechar menu lateral">✕</button>
+  </div>
+  <nav class="menu-itens" aria-label="Detalhes e configurações">
+    <button class="menu-item" data-vista="inicio" data-titulo="Início">🏠 <span>Início</span></button>
+    <button class="menu-item" data-vista="dashboard" data-titulo="📊 Dashboard e relatórios">📊 <span>Dashboard e relatórios</span></button>
+    <button class="menu-item" data-vista="adicionar" data-titulo="➕ Adicionar paradas">➕ <span>Adicionar / importar paradas</span></button>
+    <button class="menu-item" data-vista="partida" data-titulo="📍 Ponto de partida">📍 <span>Ponto de partida e GPS</span></button>
+    <button class="menu-item" data-acao="mapa">🗺️ <span>Mostrar no mapa</span></button>
+    <button class="menu-item" data-vista="acoes" data-titulo="🧭 Ações da rota">🧭 <span>Ações da rota</span></button>
+    <button class="menu-item" data-vista="usuarios" data-titulo="👥 Usuários">👥 <span>Gerenciador de usuários</span></button>
+    <button class="menu-item" id="btnInicioAjustes">⚙️ <span>Configurações</span></button>
+    <button class="menu-item" id="btnTema" title="Tema claro/escuro" aria-label="Alternar tema claro e escuro">🌙 <span>Tema escuro</span></button>
+    <button class="menu-item oculto" id="btnInstalar" title="Instalar aplicativo" aria-label="Instalar aplicativo">⬇️ <span>Instalar aplicativo</span></button>
+    <button class="menu-item" data-acao="bloquear">🔒 <span>Bloquear agora</span></button>
+  </nav>
+  <p class="menu-rodape">A primeira página fica só com o essencial do dia. Dashboard, relatórios, configurações e os demais detalhes ficam aqui no menu ☰.</p>
+</aside>
+<div id="vistaBarra" class="vista-barra oculto">
+  <button id="btnVoltarInicio" class="btn">← Início</button>
+  <strong id="vistaTitulo"></strong>
+</div>
+
+
+<section class="painel vista-detalhe oculto" id="painelDashboard" data-vista-nome="dashboard" aria-label="Dashboard e relatórios">
+  <h2>📊 Dashboard e relatórios</h2>
+  <p class="muted">Resumo completo da rota de hoje. Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️ Configurações).</p>
+  <div class="cards" id="dashboardCards"></div>
+  <div id="dashboardDetalhe" class="dashboard-detalhe"></div>
+  <div class="linha">
+    <button class="btn primario" data-atalho="btnCompartilhar">💬 Resumo no WhatsApp</button>
+    <button class="btn" data-atalho="btnExportarCsv">📊 Exportar CSV</button>
+    <button class="btn" data-atalho="btnImprimir">🖨️ Imprimir relatório</button>
+    <button class="btn" data-atalho="btnBackup">💾 Backup (JSON)</button>
+  </div>
+</section>
+
+<section class="painel usuarios vista-detalhe oculto" data-vista-nome="usuarios" id="painelUsuarios" aria-label="Gerenciador de usuários">
   <div class="linha entre">
     <h2>👥 Gerenciador de usuários</h2>
     <button id="btnFecharUsuarios" class="icone" aria-label="Fechar gerenciador de usuários">✕</button>
@@ -82,11 +114,10 @@
   </div>
 </section>
 
-<section class="cards" id="cardsResumo"></section>
-<div class="progresso"><div id="barraProgresso"></div></div>
-<p class="aviso-estimativa">Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️). O GPS quem faz é o Waze/Maps, aberto em cada parada.</p>
+<section class="cards vista-inicio" id="cardsResumo"></section>
+<div class="progresso vista-inicio"><div id="barraProgresso"></div></div>
 
-<section class="painel">
+<section class="painel vista-detalhe oculto" id="painelPartida" data-vista-nome="partida">
   <h2>📍 Ponto de partida</h2>
   <div class="linha">
     <input id="partida" type="text" placeholder="Endereço de partida (ou use o GPS)" autocomplete="off">
@@ -100,7 +131,7 @@
   </div>
 </section>
 
-<section class="painel" id="painelAdicionar">
+<section class="painel vista-detalhe oculto" id="painelAdicionar" data-vista-nome="adicionar">
   <h2>➕ Adicionar paradas <span class="muted" id="contadorParadas"></span></h2>
   <div class="grade-form">
     <input id="fEndereco" type="text" placeholder="Endereço completo (rua, nº, bairro, cidade)" autocomplete="off">
@@ -134,12 +165,17 @@
   </details>
 </section>
 
-<section class="painel acoes-rota">
+<section class="painel acoes-rota vista-inicio" aria-label="Ações essenciais da rota">
   <button id="btnOtimizar" class="btn primario grande">✨ Otimizar rota (melhor ordem)</button>
-  <button id="btnGeocodificar" class="btn grande">🗺️ Localizar endereços sem ponto</button>
   <button id="btnMostrarMapa" class="btn grande">🗺️ Mostrar no mapa</button>
+</section>
+
+<section class="painel acoes-rota vista-detalhe oculto" id="painelAcoes" data-vista-nome="acoes" aria-label="Ações da rota">
+  <h2>🧭 Ações da rota</h2>
+  <button id="btnGeocodificar" class="btn grande">🗺️ Localizar endereços sem ponto</button>
   <button id="btnMapsTudo" class="btn grande">🧭 Abrir rota no Maps</button>
   <button id="btnCompartilhar" class="btn grande">💬 Resumo no WhatsApp</button>
+  <p class="aviso-estimativa">Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️ Configurações, no menu ☰). O GPS quem faz é o Waze/Maps, aberto em cada parada.</p>
 </section>
 
 <section class="painel mapa-painel" id="mapaPainel">
@@ -167,7 +203,7 @@
   </div>
 </section>
 
-<section class="painel">
+<section class="painel vista-inicio" id="painelParadas">
   <div class="linha entre">
     <h2>🚚 Paradas do dia</h2>
     <select id="filtro">
@@ -180,7 +216,7 @@
   <p id="listaVazia" class="muted">Nenhuma parada ainda. Adicione ou importe a lista do dia — pode passar de 100 paradas, sem limite e sem mensalidade.</p>
 </section>
 
-<section class="painel" id="painelAjustes">
+<section class="painel vista-detalhe oculto" id="painelAjustes" data-vista-nome="ajustes">
   <details id="ajustesDetalhes">
     <summary>⚙️ Ajustes da estimativa e do dia</summary>
     <div class="grade-form">
@@ -215,8 +251,8 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/rota-core.js?v=20261227-levrota-controle-usuarios"></script>
-<script src="js/mapa.js?v=20261227-levrota-controle-usuarios"></script>
-<script src="js/app.js?v=20261227-levrota-controle-usuarios"></script>
+<script src="js/rota-core.js?v=20261227-levrota-menu-lateral"></script>
+<script src="js/mapa.js?v=20261227-levrota-menu-lateral"></script>
+<script src="js/app.js?v=20261227-levrota-menu-lateral"></script>
 </body>
 </html>

@@ -1,0 +1,40 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');
+const html=fs.readFileSync(path.join(raiz,'index.html'),'utf8');
+const css=fs.readFileSync(path.join(raiz,'css/app.css'),'utf8');
+const app=fs.readFileSync(path.join(raiz,'js/app.js'),'utf8');
+let total=0,passando=0;
+function teste(nome,fn){total++;try{fn();passando++;console.log('ok -',nome);}catch(e){console.error('falhou -',nome,e.message);process.exitCode=1;}}
+teste('primeira pagina objetiva: menu, importar, nova rota, otimizar, mapa e paradas',()=>{
+ for(const id of ['btnMenu','btnInicioImportar','btnNovaRota','btnOtimizar','btnMostrarMapa','listaParadas','cardsResumo'])
+  assert(html.includes('id="'+id+'"'),id);
+ assert(html.includes('☰'));
+ // detalhes nao ficam soltos na primeira pagina: nascem ocultos como vista
+ for(const vista of ['dashboard','adicionar','partida','acoes','usuarios','ajustes'])
+  assert(html.includes('vista-detalhe oculto')&&html.includes('data-vista-nome="'+vista+'"'),vista);
+});
+teste('menu lateral tem dashboard/relatorios, configuracoes e demais detalhes',()=>{
+ for(const trecho of ['menuLateral','menuFundo','btnFecharMenu','Dashboard e relatórios','Configurações',
+  'Adicionar / importar paradas','Ponto de partida e GPS','Mostrar no mapa','Ações da rota',
+  'Gerenciador de usuários','Bloquear agora','btnInicioAjustes','btnTema','btnInstalar'])
+  assert(html.includes(trecho),trecho);
+});
+teste('abrir item do menu mostra so aquela parte e volta ao inicio',()=>{
+ for(const trecho of ['function abrirMenu','function fecharMenu','function abrirVista','btnVoltarInicio',
+  "abrirVista('inicio')","querySelectorAll('.menu-item[data-vista]')","querySelectorAll('.vista-inicio,.inicio-acoes')"])
+  assert(app.includes(trecho),trecho);
+ assert(css.includes('.menu-lateral{')&&css.includes('.menu-lateral.aberto{transform:translateX(0)}'));
+ assert(css.includes('body.menu-aberto{overflow:hidden}'));
+});
+teste('dashboard com relatorios ligado aos dados reais da rota',()=>{
+ for(const trecho of ['painelDashboard','dashboardCards','dashboardDetalhe','function renderDashboard',
+  'data-atalho="btnCompartilhar"','data-atalho="btnExportarCsv"','data-atalho="btnImprimir"','data-atalho="btnBackup"'])
+  assert((html+app).includes(trecho),trecho);
+ assert(app.includes('renderDashboard(r);'));
+});
+teste('mapa fora da primeira pagina, abrindo em tela cheia',()=>{
+ assert(css.includes('.mapa-painel{display:none}')&&css.includes('.mapa-painel.tela-cheia{display:flex}'));
+ assert(app.includes("btn.dataset.acao==='mapa'"));
+});
+console.log(`menu-lateral: ${passando}/${total} passando`);
