@@ -150,7 +150,7 @@
   </div>
   <details id="importarDetalhes">
     <summary>📋 Importar lista (colar, Excel, CSV, ODS ou arquivo) — sem limite de paradas</summary>
-    <p class="muted">Arquivo de rota em Excel/CSV/ODS: reconhece as colunas <code>AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City, Zipcode/Postal code, Latitude, Longitude</code> — cada <code>Stop</code> vira uma parada com todos os pacotes/códigos dela e o ponto do mapa já vem da planilha. Também aceita colar <code>Nome; Endereço; Telefone; Pacotes</code>, endereço puro ou coordenadas.</p>
+    <p class="muted">Arquivo de rota em Excel/CSV/ODS: reconhece as colunas <code>AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City, Zipcode/Postal code, Latitude, Longitude</code> — ao abrir, você indica em qual coluna está cada informação (endereço, bairro, cidade, CEP, código do pacote, Stop, sequência, latitude/longitude…) — as colunas conhecidas já vêm pré-selecionadas para conferir, e serve para qualquer planilha, não só um modelo. Cada linha/pacote vira uma parada, na ordem da sequência, com o ponto do mapa da planilha. Também aceita colar <code>Nome; Endereço; Telefone; Pacotes</code>, endereço puro ou coordenadas.</p>
     <textarea id="importTexto" rows="6" placeholder="Cole aqui a lista de entregas do dia…"></textarea>
     <div class="linha">
       <button id="btnImportar" class="btn primario">Importar colado</button>
@@ -163,6 +163,15 @@
     <video id="camera" class="oculto" playsinline muted></video>
     <small id="importInfo" class="muted"></small>
   </details>
+  <div id="painelMapeamento" class="mapeamento oculto">
+    <h3>🗂️ Importar planilha — onde está cada informação?</h3>
+    <p class="muted">Confira a coluna de cada informação (letra, título e exemplos da planilha). O que a planilha não tiver, deixe em “Não tenho essa informação”. Só o endereço é obrigatório (ou latitude e longitude).</p>
+    <div id="mapeamentoCampos"></div>
+    <div class="linha">
+      <button id="btnConfirmarMapeamento" class="btn primario">✅ Importar paradas</button>
+      <button id="btnCancelarMapeamento" class="btn">Cancelar</button>
+    </div>
+  </div>
 </section>
 
 <section class="painel acoes-rota vista-inicio" aria-label="Ações essenciais da rota">

@@ -233,3 +233,7 @@ body.menu-aberto{overflow:hidden}
 .mapa-painel{display:none}
 .mapa-painel.tela-cheia{display:flex}
 @media print{.menu-lateral,.menu-fundo,.vista-barra{display:none!important}}
+/* mapeamento manual de colunas da planilha */
+.mapeamento{margin-top:14px;border:1px solid var(--borda,#ccc);border-radius:14px;padding:14px}
+.campo-mapeamento{display:block;margin:10px 0;font-weight:600}
+.campo-mapeamento select{display:block;width:100%;margin-top:6px;padding:12px;border-radius:10px;font-size:1rem}

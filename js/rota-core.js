@@ -154,7 +154,7 @@ function optimize(start,stops,opts){
  return solved.flat().map(i=>geo[i]).concat(noGeo);
 }
 function summarize(start,stops,settings,now){
- settings=settings||{};const road=settings.roadFactor||1.3,speed=settings.speedKmh||28,stopMin=settings.stopMinutes??3;
+ settings=settings||{};const road=settings.roadFactor||1.3,speed=settings.speedKmh||28,stopMin=settings.stopMinutes??2;
  const pts=[];if(start&&isFinite(start.lat))pts.push(start);
  const geoStops=stops.filter(s=>isFinite(s.lat)&&isFinite(s.lng));
  pts.push(...geoStops);
@@ -190,18 +190,29 @@ const ALIASES_IMPORTACAO={
  window:['janela','horario','window','prazo'],
  note:['observacao','obs','note','complemento']};
 function numeroImportacao(v){if(v==null||v==='')return null;const n=parseFloat(String(v).trim().replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:null;}
-function parseImportRows(rows){
+// Detecção só para pré-preencher o mapeamento: quem decide a coluna de cada
+// informação é o usuário, conferindo título e exemplos (como nos prints).
+function detectarColunas(rows){
  if(!Array.isArray(rows))return null;
- let headerIdx=-1,mapa=null;
  for(let i=0;i<Math.min(rows.length,8);i++){
    const row=Array.isArray(rows[i])?rows[i]:[];const m={};
    row.forEach((celula,j)=>{const h=normCabecalho(celula);
      for(const campo of Object.keys(ALIASES_IMPORTACAO))
        if(m[campo]==null&&ALIASES_IMPORTACAO[campo].includes(h))m[campo]=j;});
-   // Planilha estruturada: endereço (ou coordenadas) + pelo menos mais um campo conhecido.
-   if((m.address!=null||(m.lat!=null&&m.lng!=null))&&Object.keys(m).length>=2){headerIdx=i;mapa=m;break;}
+   if((m.address!=null||(m.lat!=null&&m.lng!=null))&&Object.keys(m).length>=2)
+     return{headerIdx:i,mapa:m,cabecalhos:row.map(v=>String(v??'').trim())};
  }
- if(headerIdx<0)return null;
+ // Sem cabeçalho conhecido: primeira linha vira título para mapear na mão.
+ const primeira=Array.isArray(rows[0])?rows[0]:[];
+ return primeira.length?{headerIdx:0,mapa:{},cabecalhos:primeira.map(v=>String(v??'').trim())}:null;
+}
+function parseImportRows(rows,mapaManual){
+ if(!Array.isArray(rows))return null;
+ const detectado=detectarColunas(rows);
+ if(!detectado)return null;
+ const headerIdx=detectado.headerIdx;
+ const mapa=mapaManual?{...mapaManual}:detectado.mapa;
+ if(mapa.address==null&&!(mapa.lat!=null&&mapa.lng!=null))return null;
  const valor=(row,campo)=>mapa[campo]==null?'':String(row[mapa[campo]]??'').trim();
  const registros=[];
  for(let i=headerIdx+1;i<rows.length;i++){
@@ -219,38 +230,22 @@ function parseImportRows(rows){
      window:valor(row,'window'),note:valor(row,'note'),ordemArquivo:i});
  }
  if(!registros.length)return{paradas:[],pacotes:0,rotaId:''};
+ // Ordem do arquivo/Sequence, como a lista "não otimizada" do aplicativo:
+ // cada linha (pacote) é uma parada. O Stop do arquivo pode juntar casas
+ // diferentes, então agrupar por ele marcaria entregue em endereço errado.
  registros.sort((a,b)=>{
-   const sa=numeroImportacao(a.stop),sb=numeroImportacao(b.stop);
-   if(sa!=null&&sb!=null&&sa!==sb)return sa-sb;
    const qa=a.sequence??a.ordemArquivo,qb=b.sequence??b.ordemArquivo;
    return qa-qb||a.ordemArquivo-b.ordemArquivo;});
- // Stop = parada física; cada linha é um pacote/pedido dentro dela.
- const grupos=new Map();
- registros.forEach((r,idx)=>{
-   const chave=r.stop!==''?'stop:'+r.rotaId+'|'+r.stop:'linha:'+idx;
-   if(!grupos.has(chave))grupos.set(chave,[]);
-   grupos.get(chave).push(r);});
- const paradas=[...grupos.values()].map(grupo=>{
-   const rep=grupo[0];
-   const comPonto=grupo.find(r=>r.lat!=null&&r.lng!=null)||rep;
-   const partesEndereco=[rep.destino,rep.bairro,rep.city,rep.zip].filter(Boolean);
-   const codes=[...new Set(grupo.map(r=>r.code).filter(Boolean))];
-   const enderecosPedidos=[...new Set(grupo.map(r=>r.destino).filter(Boolean))];
-   const notes=[rep.note];
-   if(enderecosPedidos.length>1)notes.push('Pedidos nesta parada: '+grupo.map(r=>
-     (r.sequence!=null?'#'+r.sequence+' ':'')+(r.code?r.code+' — ':'')+r.destino).join(' · '));
-   return{
-     name:grupo.find(r=>r.name)?.name||'',
-     address:partesEndereco.join(', ')||(comPonto.lat+','+comPonto.lng),
-     phone:grupo.find(r=>r.phone)?.phone||'',
-     packages:grupo.reduce((a,r)=>a+r.packages,0),
-     code:codes[0]||'',codes,
-     pedidos:grupo.map(r=>({code:r.code,sequence:r.sequence,address:r.destino,
-       bairro:r.bairro,city:r.city,zip:r.zip,lat:r.lat,lng:r.lng})),
-     paradaOriginal:rep.stop,sequencias:grupo.map(r=>r.sequence).filter(v=>v!=null),
-     rotaId:rep.rotaId,window:grupo.find(r=>r.window)?.window||'',
-     note:notes.filter(Boolean).join(' · '),lat:comPonto.lat,lng:comPonto.lng};
- });
+ const paradas=registros.map(r=>({
+   name:r.name,
+   address:[r.destino,r.bairro,r.city,r.zip].filter(Boolean).join(', ')||(r.lat+','+r.lng),
+   enderecoBase:r.destino,bairro:r.bairro,cidade:r.city,cep:r.zip,
+   phone:r.phone,packages:r.packages,
+   code:r.code,codes:r.code?[r.code]:[],
+   pedidos:[{code:r.code,sequence:r.sequence,address:r.destino,
+     bairro:r.bairro,city:r.city,zip:r.zip,lat:r.lat,lng:r.lng}],
+   paradaOriginal:r.stop,sequencias:r.sequence!=null?[r.sequence]:[],
+   rotaId:r.rotaId,window:r.window,note:r.note,lat:r.lat,lng:r.lng}));
  return{paradas,pacotes:registros.reduce((a,r)=>a+r.packages,0),
    rotaId:[...new Set(registros.map(r=>r.rotaId).filter(Boolean))].join(', ')};
 }
@@ -330,5 +325,5 @@ function parseImport(text){
 }
 function fmtKm(km){if(km==null||!isFinite(km))return'—';return km<1?Math.round(km*1000)+' m':km.toFixed(km<10?2:1).replace('.',',')+' km';}
 function fmtMin(min){if(!isFinite(min))return'—';min=Math.round(min);if(min<60)return min+' min';return Math.floor(min/60)+'h'+String(min%60).padStart(2,'0');}
-return{haversineKm,parseCoords,routeKm,optimize,summarize,parseImport,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin};
+return{haversineKm,parseCoords,routeKm,optimize,summarize,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin};
 });

@@ -4,7 +4,7 @@ const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
 function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},paradas:[],percorridoGpsKm:0,
- cfg:{velocidade:28,paradaMin:3,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,navegador:'waze',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
+ cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,navegador:'waze',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
  m.historico=e.historico||{};m.rotasSalvas=e.rotasSalvas||{};return m;}
@@ -134,9 +134,9 @@ function renderLista(r){
     const li=document.createElement('li');li.className='parada '+p.status;
     const links=linksParada(p);
     li.innerHTML=`<div class="cab"><div class="num">${i+1}</div><div>
-      <div class="end">${esc(p.address)}</div>
+      <div class="end">${esc(p.enderecoBase||p.address)}</div>${(p.bairro||p.cidade||p.cep)?'<div class="meta">'+esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))+'</div>':''}
       <div class="meta">${selo} ${p.name?'· 👤 '+esc(p.name):''} · 📦 ${p.packages||1} · ${prio}
-      ${p.tipo==='coleta'?'· 🔙 Coleta':'· 📦 Entrega'}${p.carregado?' · ✅ Carregado':''}${p.window?'· 🕐 '+esc(p.window):''}${etaPorId[p.id]?'· 🏁 Chegada est. '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${alertaJanela(p,etaPorId[p.id])}${p.paradaOriginal?'· 📍 Parada original '+esc(p.paradaOriginal):''}${codigosParada(p).length?'<br>🏷️ '+codigosParada(p).map(esc).join(' · '):''}
+      ${p.tipo==='coleta'?'· 🔙 Coleta':'· 📦 Entrega'}${p.carregado?' · ✅ Carregado':''}${p.window?'· 🕐 '+esc(p.window):''}${etaPorId[p.id]?'· 🏁 Chegada est. '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${alertaJanela(p,etaPorId[p.id])}${p.paradaOriginal?'· 📍 Stop '+esc(p.paradaOriginal):''}${p.sequencias&&p.sequencias.length?'· #'+esc(p.sequencias.join(',')):''}${codigosParada(p).length?'<br>🏷️ '+codigosParada(p).map(esc).join(' · '):''}
       ${leg!=null?'· 🚗 '+RotaCore.fmtKm(leg)+' da anterior':''}
       ${!temPonto(p)?'<br>⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.':''}
       ${p.note?'<br>📝 '+esc(p.note):''}${p.doneAt?'<br>🕐 '+esc(p.doneAt):''}${p.recebedor?'<br>✍️ Recebido por: '+esc(p.recebedor):''}${p.motivoFalha?'<br>⚠️ Motivo: '+esc(p.motivoFalha):''}${p.foto?'<br><img src="'+p.foto+'" alt="Comprovante" style="max-width:160px;border-radius:10px">':''}</div></div></div>
@@ -171,7 +171,7 @@ function renderHistorico(){
 function alertaJanela(p,eta){if(!eta||!p.window)return'';const m=String(p.window).match(/(\d{1,2})[:h](\d{2})?/);if(!m)return'';
   const limite=new Date(eta);limite.setHours(+m[1],+(m[2]||0),0,0);
   return eta>limite?' <span class="selo erro">⚠️ Atraso estimado</span>':'';}
-function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',codes:[],pedidos:[],paradaOriginal:'',sequencias:[],rotaId:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:'',foto:''},d);}
+function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',codes:[],pedidos:[],paradaOriginal:'',sequencias:[],rotaId:'',enderecoBase:'',bairro:'',cidade:'',cep:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:'',foto:''},d);}
 async function adicionarParadas(lista,origem,resumoImportacao){
   const codigosExistentes=new Set(estado.paradas.flatMap(codigosParada).map(c=>c.toLowerCase()));
   const pacotesRepetidos=lista.reduce((a,p)=>a+codigosParada(p).filter(c=>codigosExistentes.has(c.toLowerCase())).length,0);
@@ -428,7 +428,7 @@ async function lerZipTexto(arquivo,filtro){
   return saida;
 }
 function decodificarXml(v){const t=document.createElement('textarea');t.innerHTML=String(v??'');return t.value;}
-async function importarPlanilha(arquivo){
+async function lerPlanilhaRows(arquivo){
   const nome=arquivo.name.toLowerCase();
   if(nome.endsWith('.xlsx')){
     const partes=await lerZipTexto(arquivo,n=>n.startsWith('xl/')&&(n.endsWith('.xml')||n.endsWith('.rels')));
@@ -440,11 +440,7 @@ async function importarPlanilha(arquivo){
       .find(m=>new RegExp('\\bId="'+rid+'"').test(m[1]));
       const alvo=rel&&(rel[1].match(/\bTarget="([^"]+)"/)||[])[1];
       if(alvo)caminhoAba=alvo.startsWith('/')?alvo.slice(1):(alvo.startsWith('xl/')?alvo:'xl/'+alvo.replace(/^\.\//,''));}
-    const rows=RotaCore.parseXlsxRows(partes['xl/sharedStrings.xml']||'',partes[caminhoAba]||'');
-    const estruturado=RotaCore.parseImportRows(rows);
-    if(estruturado)return estruturado;
-    const paradas=RotaCore.parseImport(rows.map(r=>r.join(';')).join('\n'));
-    return{paradas,pacotes:paradas.reduce((a,p)=>a+(+p.packages||1),0),rotaId:''};
+    return RotaCore.parseXlsxRows(partes['xl/sharedStrings.xml']||'',partes[caminhoAba]||'');
   }
   if(nome.endsWith('.ods')){
     const partes=await lerZipTexto(arquivo,['content.xml']);
@@ -457,16 +453,58 @@ async function importarPlanilha(arquivo){
         for(let k=0;k<repetidas;k++)row.push(val);
       }
       return row;}).filter(r=>r.some(v=>String(v).trim()!==''));
-    const estruturado=RotaCore.parseImportRows(rows);
-    if(estruturado)return estruturado;
-    const paradas=RotaCore.parseImport(rows.map(r=>r.join(';')).join('\n'));
-    return{paradas,pacotes:paradas.reduce((a,p)=>a+(+p.packages||1),0),rotaId:''};
+    return rows;
   }
-  return RotaCore.parseImportDetalhado(await arquivo.text());
+  return RotaCore.parseCsvRows(await arquivo.text());
 }
+// Mapeamento manual da planilha: mostra todas as colunas (letra, título e
+// exemplos) e o usuário indica onde está cada informação. As colunas
+// conhecidas já vêm pré-selecionadas só para conferir/ajustar.
+const CAMPOS_MAPEAMENTO=[
+ ['address','Onde está o endereço da parada? *'],['bairro','Onde está o bairro?'],
+ ['city','Onde está a cidade?'],['zip','Onde está o CEP?'],
+ ['code','Onde está o código do pacote (etiqueta)?'],['stop','Onde está o número da parada (Stop)?'],
+ ['sequence','Onde está a sequência (Sequence)?'],['lat','Onde está a latitude?'],
+ ['lng','Onde está a longitude?'],['name','Onde está o nome de quem vai receber?'],
+ ['phone','Onde está o telefone de quem vai receber?'],['packages','Onde está a quantidade de pacotes?'],
+ ['window','Onde está o horário/janela da parada?'],['note','Onde estão as observações da parada?'],
+ ['rotaId','Onde está o código da rota (AT ID)?']];
+let mapeamentoPendente=null;
+function letraColuna(j){let l='';j++;while(j>0){const r=(j-1)%26;l=String.fromCharCode(65+r)+l;j=Math.floor((j-1)/26);}return l;}
+function abrirMapeamento(rows,nomeArquivo){
+  const detectado=RotaCore.detectarColunas(rows);
+  if(!detectado||rows.length<2){toast('Não achei paradas nesse arquivo — confira a planilha.');return;}
+  mapeamentoPendente={rows,nomeArquivo,headerIdx:detectado.headerIdx};
+  const totalColunas=Math.max(...rows.map(r=>Array.isArray(r)?r.length:0));
+  $('mapeamentoCampos').innerHTML=CAMPOS_MAPEAMENTO.map(([campo,pergunta])=>{
+    const opcoes=['<option value="">Não tenho essa informação</option>'];
+    for(let j=0;j<totalColunas;j++){
+      const titulo=detectado.cabecalhos[j]||('Coluna '+letraColuna(j));
+      const exemplos=rows.slice(detectado.headerIdx+1).map(r=>String((r||[])[j]??'').trim())
+        .filter(Boolean).slice(0,2).join(' · ');
+      opcoes.push(`<option value="${j}"${detectado.mapa[campo]===j?' selected':''}>${letraColuna(j)} · ${esc(titulo)}${exemplos?' — '+esc(exemplos.slice(0,60)):''}</option>`);
+    }
+    return `<label class="campo-mapeamento">${esc(pergunta)}<select data-campo-mapeamento="${campo}">${opcoes.join('')}</select></label>`;
+  }).join('');
+  $('painelMapeamento').classList.remove('oculto');
+  $('painelMapeamento').scrollIntoView({behavior:'smooth',block:'start'});
+  toast('Confira onde está cada informação e toque em Importar paradas.');
+}
+$('btnCancelarMapeamento').onclick=()=>{mapeamentoPendente=null;$('painelMapeamento').classList.add('oculto');};
+$('btnConfirmarMapeamento').onclick=()=>{
+  if(!mapeamentoPendente)return;
+  const mapa={};
+  document.querySelectorAll('[data-campo-mapeamento]').forEach(sel=>{
+    if(sel.value!=='')mapa[sel.dataset.campoMapeamento]=+sel.value;});
+  const r=RotaCore.parseImportRows(mapeamentoPendente.rows,mapa);
+  if(!r||!r.paradas.length){toast('Indique a coluna do endereço (ou latitude e longitude) para importar.');return;}
+  const nome=mapeamentoPendente.nomeArquivo;mapeamentoPendente=null;
+  $('painelMapeamento').classList.add('oculto');
+  adicionarParadas(r.paradas,'arquivo '+nome,r);
+};
 $('importArquivo').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{const r=await importarPlanilha(f);adicionarParadas(r.paradas,'arquivo '+f.name,r);}
+  try{abrirMapeamento(await lerPlanilhaRows(f),f.name);}
   catch(_){toast('Não consegui ler esse arquivo — tente CSV ou cole a lista.');}
   e.target.value='';
 };

@@ -103,12 +103,19 @@
       const t=paraTela(estado.partida.lat,estado.partida.lng);
       pins+=`<button class="mapa-pin partida" style="left:${t.x}px;top:${t.y}px" title="Ponto de partida" aria-label="Ponto de partida">🏠</button>`;
     }
+    // Mesmo ponto com vários pacotes: pin "+N" (N a mais), como no aplicativo.
+    const mesmoPonto={};
+    paradas.forEach(p=>{if(temPonto(p)){const k=p.lat.toFixed(6)+','+p.lng.toFixed(6);
+      (mesmoPonto[k]=mesmoPonto[k]||[]).push(p);}});
     paradas.forEach((p,i)=>{
       if(!temPonto(p))return;
       if(filtroMapa!=='todas'&&p.status!==filtroMapa)return;
       const t=paraTela(p.lat,p.lng);
       if(t.x<-60||t.y<-60||t.x>r.width+60||t.y>r.height+60)return;
-      const rotulo=p.status==='entregue'?'✓':p.status==='falhou'?'✕':String(i+1);
+      const grupo=mesmoPonto[p.lat.toFixed(6)+','+p.lng.toFixed(6)]||[];
+      const extras=grupo.filter(x=>x.status==='pendente').length-1;
+      const rotulo=p.status==='entregue'?'✓':p.status==='falhou'?'✕'
+        :(extras>0&&p.id!==selecionadaId&&grupo.find(x=>x.status==='pendente')===p?'+'+extras:String(i+1));
       pins+=`<button class="mapa-pin ${p.status}${p.id===selecionadaId?' selecionada':''}"
         data-pin="${p.id}" style="left:${t.x}px;top:${t.y}px;z-index:${p.status==='pendente'?30:20}"
         aria-label="Parada ${i+1}: ${esc(p.address)}"><span>${rotulo}</span></button>`;
