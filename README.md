@@ -1,0 +1,82 @@
+# LevRota 🧭
+
+Planejador de rotas de entrega próprio, feito para o celular, sem limite de paradas e sem mensalidade.
+Aplicativo web instalável (PWA): abre pelo navegador, adiciona à tela inicial e funciona offline
+depois da primeira abertura. Os dados ficam só no aparelho (navegador), com backup em JSON.
+
+## O que faz
+
+- **Sem limite de paradas**: importa a lista do dia inteira (colar, CSV/TXT ou digitar uma a uma),
+  inclusive 51–100+ paradas, e otimiza todas — nada fica de fora por plano.
+- **Otimização da ordem**: vizinho mais próximo + melhoria 2-opt, respeitando prioridade
+  (alta → normal → baixa). Parada sem ponto localizado fica no fim, sinalizada.
+- **Km e tempo**: km total estimado, já percorrido, que falta, tempo que falta e chegada estimada,
+  recalculando ao marcar entregue/não entregue. Km real pelo GPS com "Iniciar percurso".
+- **Mostrar no mapa**: mapa da rota inteira (base OpenStreetMap, escuro no tema escuro)
+  com pin numerado por parada na ordem, ✓ cinza nas entregues, ✕ vermelha nas não
+  entregues, 🏠 na partida, linha ligando a rota, arrastar/pinça para zoom, tela cheia,
+  botão ◎ de GPS, filtro Todas/Pendentes/Entregues/Não entregues e card da parada ao
+  tocar no pin (Waze/Maps/Ver na lista). Serve para verificar no mapa se alguma parada
+  ficou fora do caminho antes de sair. Precisa de internet para desenhar as ruas;
+  os pins e a lista funcionam offline.
+- **Navegação**: cada parada abre no Waze ou Google Maps; botão abre a rota no Maps
+  (o Maps aceita 10 paradas por vez — abra de novo para as próximas).
+- **Controle de pacotes**: quantidade por parada, total do dia e entregues.
+- **Etiqueta/código**: lê código de barras/QR pela câmera (quando o navegador suporta) e
+  avisa se a etiqueta já está na rota; sem suporte, digita o código.
+- **Cliente**: nome, telefone com botão WhatsApp, janela de horário e observação por parada.
+- **Diferenciais dos similares pesquisados** (Spoke/Circuit, Optiroute, Routific — funções,
+  sem copiar marca/visual): adicionar por voz, entregas × coletas separadas, chegada estimada
+  por parada com alerta de atraso da janela, pausa/descanso programada, mover parada para
+  "ser a próxima", comprovante de entrega (foto + quem recebeu + motivo de não entrega),
+  aviso ao cliente no WhatsApp com chegada estimada, localizador de pacote, marcar carregado
+  ao escanear a etiqueta, detecção de endereço duplicado na importação, modelo de planilha,
+  importação Excel/ODS, rotas salvas reutilizáveis e custo estimado de combustível.
+- **Ajustes**: velocidade média, tempo por parada, fator de rua, voltar à partida,
+  cidade padrão, pausa programada, combustível/consumo, navegador padrão (Waze ou
+  Maps primeiro), evitar pedágios/balsas no Maps, vibrar ao entregar e manter a
+  tela ligada durante a rota.
+- **Tela inicial**: usuário atual, selo sem mensalidade, card sem limite de paradas,
+  botões **⚙️ Ajustes** e **＋ Nova rota** e estado da rota de hoje.
+- **Acesso controlado**: no primeiro acesso cria o administrador com senha
+  obrigatória; depois, tela de bloqueio pede usuário + senha, bloqueia após
+  15 minutos sem uso ou pelo botão **🔒 Bloquear agora**, e trava por 1 minuto
+  após 5 senhas erradas. Senha guardada só como hash com sal (PBKDF2).
+- **Gerenciador de usuários**: só o administrador cria (sempre com senha), edita,
+  redefine senha, exclui, exporta e importa usuários. Motorista só usa a própria
+  rota e troca a própria senha. Cada usuário tem rota, ajustes, histórico e rotas
+  salvas separados neste aparelho; os dados antigos são migrados para o
+  administrador sem apagar a rota. Compartilhar é exportar/importar o usuário;
+  controle em nuvem/sincronização entre aparelhos exige servidor e conta.
+- **Dia a dia**: busca/filtro, subir/descer manual, resumo no WhatsApp, exportar CSV,
+  imprimir, backup/restaurar, histórico dos dias encerrados, tema claro/escuro.
+
+## Como usar no celular
+
+1. Abra o endereço do GitHub Pages deste repositório no Chrome do celular.
+2. Menu ⋮ → **Adicionar à tela inicial / Instalar aplicativo**.
+3. Toque no usuário no topo para criar/trocar usuários, se for compartilhar o aparelho.
+4. Defina o ponto de partida (🎯 Meu GPS), importe as paradas, toque em **✨ Otimizar rota**.
+5. Em cada parada: **Waze/Maps** para navegar e **✅ Entreguei** ao concluir.
+
+## O que os similares têm e o LevRota não promete
+
+Navegação interna passo a passo, mapa de ruas offline completo, trânsito em tempo real na
+otimização, rastreamento ao vivo para uma central/equipe e notificações automáticas por
+SMS/e-mail exigem aplicativo nativo/servidor pago. No LevRota o GPS é o Waze/Maps de cada
+parada (que já tem trânsito), e o aviso ao cliente sai pelo WhatsApp com um toque.
+
+## Honestidade das estimativas
+
+Km e tempo são **estimativas**: distância em linha reta entre os pontos × fator de rua
+(ajustável, padrão 1,30) e velocidade média ajustável. Não é o km exato do trajeto nem
+considera trânsito — para isso o Waze/Maps de cada parada manda. O **km pelo GPS** é o
+percorrido real medido pelo aparelho enquanto o percurso está iniciado.
+Endereços são localizados pelo serviço gratuito OpenStreetMap/Nominatim (precisa de internet
+nessa etapa; o resto funciona offline). Confira sempre o ponto antes de sair: endereço
+ambíguo pode cair no lugar errado — a parada sinaliza quando não tem ponto.
+
+## Publicação
+
+GitHub Pages a partir da branch `main` (workflow `.github/workflows/pages.yml`).
+Se o Pages ainda não estiver ligado: Settings → Pages → Source: **GitHub Actions**.
