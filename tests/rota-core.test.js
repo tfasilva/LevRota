@@ -35,5 +35,29 @@ t('coordena de link do Maps',()=>{
   assert.deepStrictEqual(R.parseCoords('https://maps/@-20.4428,-54.6464,17z'),{lat:-20.4428,lng:-54.6464});});
 t('formatos km e tempo',()=>{
   assert.strictEqual(R.fmtKm(0.45),'450 m');assert.strictEqual(R.fmtMin(75),'1h15');});
+
+t('grupo pequeno: ordem exata igual à força bruta (com e sem volta)',()=>{
+  let seed=42;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+  const paradas=Array.from({length:8},(_,i)=>({id:String(i),lat:-20.44+(rnd()-.5)*.2,lng:-54.64+(rnd()-.5)*.2,priority:1,status:'pendente',packages:1}));
+  const brute=ret=>{let best=Infinity;const a=paradas.slice();
+    (function perm(l){if(l===a.length){const pts=[start,...a];if(ret)pts.push(start);
+      best=Math.min(best,R.routeKm(pts,1.3).total);return;}
+      for(let i=l;i<a.length;i++){[a[l],a[i]]=[a[i],a[l]];perm(l+1);[a[l],a[i]]=[a[i],a[l]];}})(0);
+    return best;};
+  for(const ret of [false,true]){
+    const o=R.optimize(start,paradas,{returnToStart:ret});
+    const pts=[start,...o];if(ret)pts.push(start);
+    assert.ok(Math.abs(R.routeKm(pts,1.3).total-brute(ret))<1e-9,'volta='+ret);
+  }});
+t('nunca pior que a ordem atual e respeita prioridade com volta',()=>{
+  let seed=99;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+  const paradas=Array.from({length:60},(_,i)=>({id:String(i),lat:-20.44+(rnd()-.5)*.25,lng:-54.64+(rnd()-.5)*.25,
+    priority:i<5?0:1,status:'pendente',packages:1}));
+  const antes=R.routeKm([start,...paradas,start],1.3).total;
+  const o=R.optimize(start,paradas,{returnToStart:true});
+  assert.strictEqual(new Set(o.map(x=>x.id)).size,60);
+  assert.ok(o.slice(0,5).every(x=>x.priority===0),'alta primeiro');
+  assert.ok(R.routeKm([start,...o,start],1.3).total<antes,'melhorou');});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
