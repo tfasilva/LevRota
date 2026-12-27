@@ -47,6 +47,10 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('ocu
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const temPonto=p=>p&&isFinite(p.lat)&&isFinite(p.lng);
+function codigosParada(p){const lista=[...(p.codes||[]),p.code,...(p.pedidos||[]).map(x=>x.code)].filter(Boolean);
+ return [...new Set(lista)];}
+function textoBuscaParada(p){return [p.address,p.name,p.paradaOriginal,p.rotaId,...codigosParada(p),
+ ...(p.pedidos||[]).flatMap(x=>[x.address,x.bairro,x.city,x.zip])].filter(Boolean).join(' ').toLowerCase();}
 
 async function geocodificar(endereco){
   const coords=RotaCore.parseCoords(endereco);if(coords)return coords;
@@ -122,7 +126,7 @@ function renderLista(r){
     if(filtro==='entrega'||filtro==='coleta'){if((p.tipo||'entrega')!==filtro)return;}
     else if(filtro==='nao-carregado'){if(p.carregado||p.status!=='pendente')return;}
     else if(filtro!=='todas'&&p.status!==filtro)return;
-    if(busca&&!(p.address+' '+(p.name||'')+' '+(p.code||'')).toLowerCase().includes(busca))return;
+    if(busca&&!textoBuscaParada(p).includes(busca))return;
     visiveis++;
     const leg=r.legs&&temPonto(estado.partida)?r.legs[estado.paradas.slice(0,i+1).filter(temPonto).length-1]:null;
     const selo=p.status==='entregue'?'<span class="selo ok">✅ Entregue</span>':p.status==='falhou'?'<span class="selo erro">✕ Não entregue</span>':'<span class="selo pend">⏳ Pendente</span>';
@@ -132,7 +136,7 @@ function renderLista(r){
     li.innerHTML=`<div class="cab"><div class="num">${i+1}</div><div>
       <div class="end">${esc(p.address)}</div>
       <div class="meta">${selo} ${p.name?'· 👤 '+esc(p.name):''} · 📦 ${p.packages||1} · ${prio}
-      ${p.tipo==='coleta'?'· 🔙 Coleta':'· 📦 Entrega'}${p.carregado?' · ✅ Carregado':''}${p.window?'· 🕐 '+esc(p.window):''}${etaPorId[p.id]?'· 🏁 Chegada est. '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${alertaJanela(p,etaPorId[p.id])}${p.code?'· 🏷️ '+esc(p.code):''}
+      ${p.tipo==='coleta'?'· 🔙 Coleta':'· 📦 Entrega'}${p.carregado?' · ✅ Carregado':''}${p.window?'· 🕐 '+esc(p.window):''}${etaPorId[p.id]?'· 🏁 Chegada est. '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${alertaJanela(p,etaPorId[p.id])}${p.paradaOriginal?'· 📍 Parada original '+esc(p.paradaOriginal):''}${codigosParada(p).length?'<br>🏷️ '+codigosParada(p).map(esc).join(' · '):''}
       ${leg!=null?'· 🚗 '+RotaCore.fmtKm(leg)+' da anterior':''}
       ${!temPonto(p)?'<br>⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.':''}
       ${p.note?'<br>📝 '+esc(p.note):''}${p.doneAt?'<br>🕐 '+esc(p.doneAt):''}${p.recebedor?'<br>✍️ Recebido por: '+esc(p.recebedor):''}${p.motivoFalha?'<br>⚠️ Motivo: '+esc(p.motivoFalha):''}${p.foto?'<br><img src="'+p.foto+'" alt="Comprovante" style="max-width:160px;border-radius:10px">':''}</div></div></div>
@@ -167,15 +171,22 @@ function renderHistorico(){
 function alertaJanela(p,eta){if(!eta||!p.window)return'';const m=String(p.window).match(/(\d{1,2})[:h](\d{2})?/);if(!m)return'';
   const limite=new Date(eta);limite.setHours(+m[1],+(m[2]||0),0,0);
   return eta>limite?' <span class="selo erro">⚠️ Atraso estimado</span>':'';}
-function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:'',foto:''},d);}
-async function adicionarParadas(lista,origem){
-  const existentes=new Set(estado.paradas.map(p=>p.address.trim().toLowerCase()));
-  const duplicadas=lista.filter(p=>p.address&&existentes.has(p.address.trim().toLowerCase()));
-  if(duplicadas.length&&!confirm(duplicadas.length+' endereço(s) já estão na rota. Adicionar mesmo assim?'))return;
+function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',codes:[],pedidos:[],paradaOriginal:'',sequencias:[],rotaId:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:'',foto:''},d);}
+async function adicionarParadas(lista,origem,resumoImportacao){
+  const codigosExistentes=new Set(estado.paradas.flatMap(codigosParada).map(c=>c.toLowerCase()));
+  const pacotesRepetidos=lista.reduce((a,p)=>a+codigosParada(p).filter(c=>codigosExistentes.has(c.toLowerCase())).length,0);
+  const enderecosExistentes=new Set(estado.paradas.map(p=>p.address.trim().toLowerCase()));
+  const enderecosRepetidos=lista.filter(p=>p.address&&enderecosExistentes.has(p.address.trim().toLowerCase())).length;
+  if(pacotesRepetidos&&!confirm(pacotesRepetidos+' pacote(s) deste arquivo já estão na rota (mesmo código). Adicionar mesmo assim?'))return;
+  if(!pacotesRepetidos&&enderecosRepetidos&&!confirm(enderecosRepetidos+' endereço(s) já estão na rota. Adicionar mesmo assim?'))return;
   const novas=lista.filter(p=>p.address).map(novaParada);
   if(!novas.length){toast('Nada para adicionar — confira o endereço/lista.');return;}
   estado.paradas.push(...novas);render();
-  toast(`✅ ${novas.length} parada(s) adicionada(s) (${origem}). Total do dia: ${estado.paradas.length}.`);
+  const pacotes=resumoImportacao?.pacotes??novas.reduce((a,p)=>a+(+p.packages||1),0);
+  const totalPacotes=estado.paradas.reduce((a,p)=>a+(+p.packages||1),0);
+  const info=`✅ ${novas.length} parada(s) · ${pacotes} pacote(s) importado(s)${resumoImportacao?.rotaId?' · rota '+resumoImportacao.rotaId:''}. Total do dia: ${estado.paradas.length} parada(s) · ${totalPacotes} pacote(s).`;
+  const el=$('importInfo');if(el)el.textContent=info;
+  toast(info);
   localizarSemPonto(novas);
 }
 async function localizarSemPonto(alvo){
@@ -198,9 +209,7 @@ $('btnAdicionar').onclick=()=>{
   ['fEndereco','fNome','fTelefone','fJanela','fObs'].forEach(id=>$(id).value='');$('fPacotes').value=1;$('fEndereco').focus();
 };
 $('fEndereco').addEventListener('keydown',e=>{if(e.key==='Enter')$('btnAdicionar').click();});
-$('btnImportar').onclick=()=>{adicionarParadas(RotaCore.parseImport($('importTexto').value),'lista colada');$('importTexto').value='';};
-$('importArquivo').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  adicionarParadas(RotaCore.parseImport(await f.text()),'arquivo '+f.name);e.target.value='';};
+$('btnImportar').onclick=()=>{const r=RotaCore.parseImportDetalhado($('importTexto').value);adicionarParadas(r.paradas,'lista colada',r);$('importTexto').value='';};
 
 $('btnPartida').onclick=async()=>{
   const label=$('partida').value.trim();if(!label){toast('Digite o endereço de partida ou use o GPS.');return;}
@@ -316,7 +325,7 @@ $('btnEtiqueta').onclick=async()=>{
   }catch(_){toast('Câmera não liberada — permita o acesso ou digite o código.');}
 };
 function tratarCodigo(code){
-  const existente=estado.paradas.find(p=>p.code===code);
+  const existente=estado.paradas.find(p=>codigosParada(p).some(c=>c.toLowerCase()===String(code).toLowerCase()));
   if(existente){existente.carregado=true;render();toast('🏷️ Pacote localizado e marcado carregado: '+existente.address);return;}
   const address=prompt('Código '+code+' lido. Qual o endereço desta entrega?');
   if(address)adicionarParadas([{address,code}],'etiqueta');
@@ -338,10 +347,10 @@ $('restaurarArquivo').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     estado=Object.assign(padrao(),dados);render();toast('♻️ Backup restaurado.');}
   catch(_){toast('Arquivo de backup inválido.');}e.target.value='';};
 $('btnExportarCsv').onclick=()=>{
-  const linhas=[['Ordem','Endereco','Nome','Telefone','Pacotes','Prioridade','Janela','Codigo','Situacao','Km da anterior'].join(';')];
+  const linhas=[['Ordem','Parada original','Rota','Endereco','Nome','Telefone','Pacotes','Prioridade','Janela','Codigos','Situacao','Km da anterior'].join(';')];
   const r=resumo();
   estado.paradas.forEach((p,i)=>{const leg=r.legs&&temPonto(estado.partida)?r.legs[estado.paradas.slice(0,i+1).filter(temPonto).length-1]:null;
-    linhas.push([i+1,p.address,p.name||'',p.phone||'',p.packages||1,['Alta','Normal','Baixa'][p.priority??1],p.window||'',p.code||'',p.status,leg==null?'':leg.toFixed(2).replace('.',',')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));});
+    linhas.push([i+1,p.paradaOriginal||'',p.rotaId||'',p.address,p.name||'',p.phone||'',p.packages||1,['Alta','Normal','Baixa'][p.priority??1],p.window||'',codigosParada(p).join(' | '),p.status,leg==null?'':leg.toFixed(2).replace('.',',')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));});
   baixar('levrota-'+estado.data.replace(/\//g,'-')+'.csv','\ufeff'+linhas.join('\n'),'text/csv');
 };
 $('btnImprimir').onclick=()=>window.print();
@@ -355,7 +364,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261227-levrota-rota-otimizada').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261227-levrota-importacao-rota').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -372,7 +381,7 @@ $('btnModelo').onclick=()=>baixar('levrota-modelo.csv',
 $('btnLocalizarPacote').onclick=()=>{
   const termo=(prompt('Código da etiqueta ou nome/endereço do pacote:')||'').trim().toLowerCase();
   if(!termo)return;
-  const i=estado.paradas.findIndex(p=>(p.code||'').toLowerCase()===termo||(p.address+' '+(p.name||'')).toLowerCase().includes(termo));
+  const i=estado.paradas.findIndex(p=>codigosParada(p).some(c=>c.toLowerCase()===termo)||textoBuscaParada(p).includes(termo));
   if(i<0){toast('🔦 Pacote não encontrado na rota de hoje.');return;}
   $('busca').value='';$('filtro').value='todas';render();
   const el=$('listaParadas').children[i];
@@ -396,16 +405,17 @@ $('rotasSalvas').onclick=e=>{
   estado.data=hoje();render();toast('🗂️ Rota carregada — paradas reabertas para hoje.');
 };
 // Importação Excel (.xlsx) e ODS sem biblioteca: lê o zip e extrai as células
-async function lerZipTexto(arquivo,nomes){
+async function lerZipTexto(arquivo,filtro){
   const buf=new Uint8Array(await arquivo.arrayBuffer());const dv=new DataView(buf.buffer);
   const saida={};
+  const quer=nome=>Array.isArray(filtro)?filtro.includes(nome):filtro(nome);
   for(let i=0;i<buf.length-30;i++){
     if(dv.getUint32(i,true)!==0x04034b50)continue;
     const metodo=dv.getUint16(i+8,true),tamComp=dv.getUint32(i+18,true);
     const tamNome=dv.getUint16(i+26,true),tamExtra=dv.getUint16(i+28,true);
     const nome=new TextDecoder().decode(buf.slice(i+30,i+30+tamNome));
     const inicio=i+30+tamNome+tamExtra;
-    if(nomes.includes(nome)){
+    if(quer(nome)){
       const dados=buf.slice(inicio,inicio+tamComp);
       if(metodo===0)saida[nome]=new TextDecoder().decode(dados);
       else if(metodo===8&&window.DecompressionStream){
@@ -417,27 +427,46 @@ async function lerZipTexto(arquivo,nomes){
   }
   return saida;
 }
+function decodificarXml(v){const t=document.createElement('textarea');t.innerHTML=String(v??'');return t.value;}
 async function importarPlanilha(arquivo){
   const nome=arquivo.name.toLowerCase();
   if(nome.endsWith('.xlsx')){
-    const partes=await lerZipTexto(arquivo,['xl/sharedStrings.xml','xl/worksheets/sheet1.xml']);
-    const textos=[...(partes['xl/sharedStrings.xml']||'').matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(m=>m[1]);
-    const linhas=[...(partes['xl/worksheets/sheet1.xml']||'').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map(m=>
-      [...m[1].matchAll(/<c[^>]*(?:t="s")?[^>]*>(?:<v>([^<]*)<\/v>)?/g)].map(c=>{
-        const v=c[1]??'';return /t="s"/.test(c[0])?(textos[+v]??''):v;}).join(';'));
-    return RotaCore.parseImport(linhas.join('\n'));
+    const partes=await lerZipTexto(arquivo,n=>n.startsWith('xl/')&&(n.endsWith('.xml')||n.endsWith('.rels')));
+    // Primeira aba de verdade (nem sempre é sheet1.xml): workbook + relacionamentos.
+    let caminhoAba='xl/worksheets/sheet1.xml';
+    const wb=partes['xl/workbook.xml']||'',rels=partes['xl/_rels/workbook.xml.rels']||'';
+    const rid=(wb.match(/<sheet\b[^>]*\br:id="([^"]+)"/)||[])[1];
+    if(rid){const rel=[...rels.matchAll(/<Relationship\b([^>]*)\/>/g)]
+      .find(m=>new RegExp('\\bId="'+rid+'"').test(m[1]));
+      const alvo=rel&&(rel[1].match(/\bTarget="([^"]+)"/)||[])[1];
+      if(alvo)caminhoAba=alvo.startsWith('/')?alvo.slice(1):(alvo.startsWith('xl/')?alvo:'xl/'+alvo.replace(/^\.\//,''));}
+    const rows=RotaCore.parseXlsxRows(partes['xl/sharedStrings.xml']||'',partes[caminhoAba]||'');
+    const estruturado=RotaCore.parseImportRows(rows);
+    if(estruturado)return estruturado;
+    const paradas=RotaCore.parseImport(rows.map(r=>r.join(';')).join('\n'));
+    return{paradas,pacotes:paradas.reduce((a,p)=>a+(+p.packages||1),0),rotaId:''};
   }
   if(nome.endsWith('.ods')){
     const partes=await lerZipTexto(arquivo,['content.xml']);
-    const linhas=[...(partes['content.xml']||'').matchAll(/<table:table-row[^>]*>([\s\S]*?)<\/table:table-row>/g)].map(m=>
-      [...m[1].matchAll(/<text:p>([^<]*)<\/text:p>/g)].map(c=>c[1]).join(';'));
-    return RotaCore.parseImport(linhas.join('\n'));
+    const rows=[...(partes['content.xml']||'').matchAll(/<table:table-row\b[^>]*>([\s\S]*?)<\/table:table-row>/g)].map(m=>{
+      const row=[];
+      for(const c of m[1].matchAll(/<table:table-cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:table-cell>)/g)){
+        const repetidas=Math.min(50,+(c[1].match(/number-columns-repeated="(\d+)"/)||[])[1]||1);
+        const val=[...(c[2]||'').matchAll(/<text:p[^>]*>([\s\S]*?)<\/text:p>/g)]
+          .map(t=>decodificarXml(t[1].replace(/<[^>]+>/g,''))).join(' ');
+        for(let k=0;k<repetidas;k++)row.push(val);
+      }
+      return row;}).filter(r=>r.some(v=>String(v).trim()!==''));
+    const estruturado=RotaCore.parseImportRows(rows);
+    if(estruturado)return estruturado;
+    const paradas=RotaCore.parseImport(rows.map(r=>r.join(';')).join('\n'));
+    return{paradas,pacotes:paradas.reduce((a,p)=>a+(+p.packages||1),0),rotaId:''};
   }
-  return RotaCore.parseImport(await arquivo.text());
+  return RotaCore.parseImportDetalhado(await arquivo.text());
 }
 $('importArquivo').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{adicionarParadas(await importarPlanilha(f),'arquivo '+f.name);}
+  try{const r=await importarPlanilha(f);adicionarParadas(r.paradas,'arquivo '+f.name,r);}
   catch(_){toast('Não consegui ler esse arquivo — tente CSV ou cole a lista.');}
   e.target.value='';
 };

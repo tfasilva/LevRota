@@ -142,7 +142,7 @@
     card.innerHTML=`
       <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Fechar">✕</button>
       <div class="mapa-card-cab"><span class="mapa-card-num ${p.status}">${p.status==='entregue'?'✓':p.status==='falhou'?'✕':i+1}</span>
-        <div><strong>Parada ${i+1} de ${estado.paradas.length}</strong><small>${selo}${p.tipo==='coleta'?' · 🔙 Coleta':' · 📦 Entrega'} · 📦 ${p.packages||1} pacote(s)${p.code?' · 🏷️ '+esc(p.code):''}</small></div></div>
+        <div><strong>Parada ${i+1} de ${estado.paradas.length}</strong><small>${selo}${p.tipo==='coleta'?' · 🔙 Coleta':' · 📦 Entrega'} · 📦 ${p.packages||1} pacote(s)${p.paradaOriginal?' · 📍 Original '+esc(p.paradaOriginal):''}${(p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[])).length?'<br>🏷️ '+(p.codes&&p.codes.length?p.codes:[p.code]).map(esc).join(' · '):''}</small></div></div>
       <p class="mapa-card-end">${esc(p.address)}${p.name?'<br>👤 '+esc(p.name):''}${p.window?'<br>🕐 '+esc(p.window):''}${p.note?'<br>📝 '+esc(p.note):''}</p>
       <div class="mapa-card-acoes">
         <a class="btn primario" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${destino}&navigate=yes">🧭 Waze</a>

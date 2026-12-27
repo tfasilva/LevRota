@@ -24,6 +24,14 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   os pins e a lista funcionam offline.
 - **Navegação**: cada parada abre no Waze ou Google Maps; botão abre a rota no Maps
   (o Maps aceita 10 paradas por vez — abra de novo para as próximas).
+- **Importação do arquivo de rota (Excel/CSV/ODS)**: reconhece as colunas
+  `AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City,
+  Zipcode/Postal code, Latitude, Longitude`. Cada `Stop` vira **uma parada**
+  com a quantidade de pacotes e **todos os códigos** dela (busca, etiqueta e
+  localizador acham qualquer pacote), endereço completo com bairro/cidade/CEP
+  e **latitude/longitude da planilha** — sem precisar localizar de novo.
+  Reimportar o mesmo arquivo avisa pelos códigos já presentes. Ao importar,
+  mostra quantas paradas e quantos pacotes entraram.
 - **Controle de pacotes**: quantidade por parada, total do dia e entregues.
 - **Etiqueta/código**: lê código de barras/QR pela câmera (quando o navegador suporta) e
   avisa se a etiqueta já está na rota; sem suporte, digita o código.

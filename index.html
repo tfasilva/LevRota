@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261227-levrota-rota-otimizada">
+<link rel="stylesheet" href="css/app.css?v=20261227-levrota-importacao-rota">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -150,11 +150,11 @@
   </div>
   <details id="importarDetalhes">
     <summary>📋 Importar lista (colar, Excel, CSV, ODS ou arquivo) — sem limite de paradas</summary>
-    <p class="muted">Uma parada por linha. Aceita <code>Nome; Endereço; Telefone; Pacotes</code> (separado por ; ou tabulação), endereço puro, ou coordenadas <code>-20.44, -54.64</code>.</p>
+    <p class="muted">Arquivo de rota em Excel/CSV/ODS: reconhece as colunas <code>AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City, Zipcode/Postal code, Latitude, Longitude</code> — cada <code>Stop</code> vira uma parada com todos os pacotes/códigos dela e o ponto do mapa já vem da planilha. Também aceita colar <code>Nome; Endereço; Telefone; Pacotes</code>, endereço puro ou coordenadas.</p>
     <textarea id="importTexto" rows="6" placeholder="Cole aqui a lista de entregas do dia…"></textarea>
     <div class="linha">
       <button id="btnImportar" class="btn primario">Importar colado</button>
-      <label class="btn arquivo">📁 Abrir arquivo CSV/TXT<input id="importArquivo" type="file" accept=".csv,.txt,.tsv,.xlsx,.ods" hidden></label>
+      <label class="btn arquivo">📁 Abrir arquivo Excel/CSV/ODS<input id="importArquivo" type="file" accept=".csv,.txt,.tsv,.xlsx,.ods" hidden></label>
       <button id="btnEtiqueta" class="btn">📷 Ler etiqueta/código</button>
       <button id="btnVoz" class="btn">🎤 Adicionar por voz</button>
       <button id="btnModelo" class="btn">📄 Modelo de planilha</button>
@@ -251,8 +251,8 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/rota-core.js?v=20261227-levrota-rota-otimizada"></script>
-<script src="js/mapa.js?v=20261227-levrota-rota-otimizada"></script>
-<script src="js/app.js?v=20261227-levrota-rota-otimizada"></script>
+<script src="js/rota-core.js?v=20261227-levrota-importacao-rota"></script>
+<script src="js/mapa.js?v=20261227-levrota-importacao-rota"></script>
+<script src="js/app.js?v=20261227-levrota-importacao-rota"></script>
 </body>
 </html>

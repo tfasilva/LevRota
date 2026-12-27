@@ -59,5 +59,38 @@ t('nunca pior que a ordem atual e respeita prioridade com volta',()=>{
   assert.ok(o.slice(0,5).every(x=>x.priority===0),'alta primeiro');
   assert.ok(R.routeKm([start,...o,start],1.3).total<antes,'melhorou');});
 
+t('arquivo de rota: Stop agrupa pacotes, códigos e ponto da planilha',()=>{
+  const rows=[
+   ['AT ID','Sequence','Stop','SPX TN','Destination Address','Bairro','City','Zipcode/Postal code','Latitude','Longitude'],
+   ['ROTA1','2','10','COD2','Rua B, 20','Centro','Cidade','79000-000','-20.46','-54.62'],
+   ['ROTA1','1','10','COD1','Rua B, 20','Centro','Cidade','79000-000','-20.46','-54.62'],
+   ['ROTA1','3','12','COD3','Rua C, 30, fundos','Norte','Cidade','79001-000','-20.45','-54.61']];
+  const r=R.parseImportRows(rows);
+  assert.strictEqual(r.paradas.length,2);assert.strictEqual(r.pacotes,3);assert.strictEqual(r.rotaId,'ROTA1');
+  assert.strictEqual(r.paradas[0].paradaOriginal,'10');assert.strictEqual(r.paradas[0].packages,2);
+  assert.deepStrictEqual(r.paradas[0].codes,['COD1','COD2']);
+  assert.deepStrictEqual(r.paradas[0].sequencias,[1,2]);
+  assert.ok(r.paradas[0].address.includes('Centro')&&r.paradas[0].address.includes('79000-000'));
+  assert.strictEqual(r.paradas[0].lat,-20.46);assert.strictEqual(r.paradas[1].lng,-54.61);});
+t('xlsx: coluna vazia não desloca, entidade e texto inline',()=>{
+  const shared='<sst><si><t>Destination Address</t></si><si><t>Latitude</t></si><si><t>Longitude</t></si><si><t>Rua A &amp; B, 10</t></si></sst>';
+  const sheet='<worksheet><sheetData>'
+   +'<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c><c r="D1" t="s"><v>2</v></c></row>'
+   +'<row r="2"><c r="A2" t="s"><v>3</v></c><c r="C2"><v>-20.44</v></c><c r="D2" t="inlineStr"><is><t>-54.64</t></is></c></row>'
+   +'</sheetData></worksheet>';
+  const rows=R.parseXlsxRows(shared,sheet);
+  assert.deepStrictEqual(rows[0],['Destination Address','','Latitude','Longitude']);
+  const r=R.parseImportRows(rows);
+  assert.strictEqual(r.paradas[0].address,'Rua A & B, 10');
+  assert.strictEqual(r.paradas[0].lat,-20.44);assert.strictEqual(r.paradas[0].lng,-54.64);});
+t('csv de rota com aspas e vírgula no endereço',()=>{
+  const csv='Stop,SPX TN,Destination Address,Latitude,Longitude\n'
+   +'7,CODX,"Rua das Flores, 123, portaria",-20.44,-54.64\n'
+   +'7,CODY,"Rua das Flores, 123, portaria",-20.44,-54.64';
+  const r=R.parseImportDetalhado(csv);
+  assert.strictEqual(r.paradas.length,1);assert.strictEqual(r.pacotes,2);
+  assert.deepStrictEqual(r.paradas[0].codes,['CODX','CODY']);});
+
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);

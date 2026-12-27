@@ -173,14 +173,148 @@ function summarize(start,stops,settings,now){
    packages:stops.reduce((a,s)=>a+(+s.packages||1),0),
    packagesDone:stops.filter(s=>s.status==='entregue').reduce((a,s)=>a+(+s.packages||1),0)};
 }
+function normCabecalho(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+const ALIASES_IMPORTACAO={
+ rotaId:['atid','rotaid','idrota','routeid','rota'],
+ sequence:['sequence','sequencia','seq','ordem','ordempacote'],
+ stop:['stop','parada','stopid','numeroparada','nparada'],
+ code:['spxtn','codigo','code','tracking','rastreio','etiqueta','tn','codigopacote'],
+ address:['destinationaddress','endereco','address','destino','logradouro','enderecodestino'],
+ bairro:['bairro','neighborhood','district'],
+ city:['cidade','city','municipio'],
+ zip:['zipcodepostalcode','cep','zipcode','postalcode','codigopostal'],
+ lat:['latitude','lat'],lng:['longitude','lng','lon','long'],
+ name:['nome','cliente','name','destinatario'],
+ phone:['telefone','phone','celular','whatsapp'],
+ packages:['pacotes','packages','quantidade','qtd','volumes'],
+ window:['janela','horario','window','prazo'],
+ note:['observacao','obs','note','complemento']};
+function numeroImportacao(v){if(v==null||v==='')return null;const n=parseFloat(String(v).trim().replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:null;}
+function parseImportRows(rows){
+ if(!Array.isArray(rows))return null;
+ let headerIdx=-1,mapa=null;
+ for(let i=0;i<Math.min(rows.length,8);i++){
+   const row=Array.isArray(rows[i])?rows[i]:[];const m={};
+   row.forEach((celula,j)=>{const h=normCabecalho(celula);
+     for(const campo of Object.keys(ALIASES_IMPORTACAO))
+       if(m[campo]==null&&ALIASES_IMPORTACAO[campo].includes(h))m[campo]=j;});
+   // Planilha estruturada: endereço (ou coordenadas) + pelo menos mais um campo conhecido.
+   if((m.address!=null||(m.lat!=null&&m.lng!=null))&&Object.keys(m).length>=2){headerIdx=i;mapa=m;break;}
+ }
+ if(headerIdx<0)return null;
+ const valor=(row,campo)=>mapa[campo]==null?'':String(row[mapa[campo]]??'').trim();
+ const registros=[];
+ for(let i=headerIdx+1;i<rows.length;i++){
+   const row=Array.isArray(rows[i])?rows[i]:[];
+   const destino=valor(row,'address');
+   const lat=numeroImportacao(valor(row,'lat')),lng=numeroImportacao(valor(row,'lng'));
+   if(!destino&&!(lat!=null&&lng!=null))continue;
+   registros.push({
+     rotaId:valor(row,'rotaId'),sequence:numeroImportacao(valor(row,'sequence')),
+     stop:valor(row,'stop'),code:valor(row,'code'),destino,
+     bairro:valor(row,'bairro'),city:valor(row,'city'),zip:valor(row,'zip'),
+     lat:lat!=null&&Math.abs(lat)<=90?lat:null,lng:lng!=null&&Math.abs(lng)<=180?lng:null,
+     name:valor(row,'name'),phone:valor(row,'phone'),
+     packages:Math.max(1,numeroImportacao(valor(row,'packages'))||1),
+     window:valor(row,'window'),note:valor(row,'note'),ordemArquivo:i});
+ }
+ if(!registros.length)return{paradas:[],pacotes:0,rotaId:''};
+ registros.sort((a,b)=>{
+   const sa=numeroImportacao(a.stop),sb=numeroImportacao(b.stop);
+   if(sa!=null&&sb!=null&&sa!==sb)return sa-sb;
+   const qa=a.sequence??a.ordemArquivo,qb=b.sequence??b.ordemArquivo;
+   return qa-qb||a.ordemArquivo-b.ordemArquivo;});
+ // Stop = parada física; cada linha é um pacote/pedido dentro dela.
+ const grupos=new Map();
+ registros.forEach((r,idx)=>{
+   const chave=r.stop!==''?'stop:'+r.rotaId+'|'+r.stop:'linha:'+idx;
+   if(!grupos.has(chave))grupos.set(chave,[]);
+   grupos.get(chave).push(r);});
+ const paradas=[...grupos.values()].map(grupo=>{
+   const rep=grupo[0];
+   const comPonto=grupo.find(r=>r.lat!=null&&r.lng!=null)||rep;
+   const partesEndereco=[rep.destino,rep.bairro,rep.city,rep.zip].filter(Boolean);
+   const codes=[...new Set(grupo.map(r=>r.code).filter(Boolean))];
+   const enderecosPedidos=[...new Set(grupo.map(r=>r.destino).filter(Boolean))];
+   const notes=[rep.note];
+   if(enderecosPedidos.length>1)notes.push('Pedidos nesta parada: '+grupo.map(r=>
+     (r.sequence!=null?'#'+r.sequence+' ':'')+(r.code?r.code+' — ':'')+r.destino).join(' · '));
+   return{
+     name:grupo.find(r=>r.name)?.name||'',
+     address:partesEndereco.join(', ')||(comPonto.lat+','+comPonto.lng),
+     phone:grupo.find(r=>r.phone)?.phone||'',
+     packages:grupo.reduce((a,r)=>a+r.packages,0),
+     code:codes[0]||'',codes,
+     pedidos:grupo.map(r=>({code:r.code,sequence:r.sequence,address:r.destino,
+       bairro:r.bairro,city:r.city,zip:r.zip,lat:r.lat,lng:r.lng})),
+     paradaOriginal:rep.stop,sequencias:grupo.map(r=>r.sequence).filter(v=>v!=null),
+     rotaId:rep.rotaId,window:grupo.find(r=>r.window)?.window||'',
+     note:notes.filter(Boolean).join(' · '),lat:comPonto.lat,lng:comPonto.lng};
+ });
+ return{paradas,pacotes:registros.reduce((a,r)=>a+r.packages,0),
+   rotaId:[...new Set(registros.map(r=>r.rotaId).filter(Boolean))].join(', ')};
+}
+function parseCsvRows(text){
+ const s=String(text||'').replace(/^\ufeff/,'');
+ const primeira=s.split(/\r?\n/).find(l=>l.trim())||'';
+ const contagens={';':(primeira.match(/;/g)||[]).length,'\t':(primeira.match(/\t/g)||[]).length,',':(primeira.match(/,/g)||[]).length};
+ const delim=Object.entries(contagens).sort((a,b)=>b[1]-a[1])[0][0];
+ const rows=[];let row=[],campo='',aspas=false;
+ for(let i=0;i<s.length;i++){const c=s[i];
+   if(aspas){if(c==='"'){if(s[i+1]==='"'){campo+='"';i++;}else aspas=false;}else campo+=c;}
+   else if(c==='"'&&campo==='')aspas=true;
+   else if(c===delim){row.push(campo.trim());campo='';}
+   else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;row.push(campo.trim());campo='';
+     if(row.some(v=>v!==''))rows.push(row);row=[];}
+   else campo+=c;}
+ row.push(campo.trim());if(row.some(v=>v!==''))rows.push(row);
+ return rows;
+}
+function parseImportDetalhado(text){
+ const estruturado=parseImportRows(parseCsvRows(text));
+ if(estruturado)return estruturado;
+ const paradas=parseImport(text);
+ return{paradas,pacotes:paradas.reduce((a,p)=>a+(+p.packages||1),0),rotaId:''};
+}
+function decodeXml(v){return String(v??'')
+ .replace(/&#x([0-9a-fA-F]+);/g,(_,h)=>String.fromCodePoint(parseInt(h,16)))
+ .replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(+d))
+ .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+ .replace(/&amp;/g,'&');}
+function textoXml(xml){return decodeXml(String(xml||'').replace(/<[^>]+>/g,''));}
+// Linhas do XLSX preservando a coluna de cada célula (r="E2"), texto compartilhado e inline.
+function parseXlsxRows(sharedXml,sheetXml){
+ const textos=[...String(sharedXml||'').matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)]
+   .map(m=>[...m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(t=>decodeXml(t[1])).join(''));
+ const rows=[];
+ for(const m of String(sheetXml||'').matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)){
+   const row=[];
+   for(const c of m[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+     const attrs=c[1],inner=c[2]||'';
+     const ref=(attrs.match(/\br="([A-Z]+)\d+"/)||[])[1];
+     let col=row.length;
+     if(ref){col=0;for(const ch of ref)col=col*26+(ch.charCodeAt(0)-64);col--;}
+     const tipo=(attrs.match(/\bt="([^"]+)"/)||[])[1]||'';
+     let val='';
+     if(tipo==='inlineStr')val=[...inner.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(t=>decodeXml(t[1])).join('');
+     else{const v=(inner.match(/<v>([\s\S]*?)<\/v>/)||[])[1];
+       if(v!=null)val=tipo==='s'?(textos[+v]??''):decodeXml(v);}
+     while(row.length<col)row.push('');
+     row[col]=val;
+   }
+   if(row.some(v=>String(v).trim()!==''))rows.push(row);
+ }
+ return rows;
+}
 function parseImport(text){
+ const estruturado=parseImportRows(parseCsvRows(text));
+ if(estruturado)return estruturado.paradas;
  const lines=String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const out=[];
  for(const line of lines){
    if(/^(endere[cç]o|address|nome|cliente)\b/i.test(line)&&/[;,\t]/.test(line))continue;
    const parts=line.split(/\t|;/).map(p=>p.trim()).filter(Boolean);
    let name='',address=line,phone='',packages=1,code='';
    if(parts.length>=2){
-     // Heuristic: longest part with a number/street word is the address.
      let ai=0,score=-1;parts.forEach((p,i)=>{const sc=(/\d/.test(p)?2:0)+(/rua|avenida|av\.|travessa|estrada|rodovia|alameda|pra[cç]a/i.test(p)?3:0)+Math.min(p.length/40,2);if(sc>score){score=sc;ai=i;}});
      address=parts[ai];
      parts.forEach((p,i)=>{if(i===ai)return;const digits=p.replace(/\D/g,'');
@@ -190,11 +324,11 @@ function parseImport(text){
        else if(!name)name=p;});
    }
    const coords=parseCoords(address);
-   out.push({name,address,phone,packages,code,lat:coords?coords.lat:null,lng:coords?coords.lng:null});
+   out.push({name,address,phone,packages,code,codes:code?[code]:[],pedidos:[],paradaOriginal:'',sequencias:[],rotaId:'',lat:coords?coords.lat:null,lng:coords?coords.lng:null});
  }
  return out;
 }
 function fmtKm(km){if(km==null||!isFinite(km))return'—';return km<1?Math.round(km*1000)+' m':km.toFixed(km<10?2:1).replace('.',',')+' km';}
 function fmtMin(min){if(!isFinite(min))return'—';min=Math.round(min);if(min<60)return min+' min';return Math.floor(min/60)+'h'+String(min%60).padStart(2,'0');}
-return{haversineKm,parseCoords,routeKm,optimize,summarize,parseImport,fmtKm,fmtMin};
+return{haversineKm,parseCoords,routeKm,optimize,summarize,parseImport,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin};
 });
