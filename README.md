@@ -36,8 +36,15 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   cidade padrão, pausa programada, combustível/consumo, navegador padrão (Waze ou
   Maps primeiro), evitar pedágios/balsas no Maps, vibrar ao entregar e manter a
   tela ligada durante a rota.
-- **Tela inicial**: usuário atual, selo sem mensalidade, card sem limite de paradas,
-  botões **⚙️ Ajustes** e **＋ Nova rota** e estado da rota de hoje.
+- **Primeira página objetiva**: ☰ menu lateral, usuário atual, botões
+  **📋 Importar lista** e **＋ Nova rota**, estado/resumo da rota de hoje,
+  **✨ Otimizar rota**, **🗺️ Mostrar no mapa** e a lista de paradas do dia.
+- **Menu lateral (☰, os 3 pauzinhos)**: os demais detalhes ficam dentro dele —
+  **📊 Dashboard e relatórios** (resumo completo do dia, WhatsApp/CSV/imprimir/
+  backup), adicionar/importar paradas, ponto de partida e GPS, mapa, ações da
+  rota, gerenciador de usuários, **⚙️ Configurações** (ajustes, histórico e
+  rotas salvas), tema, instalar aplicativo e bloquear agora. Abrir um item
+  mostra só aquela parte, com **← Início** para voltar.
 - **Acesso controlado**: no primeiro acesso cria o administrador com senha
   obrigatória; depois, tela de bloqueio pede usuário + senha, bloqueia após
   15 minutos sem uso ou pelo botão **🔒 Bloquear agora**, e trava por 1 minuto

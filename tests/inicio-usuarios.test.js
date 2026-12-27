@@ -10,7 +10,7 @@ function teste(nome,fn){total++;try{fn();passando++;console.log('ok -',nome);}ca
 teste('tela inicial tem usuário, oferta e ações do modelo',()=>{
  for(const id of ['btnUsuarioAtual','usuarioNome','btnInicioImportar','btnInicioAjustes','btnNovaRota','inicioEstado'])
   assert(html.includes('id="'+id+'"'),id);
- assert(html.includes('Sem mensalidade')&&html.includes('Sem limite de paradas'));
+ assert(html.includes('Sem mensalidade')&&html.includes('sem limite de paradas'));
 });
 teste('gerenciador cria, entra, edita, PIN, exclui, exporta e importa',()=>{
  for(const trecho of ['painelUsuarios','listaUsuarios','btnCriarUsuario','btnExportarUsuario','importarUsuarioArquivo',
@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261227-levrota-controle-usuarios';
+ const v='20261227-levrota-menu-lateral';
  assert(html.split(v).length-1===4);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261227-controle-usuarios'")&&sw.split(v).length-1===4);
+ assert(sw.includes("CACHE='levrota-20261227-menu-lateral'")&&sw.split(v).length-1===4);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));

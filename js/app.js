@@ -67,10 +67,10 @@ function resumo(){
 }
 function render(){
   document.body.classList.toggle('escuro',estado.tema==='escuro');
-  $('btnTema').textContent=estado.tema==='escuro'?'☀️':'🌙';
+  $('btnTema').innerHTML=estado.tema==='escuro'?'☀️ <span>Tema claro</span>':'🌙 <span>Tema escuro</span>';
   $('dataHoje').textContent='Entregas de '+estado.data;
   const usuario=usuarioAtual();
-  $('usuarioNome').textContent=usuario.nome;
+  $('usuarioNome').textContent=usuario.nome;const menuNome=$('menuUsuarioNome');if(menuNome)menuNome.textContent=usuario.nome;
   $('usuarioAvatar').textContent=iniciais(usuario.nome);
   const r=resumo();
   const semPonto=estado.paradas.filter(p=>!temPonto(p)).length;
@@ -96,6 +96,7 @@ function render(){
   $('inicioEstado').innerHTML=r.totalStops
     ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · faltam <strong>${r.pending}</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
     :'Toque em “Nova rota” para criar uma rota e adicionar suas paradas.';
+  renderDashboard(r);
   renderLista(r);renderHistorico();renderUsuarios();salvar();if(window.MapaRota)MapaRota.atualizar(estado);
 }
 function evitarMaps(){const a=[];if(estado.cfg.evitarPedagio)a.push('tolls');if(estado.cfg.evitarBalsa)a.push('ferries');return a.length?'&avoid='+a.join('|'):'';}
@@ -347,7 +348,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261227-levrota-controle-usuarios').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261227-levrota-menu-lateral').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -450,16 +451,69 @@ aplicarTelaLigada();
 
 // --- Tela inicial e gerenciador de usuários ---
 function irPara(id){const el=$(id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
-$('btnInicioImportar').onclick=()=>{$('importarDetalhes').open=true;irPara('painelAdicionar');
+// --- Primeira página objetiva + menu lateral (☰): detalhes fora da primeira página ---
+function fecharMenu(){const m=$('menuLateral');if(!m)return;m.classList.remove('aberto');
+ m.setAttribute('aria-hidden','true');$('menuFundo').classList.add('oculto');
+ $('btnMenu').setAttribute('aria-expanded','false');document.body.classList.remove('menu-aberto');}
+function abrirMenu(){const m=$('menuLateral');if(!m)return;m.classList.add('aberto');
+ m.setAttribute('aria-hidden','false');$('menuFundo').classList.remove('oculto');
+ $('btnMenu').setAttribute('aria-expanded','true');document.body.classList.add('menu-aberto');}
+function abrirVista(nome,titulo){
+ fecharMenu();
+ document.querySelectorAll('.vista-detalhe').forEach(el=>el.classList.toggle('oculto',el.dataset.vistaNome!==nome));
+ const detalhe=nome!=='inicio';
+ document.querySelectorAll('.vista-inicio,.inicio-acoes').forEach(el=>el.classList.toggle('oculto',detalhe));
+ $('vistaBarra').classList.toggle('oculto',!detalhe);
+ if(detalhe)$('vistaTitulo').textContent=titulo||'';
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+$('btnMenu').onclick=abrirMenu;
+$('btnFecharMenu').onclick=fecharMenu;
+$('menuFundo').onclick=fecharMenu;
+$('btnVoltarInicio').onclick=()=>abrirVista('inicio');
+document.querySelectorAll('.menu-item[data-vista]').forEach(btn=>{
+ btn.onclick=()=>abrirVista(btn.dataset.vista,btn.dataset.titulo);});
+document.querySelectorAll('.menu-item[data-acao]').forEach(btn=>{
+ btn.onclick=()=>{fecharMenu();
+  if(btn.dataset.acao==='mapa')$('btnMostrarMapa').click();
+  if(btn.dataset.acao==='bloquear')$('btnBloquearAgora').click();};});
+document.querySelectorAll('[data-atalho]').forEach(btn=>{
+ btn.onclick=()=>{const alvo=$(btn.dataset.atalho);if(alvo)alvo.click();};});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharMenu();});
+function renderDashboard(r){
+ const caixa=$('dashboardCards');if(!caixa)return;
+ const entregues=estado.paradas.filter(p=>p.status==='entregue').length;
+ const falhou=estado.paradas.filter(p=>p.status==='falhou').length;
+ const coletas=estado.paradas.filter(p=>p.tipo==='coleta').length;
+ const carregados=estado.paradas.filter(p=>p.carregado).length;
+ const semPonto=estado.paradas.filter(p=>!temPonto(p)).length;
+ const custo=estado.cfg.combustivel&&estado.cfg.consumo?'R$ '+(r.totalKm/estado.cfg.consumo*estado.cfg.combustivel).toFixed(2).replace('.',','):'—';
+ caixa.innerHTML=[
+  ['📦 Paradas',r.done+' / '+r.totalStops],['⏳ Faltam',r.pending],
+  ['✅ Entregues',entregues],['✕ Não entregues',falhou],
+  ['🛣️ Km total (est.)',RotaCore.fmtKm(r.totalKm)],
+  ['✅ Já percorreu (est.)',RotaCore.fmtKm(r.doneKm)],
+  ['🎯 Km que falta',RotaCore.fmtKm(r.remainingKm)],
+  ['🛰️ Km pelo GPS',RotaCore.fmtKm(estado.percorridoGpsKm||0)],
+  ['⏱️ Tempo que falta',RotaCore.fmtMin(r.remainMin)],
+  ['🏁 Chegada estimada',r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'],
+  ['📦 Pacotes',r.packagesDone+' / '+r.packages],['⛽ Combustível (est.)',custo]
+ ].map(([t,v])=>`<div class="card"><span>${t}</span><b>${v}</b></div>`).join('');
+ $('dashboardDetalhe').innerHTML=
+  `<p>🚚 <strong>${r.totalStops-coletas}</strong> entrega(s) · 🔙 <strong>${coletas}</strong> coleta(s) · 📦 <strong>${carregados}</strong> pacote(s)/parada(s) carregado(s)`+
+  (semPonto?` · ⚠️ <strong>${semPonto}</strong> parada(s) sem ponto no mapa (use 🧭 Ações da rota → Localizar endereços sem ponto)`:' · ✅ todas as paradas com ponto no mapa')+`.</p>`+
+  `<p>🗂️ Histórico e rotas salvas ficam em <strong>⚙️ Configurações</strong>, no menu ☰. Relatórios: resumo no WhatsApp, CSV e impressão nos botões abaixo.</p>`;
+}
+$('btnInicioImportar').onclick=()=>{$('importarDetalhes').open=true;abrirVista('adicionar','➕ Adicionar paradas');
  setTimeout(()=>$('importTexto').focus(),450);};
-$('btnInicioAjustes').onclick=()=>{$('ajustesDetalhes').open=true;irPara('painelAjustes');};
+$('btnInicioAjustes').onclick=()=>{$('ajustesDetalhes').open=true;abrirVista('ajustes','⚙️ Configurações');};
 $('btnNovaRota').onclick=()=>{
- if(!estado.paradas.length){irPara('painelAdicionar');setTimeout(()=>$('fEndereco').focus(),450);return;}
+ if(!estado.paradas.length){abrirVista('adicionar','➕ Adicionar paradas');setTimeout(()=>$('fEndereco').focus(),450);return;}
  if(!confirm('Começar uma nova rota? A rota atual vai para o histórico deste usuário e a lista limpa.'))return;
  const r=resumo();
  estado.historico[estado.data]={total:r.totalStops,entregues:estado.paradas.filter(p=>p.status==='entregue').length,km:r.totalKm,gpsKm:estado.percorridoGpsKm||0};
  estado.data=hoje();estado.paradas=[];estado.percorridoGpsKm=0;render();
- irPara('painelAdicionar');setTimeout(()=>$('fEndereco').focus(),450);
+ abrirVista('adicionar','➕ Adicionar paradas');setTimeout(()=>$('fEndereco').focus(),450);
  toast('➕ Nova rota pronta — adicione ou importe as paradas.');
 };
 function papelTexto(papel){return papel==='admin'?'🛠️ Administrador':'🚚 Motorista';}
@@ -497,11 +551,10 @@ async function entrarUsuario(id){
  if(!await pedirPin(usuario))return;
  bancoUsuarios.atualId=id;estado=bancoUsuarios.dados[id];render();renderRotasSalvas();abrirSessao();
  toast('👤 Usuário atual: '+usuario.nome+'.');
- irPara('cardsResumo');
+ abrirVista('inicio');
 }
-$('btnUsuarioAtual').onclick=()=>{const p=$('painelUsuarios');p.classList.toggle('oculto');
- if(!p.classList.contains('oculto'))irPara('painelUsuarios');};
-$('btnFecharUsuarios').onclick=()=>$('painelUsuarios').classList.add('oculto');
+$('btnUsuarioAtual').onclick=()=>abrirVista('usuarios','👥 Usuários');
+$('btnFecharUsuarios').onclick=()=>abrirVista('inicio');
 $('listaUsuarios').onclick=async e=>{
  const btn=e.target.closest('[data-usuario-acao]');if(!btn)return;
  const usuario=bancoUsuarios.usuarios.find(u=>u.id===btn.dataset.usuarioId);if(!usuario)return;
