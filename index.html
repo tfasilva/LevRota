@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261227-levrota-rota-otimizada">
+<link rel="stylesheet" href="css/app.css?v=20261227-levrota-importacao-rota">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -150,11 +150,11 @@
   </div>
   <details id="importarDetalhes">
     <summary>📋 Importar lista (colar, Excel, CSV, ODS ou arquivo) — sem limite de paradas</summary>
-    <p class="muted">Uma parada por linha. Aceita <code>Nome; Endereço; Telefone; Pacotes</code> (separado por ; ou tabulação), endereço puro, ou coordenadas <code>-20.44, -54.64</code>.</p>
+    <p class="muted">Arquivo de rota em Excel/CSV/ODS: reconhece as colunas <code>AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City, Zipcode/Postal code, Latitude, Longitude</code> — ao abrir, você indica em qual coluna está cada informação (endereço, bairro, cidade, CEP, código do pacote, Stop, sequência, latitude/longitude…) — as colunas conhecidas já vêm pré-selecionadas para conferir (e o que você indicar fica salvo para a próxima planilha do mesmo formato), e serve para qualquer planilha, não só um modelo. Cada linha/pacote vira uma parada, na ordem da sequência, com o ponto do mapa da planilha. Também aceita colar <code>Nome; Endereço; Telefone; Pacotes</code>, endereço puro ou coordenadas.</p>
     <textarea id="importTexto" rows="6" placeholder="Cole aqui a lista de entregas do dia…"></textarea>
     <div class="linha">
       <button id="btnImportar" class="btn primario">Importar colado</button>
-      <label class="btn arquivo">📁 Abrir arquivo CSV/TXT<input id="importArquivo" type="file" accept=".csv,.txt,.tsv,.xlsx,.ods" hidden></label>
+      <label class="btn arquivo">📁 Abrir arquivo Excel/CSV/ODS<input id="importArquivo" type="file" accept=".csv,.txt,.tsv,.xlsx,.ods" hidden></label>
       <button id="btnEtiqueta" class="btn">📷 Ler etiqueta/código</button>
       <button id="btnVoz" class="btn">🎤 Adicionar por voz</button>
       <button id="btnModelo" class="btn">📄 Modelo de planilha</button>
@@ -163,6 +163,15 @@
     <video id="camera" class="oculto" playsinline muted></video>
     <small id="importInfo" class="muted"></small>
   </details>
+  <div id="painelMapeamento" class="mapeamento oculto">
+    <h3>🗂️ Importar planilha — onde está cada informação?</h3>
+    <p class="muted">Confira a coluna de cada informação (letra, título e exemplos da planilha). O que a planilha não tiver, deixe em “Não tenho essa informação”. Só o endereço é obrigatório (ou latitude e longitude).</p>
+    <div id="mapeamentoCampos"></div>
+    <div class="linha">
+      <button id="btnConfirmarMapeamento" class="btn primario">✅ Importar paradas</button>
+      <button id="btnCancelarMapeamento" class="btn">Cancelar</button>
+    </div>
+  </div>
 </section>
 
 <section class="painel acoes-rota vista-inicio" aria-label="Ações essenciais da rota">
@@ -251,8 +260,8 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/rota-core.js?v=20261227-levrota-rota-otimizada"></script>
-<script src="js/mapa.js?v=20261227-levrota-rota-otimizada"></script>
-<script src="js/app.js?v=20261227-levrota-rota-otimizada"></script>
+<script src="js/rota-core.js?v=20261227-levrota-importacao-rota"></script>
+<script src="js/mapa.js?v=20261227-levrota-importacao-rota"></script>
+<script src="js/app.js?v=20261227-levrota-importacao-rota"></script>
 </body>
 </html>

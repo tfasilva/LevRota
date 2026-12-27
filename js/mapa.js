@@ -103,12 +103,19 @@
       const t=paraTela(estado.partida.lat,estado.partida.lng);
       pins+=`<button class="mapa-pin partida" style="left:${t.x}px;top:${t.y}px" title="Ponto de partida" aria-label="Ponto de partida">🏠</button>`;
     }
+    // Mesmo ponto com vários pacotes: pin "+N" (N a mais), como no aplicativo.
+    const mesmoPonto={};
+    paradas.forEach(p=>{if(temPonto(p)){const k=p.lat.toFixed(6)+','+p.lng.toFixed(6);
+      (mesmoPonto[k]=mesmoPonto[k]||[]).push(p);}});
     paradas.forEach((p,i)=>{
       if(!temPonto(p))return;
       if(filtroMapa!=='todas'&&p.status!==filtroMapa)return;
       const t=paraTela(p.lat,p.lng);
       if(t.x<-60||t.y<-60||t.x>r.width+60||t.y>r.height+60)return;
-      const rotulo=p.status==='entregue'?'✓':p.status==='falhou'?'✕':String(i+1);
+      const grupo=mesmoPonto[p.lat.toFixed(6)+','+p.lng.toFixed(6)]||[];
+      const extras=grupo.filter(x=>x.status==='pendente').length-1;
+      const rotulo=p.status==='entregue'?'✓':p.status==='falhou'?'✕'
+        :(extras>0&&p.id!==selecionadaId&&grupo.find(x=>x.status==='pendente')===p?'+'+extras:String(i+1));
       pins+=`<button class="mapa-pin ${p.status}${p.id===selecionadaId?' selecionada':''}"
         data-pin="${p.id}" style="left:${t.x}px;top:${t.y}px;z-index:${p.status==='pendente'?30:20}"
         aria-label="Parada ${i+1}: ${esc(p.address)}"><span>${rotulo}</span></button>`;
@@ -142,7 +149,7 @@
     card.innerHTML=`
       <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Fechar">✕</button>
       <div class="mapa-card-cab"><span class="mapa-card-num ${p.status}">${p.status==='entregue'?'✓':p.status==='falhou'?'✕':i+1}</span>
-        <div><strong>Parada ${i+1} de ${estado.paradas.length}</strong><small>${selo}${p.tipo==='coleta'?' · 🔙 Coleta':' · 📦 Entrega'} · 📦 ${p.packages||1} pacote(s)${p.code?' · 🏷️ '+esc(p.code):''}</small></div></div>
+        <div><strong>Parada ${i+1} de ${estado.paradas.length}</strong><small>${selo}${p.tipo==='coleta'?' · 🔙 Coleta':' · 📦 Entrega'} · 📦 ${p.packages||1} pacote(s)${p.paradaOriginal?' · 📍 Original '+esc(p.paradaOriginal):''}${(p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[])).length?'<br>🏷️ '+(p.codes&&p.codes.length?p.codes:[p.code]).map(esc).join(' · '):''}</small></div></div>
       <p class="mapa-card-end">${esc(p.address)}${p.name?'<br>👤 '+esc(p.name):''}${p.window?'<br>🕐 '+esc(p.window):''}${p.note?'<br>📝 '+esc(p.note):''}</p>
       <div class="mapa-card-acoes">
         <a class="btn primario" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${destino}&navigate=yes">🧭 Waze</a>
