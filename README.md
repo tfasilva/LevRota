@@ -78,5 +78,5 @@ ambíguo pode cair no lugar errado — a parada sinaliza quando não tem ponto.
 
 ## Publicação
 
-GitHub Pages a partir da branch `main` (workflow `.github/workflows/pages.yml`).
-Se o Pages ainda não estiver ligado: Settings → Pages → Source: **GitHub Actions**.
+GitHub Pages direto da branch `main`, pasta raiz — sem workflow.
+Se o Pages ainda não estiver ligado: Settings → Pages → Source: **Deploy from a branch** → Branch: **main** / **(root)** → Save.
