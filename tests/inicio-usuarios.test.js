@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261227-levrota-menu-lateral';
+ const v='20261227-levrota-rota-otimizada';
  assert(html.split(v).length-1===4);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261227-menu-lateral'")&&sw.split(v).length-1===4);
+ assert(sw.includes("CACHE='levrota-20261227-rota-otimizada'")&&sw.split(v).length-1===4);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));

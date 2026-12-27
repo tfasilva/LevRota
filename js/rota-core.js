@@ -9,31 +9,149 @@ function optimize(start,stops,opts){
  const geo=stops.filter(s=>isFinite(s.lat)&&isFinite(s.lng));
  const noGeo=stops.filter(s=>!(isFinite(s.lat)&&isFinite(s.lng)));
  if(!start||!isFinite(start.lat)||geo.length<2)return stops.slice();
- // Priority groups first (alta=0, normal=1, baixa=2), NN inside each, then 2-opt per group with fixed entry.
- const groups=[0,1,2].map(p=>geo.filter(s=>(s.priority??1)===p));
- let entry=start;const ordered=[];
- for(const group of groups){
-   if(!group.length)continue;
-   const rest=group.slice();const seq=[];let cur=entry;
-   while(rest.length){let bi=0,bd=Infinity;rest.forEach((s,i)=>{const d=haversineKm(cur,s);if(d<bd){bd=d;bi=i;}});cur=rest.splice(bi,1)[0];seq.push(cur);}
-   // 2-opt (bounded: full for <=160, windowed above to stay fluid up to 500)
-   const dist=(a,b)=>haversineKm(a,b)*road;
-   let improved=true,passes=0;
-   while(improved&&passes<8){improved=false;passes++;
-     for(let i=0;i<seq.length-1;i++){
-       const prev=i===0?entry:seq[i-1];
-       const jMax=seq.length>160?Math.min(seq.length,i+60):seq.length;
-       for(let j=i+1;j<jMax;j++){
-         const next=j+1<seq.length?seq[j+1]:null;
-         const before=dist(prev,seq[i])+(next?dist(seq[j],next):0);
-         const after=dist(prev,seq[j])+(next?dist(seq[i],next):0);
-         if(after+1e-9<before){const seg=seq.slice(i,j+1).reverse();seq.splice(i,seg.length,...seg);improved=true;}
-       }
+ // Matriz de distâncias uma vez só (km de rua estimados): busca rápida mesmo com 100+ paradas.
+ const N=geo.length;
+ const D=Array.from({length:N},()=>new Float64Array(N));
+ for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const d=haversineKm(geo[i],geo[j])*road;D[i][j]=d;D[j][i]=d;}
+ const distPt=(p,i)=>haversineKm(p,geo[i])*road;
+ // RNG com semente fixa: mesmo resultado a cada toque, sem depender de sorte.
+ let seed=123456789;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+ const exactLimit=opts.exactLimit??12;
+ const deadline=Date.now()+(opts.timeBudgetMs??(N<30?250:1200));
+
+ // Custo de uma sequência de índices: entrada -> paradas -> saída (se houver).
+ function cost(seq,entryD,exitD){
+   if(!seq.length)return 0;let c=entryD[seq[0]];
+   for(let i=1;i<seq.length;i++)c+=D[seq[i-1]][seq[i]];
+   if(exitD)c+=exitD[seq[seq.length-1]];
+   return c;
+ }
+ // Exato (Held-Karp) para grupo pequeno: melhor ordem garantida.
+ function exactSolve(idxs,entryD,exitD){
+   const n=idxs.length,size=1<<n;
+   const dp=new Float64Array(size*n).fill(Infinity),par=new Int32Array(size*n).fill(-1);
+   for(let i=0;i<n;i++)dp[(1<<i)*n+i]=entryD[idxs[i]];
+   for(let mask=1;mask<size;mask++)for(let last=0;last<n;last++){
+     if(!(mask&(1<<last)))continue;const cur=dp[mask*n+last];if(!isFinite(cur))continue;
+     for(let nx=0;nx<n;nx++){if(mask&(1<<nx))continue;
+       const nm=mask|(1<<nx),v=cur+D[idxs[last]][idxs[nx]];
+       if(v<dp[nm*n+nx]){dp[nm*n+nx]=v;par[nm*n+nx]=last;}}
+   }
+   const full=size-1;let best=Infinity,bl=0;
+   for(let last=0;last<n;last++){const v=dp[full*n+last]+(exitD?exitD[idxs[last]]:0);
+     if(v<best){best=v;bl=last;}}
+   const seq=[];let mask=full,last=bl;
+   while(last>=0){seq.push(idxs[last]);const p=par[mask*n+last];mask^=(1<<last);last=p;}
+   return seq.reverse();
+ }
+ function nnSolve(idxs,entryD,firstIdx){
+   const rest=new Set(idxs);const seq=[];
+   let cur=firstIdx!=null&&rest.has(firstIdx)?firstIdx:null;
+   if(cur==null){let bd=Infinity;for(const i of rest)if(entryD[i]<bd){bd=entryD[i];cur=i;}}
+   while(rest.size){seq.push(cur);rest.delete(cur);let bd=Infinity,nx=null;
+     for(const i of rest)if(D[cur][i]<bd){bd=D[cur][i];nx=i;}cur=nx;}
+   return seq;
+ }
+ function cheapestInsertion(idxs,entryD,exitD){
+   const rest=new Set(idxs);let first=null,bd=Infinity;
+   for(const i of rest)if(entryD[i]<bd){bd=entryD[i];first=i;}
+   const seq=[first];rest.delete(first);
+   while(rest.size){let bi=null,bpos=0,bc=Infinity;
+     for(const i of rest)for(let pos=0;pos<=seq.length;pos++){
+       const prev=pos===0?null:seq[pos-1],next=pos<seq.length?seq[pos]:null;
+       const add=(prev==null?entryD[i]:D[prev][i])+(next==null?(exitD?exitD[i]:0):D[i][next])
+         -(prev==null?(next==null?0:entryD[next]):(next==null?(exitD?exitD[prev]:0):D[prev][next]));
+       if(add<bc){bc=add;bi=i;bpos=pos;}}
+     seq.splice(bpos,0,bi);rest.delete(bi);}
+   return seq;
+ }
+ // Busca local até não melhorar: 2-opt + relocar 1 parada + trocar pares.
+ function localSearch(seqIn,entryD,exitD){
+   const seq=seqIn.slice();const n=seq.length;if(n<2)return seq;
+   const before=(pos)=>pos===0?null:seq[pos-1];
+   const after=(pos)=>pos>=n-1?null:seq[pos+1];
+   const legIn=(pos,idx)=>pos===0?entryD[idx]:D[seq[pos-1]][idx];
+   const legOut=(pos,idx)=>pos>=n-1?(exitD?exitD[idx]:0):D[idx][seq[pos+1]];
+   let improved=true,guard=0;
+   while(improved&&guard++<60){improved=false;
+     // 2-opt
+     for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){
+       const a=seq[i],b=seq[j];
+       const oldC=legIn(i,a)+legOut(j,b),newC=legIn(i,b)+legOut(j,a);
+       if(newC+1e-9<oldC){let l=i,r=j;while(l<r){const t=seq[l];seq[l]=seq[r];seq[r]=t;l++;r--;}improved=true;}
+     }
+     // relocar uma parada / trocar pares: custo completo do candidato (sem fórmula de delta)
+     const janela=n>350?20:(n>220?40:n);
+     let atual=cost(seq,entryD,exitD);
+     for(let i=0;i<n;i++)for(let pos=Math.max(0,i-janela);pos<Math.min(n,i+janela+1);pos++){
+       if(pos===i)continue;
+       const cand=seq.slice();const idx=cand.splice(i,1)[0];cand.splice(pos,0,idx);
+       const c=cost(cand,entryD,exitD);
+       if(c+1e-9<atual){seq.splice(0,n,...cand);atual=c;improved=true;}
+     }
+     for(let i=0;i<n-1;i++)for(let j=i+1;j<Math.min(n,i+janela+1);j++){
+       const cand=seq.slice();const t=cand[i];cand[i]=cand[j];cand[j]=t;
+       const c=cost(cand,entryD,exitD);
+       if(c+1e-9<atual){seq.splice(0,n,...cand);atual=c;improved=true;}
      }
    }
-   ordered.push(...seq);entry=seq[seq.length-1];
+   return seq;
  }
- return ordered.concat(noGeo);
+ function solveGroup(idxs,entryPt,exitPt){
+   if(!idxs.length)return[];
+   const entryD=geo.map((_,i)=>distPt(entryPt,i));
+   const exitD=exitPt?geo.map((_,i)=>distPt(exitPt,i)):null;
+   if(idxs.length<=exactLimit)return exactSolve(idxs,entryD,exitD);
+   const candidates=[nnSolve(idxs,entryD)];
+   if(idxs.length<=160)candidates.push(cheapestInsertion(idxs,entryD,exitD));
+   // NN começando pela parada mais longe da entrada (outra forma de varrer a área)
+   let far=idxs[0];for(const i of idxs)if(entryD[i]>entryD[far])far=i;
+   candidates.push(nnSolve(idxs,entryD,far));
+   let best=idxs.slice(),bestCost=cost(idxs,entryD,exitD); // nunca pior que a ordem atual
+   for(const cand of candidates){
+     const seq=localSearch(cand,entryD,exitD),c=cost(seq,entryD,exitD);
+     if(c<bestCost){bestCost=c;best=seq;}
+   }
+   // Perturba e reotimiza (double-bridge) enquanto houver tempo: escapa de ótimo local.
+   let iter=0,semMelhora=0;const limiteSemMelhora=idxs.length<=120?80:30;
+   while(Date.now()<deadline&&iter++<400&&semMelhora<limiteSemMelhora){semMelhora++;
+     const seq=best.slice();const n=seq.length;if(n<8)break;
+     const cuts=[0,0,0].map(()=>1+Math.floor(rnd()*(n-2))).sort((a,b)=>a-b);
+     if(cuts[0]===cuts[1]||cuts[1]===cuts[2])continue;
+     const kicked=seq.slice(0,cuts[0]).concat(seq.slice(cuts[2]),seq.slice(cuts[1],cuts[2]),seq.slice(cuts[0],cuts[1]));
+     const refined=localSearch(kicked,entryD,exitD),c=cost(refined,entryD,exitD);
+     if(c+1e-9<bestCost){bestCost=c;best=refined;semMelhora=0;}
+   }
+   return best;
+ }
+ // Prioridade primeiro (alta=0, normal=1, baixa=2); dentro do grupo, melhor ordem.
+ const groups=[0,1,2].map(p=>geo.map((s,i)=>i).filter(i=>(geo[i].priority??1)===p)).filter(g=>g.length);
+ const solved=[];let entry=start;
+ groups.forEach((g,gi)=>{
+   const isLast=gi===groups.length-1;
+   const seq=solveGroup(g,entry,isLast&&opts.returnToStart?start:null);
+   solved.push(seq);entry=geo[seq[seq.length-1]];
+ });
+ // Segunda passada ligando os grupos: saída de um grupo mira a entrada do próximo.
+ if(groups.length>1){
+   const totalCost=()=>{
+     let c=0,pt=start;
+     solved.forEach((seq,gi)=>{
+       const eD=geo.map((_,i)=>distPt(pt,i));
+       const xPt=gi<solved.length-1?geo[solved[gi+1][0]]:(opts.returnToStart?start:null);
+       c+=cost(seq,eD,xPt?geo.map((_,i)=>distPt(xPt,i)):null);
+       pt=geo[seq[seq.length-1]];
+     });return c;
+   };
+   const beforeTotal=totalCost();const backup=solved.map(s=>s.slice());
+   let pt=start;
+   groups.forEach((g,gi)=>{
+     const xPt=gi<solved.length-1?geo[solved[gi+1][0]]:(opts.returnToStart?start:null);
+     solved[gi]=solveGroup(g,pt,xPt);pt=geo[solved[gi][solved[gi].length-1]];
+   });
+   if(totalCost()>beforeTotal+1e-9)solved.splice(0,solved.length,...backup);
+ }
+ return solved.flat().map(i=>geo[i]).concat(noGeo);
 }
 function summarize(start,stops,settings,now){
  settings=settings||{};const road=settings.roadFactor||1.3,speed=settings.speedKmh||28,stopMin=settings.stopMinutes??3;

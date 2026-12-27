@@ -240,11 +240,18 @@ $('btnOtimizar').onclick=()=>{
   const pendentes=estado.paradas.filter(p=>p.status==='pendente');
   const feitas=estado.paradas.filter(p=>p.status!=='pendente');
   if(pendentes.length<2){toast('Precisa de pelo menos 2 paradas pendentes para otimizar.');return;}
-  const antes=RotaCore.summarize(estado.partida,pendentes,{roadFactor:estado.cfg.fator}).totalKm;
-  const ordenadas=RotaCore.optimize(estado.partida,pendentes,{roadFactor:estado.cfg.fator});
-  const depois=RotaCore.summarize(estado.partida,ordenadas,{roadFactor:estado.cfg.fator}).totalKm;
+  const resumoOpts={roadFactor:estado.cfg.fator,returnToStart:estado.cfg.voltar};
+  const antes=RotaCore.summarize(estado.partida,pendentes,resumoOpts).totalKm;
+  const ordenadas=RotaCore.optimize(estado.partida,pendentes,resumoOpts);
+  const depois=RotaCore.summarize(estado.partida,ordenadas,resumoOpts).totalKm;
   estado.paradas=feitas.concat(ordenadas);render();
-  toast(`✨ Rota otimizada: ${RotaCore.fmtKm(antes)} → ${RotaCore.fmtKm(depois)} nas pendentes.`);
+  const economiaKm=antes-depois;
+  if(economiaKm>0.01){
+    const economiaMin=economiaKm/(estado.cfg.velocidade||28)*60;
+    toast(`✨ Rota otimizada: ${RotaCore.fmtKm(antes)} → ${RotaCore.fmtKm(depois)} · economia de ${RotaCore.fmtKm(economiaKm)} (~${RotaCore.fmtMin(economiaMin)} a menos).`);
+  }else{
+    toast(`✨ A ordem atual já é a melhor encontrada: ${RotaCore.fmtKm(depois)} nas pendentes.`);
+  }
 };
 $('btnGeocodificar').onclick=()=>localizarSemPonto();
 $('btnMapsTudo').onclick=()=>{
@@ -348,7 +355,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261227-levrota-menu-lateral').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261227-levrota-rota-otimizada').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
