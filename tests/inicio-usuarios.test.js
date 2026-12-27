@@ -1,0 +1,47 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');
+const html=fs.readFileSync(path.join(raiz,'index.html'),'utf8');
+const css=fs.readFileSync(path.join(raiz,'css/app.css'),'utf8');
+const app=fs.readFileSync(path.join(raiz,'js/app.js'),'utf8');
+const sw=fs.readFileSync(path.join(raiz,'sw.js'),'utf8');
+let total=0,passando=0;
+function teste(nome,fn){total++;try{fn();passando++;console.log('ok -',nome);}catch(e){console.error('falhou -',nome,e.message);process.exitCode=1;}}
+teste('tela inicial tem usuário, oferta e ações do modelo',()=>{
+ for(const id of ['btnUsuarioAtual','usuarioNome','btnInicioImportar','btnInicioAjustes','btnNovaRota','inicioEstado'])
+  assert(html.includes('id="'+id+'"'),id);
+ assert(html.includes('Sem mensalidade')&&html.includes('Sem limite de paradas'));
+});
+teste('gerenciador cria, entra, edita, PIN, exclui, exporta e importa',()=>{
+ for(const trecho of ['painelUsuarios','listaUsuarios','btnCriarUsuario','btnExportarUsuario','importarUsuarioArquivo',
+  "acao==='entrar'","acao==='editar'","acao==='pin'","acao==='excluir'",'levrota-usuario'])
+  assert((html+app).includes(trecho),trecho);
+});
+teste('dados separados por usuário e migração do formato antigo',()=>{
+ assert(app.includes("CHAVE_USUARIOS='levRota.usuarios.v1'"));
+ assert(app.includes('bancoUsuarios.dados[bancoUsuarios.atualId]=estado'));
+ assert(app.includes('localStorage.getItem(CHAVE)'));
+ assert(app.includes('normalizarEstado(legado)'));
+});
+teste('PIN não é gravado em texto puro',()=>{
+ assert(app.includes('pinHash:await hashPin(pin)'));
+ assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
+});
+teste('cache novo em HTML, app e service worker',()=>{
+ const v='20261227-levrota-controle-usuarios';
+ assert(html.split(v).length-1===4);
+ assert(app.includes('sw.js?v='+v));
+ assert(sw.includes("CACHE='levrota-20261227-controle-usuarios'")&&sw.split(v).length-1===4);
+});
+teste('visual inicial responsivo e sem dado pessoal do print',()=>{
+ assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
+ assert(!/gmail|Plano gratuito|Testar grátis|Optiroute/i.test(html));
+});
+teste('acesso controlado com bloqueio e senha obrigatória',()=>{
+ for(const trecho of ['telaBloqueio','btnDesbloquear','btnBloquearAgora','Primeiro acesso',
+  'Senha obrigatória','Só o administrador','bloquearAgora','registrarFalhaLogin','15*60*1000'])
+  assert((html+app).includes(trecho),trecho);
+ assert(app.includes('PBKDF2')&&app.includes('senhaConfere'));
+ assert(!html.includes('PIN opcional'));
+});
+console.log(`inicio-usuarios: ${passando}/${total} passando`);
