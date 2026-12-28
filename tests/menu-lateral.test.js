@@ -182,3 +182,18 @@ teste('virada do dia: concluida vai aos relatorios, pendente pergunta continuar/
   assert(app.includes(trecho),trecho);
  assert(css.includes('.info-i{')&&css.includes('.virada-dia-topo{'));
 });
+
+teste('partida pesquisavel mostra resultados e fica padrao por usuario',()=>{
+ for(const id of ['partidaResultados','enderecoResultados'])
+  assert(html.includes('id="'+id+'"'),id);
+ for(const trecho of ['buscarEnderecos','ligarBuscaEndereco','data-busca-endereco',
+   'Buscando','Nenhum resultado para','partidaPadrao','definirPartida',
+   'partida padrão deste usuário','fica até você trocar manualmente',
+   "ligarBuscaEndereco('partida','partidaResultados'",
+   "ligarBuscaEndereco('fEndereco','enderecoResultados'",
+   'document.activeElement!=='])
+  assert(app.includes(trecho),trecho);
+ // arquivar rota nova nasce com a partida padrao; estado e por usuario
+ assert(app.includes('if(estado.partidaPadrao)estado.partida={...estado.partidaPadrao}'));
+ assert(app.includes('bancoUsuarios.dados[bancoUsuarios.atualId]=estado'));
+});

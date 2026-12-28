@@ -4,6 +4,9 @@ rules_version = '2';
 // Cadastro nasce motorista aguardando liberação; ninguém se libera nem vira
 // administrador sozinho. Só administrador liberado lista e altera
 // papel/liberação. Senha nunca fica no Firestore (é do Authentication).
+// Partida padrao do usuario: usuarios/{uid}.partidaPadrao {label,lat,lng}
+// — particularidade de cada um, so o proprio grava a dele (formato e
+// faixa validados); a rota em si continua so no aparelho.
 // Mensalidade R$ 29,90: usuarios/{uid}.assinaturaAte (vencimento),
 // assinaturaValor e assinaturaAtualizadaEm — só o administrador grava
 // (liberar/renovar); o próprio usuário não se renova (só muda o nome).
@@ -57,11 +60,35 @@ service cloud.firestore {
               && request.resource.data.assinaturaValor <= 1000))
           && (!('assinaturaAtualizadaEm' in request.resource.data)
             || request.resource.data.assinaturaAtualizadaEm is timestamp)
+          && (!('partidaPadrao' in request.resource.data)
+            || request.resource.data.partidaPadrao == null
+            || (request.resource.data.partidaPadrao is map
+              && request.resource.data.partidaPadrao.keys().hasOnly(['label', 'lat', 'lng'])
+              && request.resource.data.partidaPadrao.label is string
+              && request.resource.data.partidaPadrao.label.size() <= 160
+              && request.resource.data.partidaPadrao.lat is number
+              && request.resource.data.partidaPadrao.lat >= -90
+              && request.resource.data.partidaPadrao.lat <= 90
+              && request.resource.data.partidaPadrao.lng is number
+              && request.resource.data.partidaPadrao.lng >= -180
+              && request.resource.data.partidaPadrao.lng <= 180))
         || (logado()
           && request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'partidaPadrao'])
           && request.resource.data.nome is string
-          && request.resource.data.nome.size() > 0);
+          && request.resource.data.nome.size() > 0
+          && (!('partidaPadrao' in request.resource.data)
+            || request.resource.data.partidaPadrao == null
+            || (request.resource.data.partidaPadrao is map
+              && request.resource.data.partidaPadrao.keys().hasOnly(['label', 'lat', 'lng'])
+              && request.resource.data.partidaPadrao.label is string
+              && request.resource.data.partidaPadrao.label.size() <= 160
+              && request.resource.data.partidaPadrao.lat is number
+              && request.resource.data.partidaPadrao.lat >= -90
+              && request.resource.data.partidaPadrao.lat <= 90
+              && request.resource.data.partidaPadrao.lng is number
+              && request.resource.data.partidaPadrao.lng >= -180
+              && request.resource.data.partidaPadrao.lng <= 180)));
 
       allow delete: if administrador();
     }
