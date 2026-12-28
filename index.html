@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-sem-foto-gps-padrao">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-card-pratico">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -64,9 +64,10 @@
     <span class="inicio-selo-rota">Sem limite de paradas</span>
     <button id="btnAlternarRotaHoje" class="btn rota-hoje-alternar" aria-expanded="false" aria-controls="rotaHojeDetalhes" aria-label="Expandir informações da rota de hoje">+</button>
   </div>
+  <p id="inicioResumoRapido" class="inicio-resumo-rapido" aria-live="polite"></p>
+  <div class="progresso so-com-rota" aria-hidden="true"><div id="barraProgresso"></div></div>
   <div id="rotaHojeDetalhes" class="rota-hoje-detalhes" hidden>
     <p id="inicioEstado" class="inicio-estado">Importe a lista do dia ou comece uma rota nova.</p>
-    <div class="progresso so-com-rota" aria-hidden="true"><div id="barraProgresso"></div></div>
     <div class="cards cards-essenciais so-com-rota" id="cardsResumo" aria-label="Resumo da rota: percurso, quantidade, faltam e tempo"></div>
   </div>
   <div class="inicio-organizacao so-com-rota">
@@ -83,6 +84,7 @@
       <span><strong>Inserir manualmente</strong><small>Parada por parada</small></span>
     </button>
   </div>
+  <p class="inicio-passo-rapido so-sem-rota">1 Importar &nbsp;→&nbsp; 2 Conferir as colunas &nbsp;→&nbsp; 3 Rota já otimizada</p>
 </section>
 
 <section class="organizacao oculto" id="organizacaoPacotes" aria-label="Organização dos Sacos">
@@ -393,10 +395,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
-<script src="js/rota-core.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
-<script src="js/mapa.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
-<script src="js/app.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-card-pratico"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-card-pratico"></script>
+<script src="js/rota-core.js?v=20261228-levrota-card-pratico"></script>
+<script src="js/mapa.js?v=20261228-levrota-card-pratico"></script>
+<script src="js/app.js?v=20261228-levrota-card-pratico"></script>
 </body>
 </html>

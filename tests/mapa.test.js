@@ -41,7 +41,7 @@ t('ficha da parada em folha inferior, limpa e com acoes reais',()=>{
   const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
   for(const trecho of ['ficha-end','ficha-chips','data-aba="parada"','data-aba="agenda"',
     'fichaDuracao','data-tipo="coleta"','fichaMais','fichaMenos','fichaLocalizador',
-    'fichaRefinar','Confirmar entrega','levrota:atualizar','levrota:localizar',
+    'fichaRefinar','fichaConfirmar','fichaNaoEntregue','levrota:atualizar','levrota:localizar',
     'atualizarSeloProxima','selecionar(id)','fecharTelaCheia,'])
    assert.ok(js.includes(trecho),trecho);
   assert.ok(html.includes('id="mapaProxima"'),'selo da proxima no mapa');

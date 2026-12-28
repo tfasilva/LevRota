@@ -648,6 +648,7 @@
             <button id="fichaMais" aria-label="Um pacote a mais">+</button>
           </span></div>
         <button class="ficha-linha" id="fichaLocalizador"><span>🔦 Localizador de pacote</span><strong>›</strong></button>
+        <button class="ficha-linha" id="fichaRefinar"><span>⏭️ Ser a próxima</span><strong>›</strong></button>
         <div class="ficha-linha ficha-nav"><span>🧭 Navegar</span>
           <span class="ficha-nav-btns">
             ${cfg.gpsPadrao==='waze'
@@ -667,11 +668,19 @@
         ${p.duracaoMinReal!=null?`<div class="ficha-linha"><span>⏱️ Duração real</span><strong>${String(p.duracaoMinReal).replace('.',',')} min desde a entrega anterior</strong></div>`:''}
         ${p.doneAt?`<div class="ficha-linha"><span>🕐 Registro</span><strong>${esc(p.doneAt)}${p.recebedor?' · '+esc(p.recebedor):''}${p.motivoFalha?' · '+esc(p.motivoFalha):''}</strong></div>`:''}
       </div>
-      <div class="ficha-rodape">
-        <button class="btn" id="fichaRefinar">⏭️ Ser a próxima</button>
-        ${p.status==='pendente'
-          ?'<button class="btn primario ficha-confirmar" id="fichaConfirmar">✅ Confirmar entrega</button>'
-          :'<button class="btn primario ficha-confirmar" id="fichaReabrir">↩️ Reabrir parada</button>'}
+      <div class="ficha-rodape acoes-praticas">
+        <a class="btn acao-icone acao-mapa" target="_blank" rel="noopener"
+          href="${cfg.gpsPadrao==='waze'?`https://waze.com/ul?q=${destino}&navigate=yes`:`https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}`}"
+          aria-label="Mapa — navegar no ${cfg.gpsPadrao==='waze'?'Waze':'Google Maps'}"
+          title="Mapa — navegar no ${cfg.gpsPadrao==='waze'?'Waze':'Google Maps'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg></a>
+        <button type="button" class="btn acao-icone acao-entregue${p.status==='entregue'?' ativa':''}" id="fichaConfirmar"
+          aria-pressed="${p.status==='entregue'}"
+          aria-label="${p.status==='entregue'?'Entregue — tocar para reabrir':'Entregue'}"
+          title="${p.status==='entregue'?'Entregue — tocar para reabrir':'Entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9 16.2 2 2 4-4.2"/></svg></button>
+        <button type="button" class="btn acao-icone acao-nao-entregue${p.status==='falhou'?' ativa':''}" id="fichaNaoEntregue"
+          aria-pressed="${p.status==='falhou'}"
+          aria-label="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"
+          title="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9.5 15.5 5 5M14.5 15.5l-5 5"/></svg></button>
       </div>
       </div>`;
     card.classList.remove('oculto','fechando');
@@ -701,20 +710,28 @@
       estado.paradas.splice(j<0?estado.paradas.length:j,0,p);
       atualizar();
     };
+    const reabrirFicha=()=>{p.status='pendente';p.doneAt='';p.entregueEm=null;p.duracaoMinReal=null;p.recebedor='';p.motivoFalha='';atualizar();};
     const confirmar=$('fichaConfirmar');
     if(confirmar)confirmar.onclick=()=>{
+      if(p.status==='entregue'){reabrirFicha();return;}
       if(cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);
       p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';
       const agora=Date.now();
       const anteriores=estado.paradas.filter(x=>x!==p&&x.entregueEm).map(x=>x.entregueEm);
       p.entregueEm=agora;
       p.duracaoMinReal=anteriores.length?Math.round((agora-Math.max(...anteriores))/6000)/10:null;
-      p.status='entregue';
+      p.status='entregue';p.motivoFalha='';
       p.doneAt='Entregue '+new Date(agora).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
       atualizar();
     };
-    const reabrir=$('fichaReabrir');
-    if(reabrir)reabrir.onclick=()=>{p.status='pendente';p.doneAt='';p.entregueEm=null;p.duracaoMinReal=null;atualizar();};
+    const naoEntregue=$('fichaNaoEntregue');
+    if(naoEntregue)naoEntregue.onclick=()=>{
+      if(p.status==='falhou'){reabrirFicha();return;}
+      p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';
+      p.status='falhou';p.entregueEm=null;p.duracaoMinReal=null;p.recebedor='';
+      p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+      atualizar();
+    };
     $('mapaCardLista').onclick=()=>{
       fecharTelaCheia();
       const el=[...document.querySelectorAll('#listaParadas .parada')][i];

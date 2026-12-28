@@ -57,11 +57,11 @@ console.log(`menu-lateral: ${passando}/${total} passando`);
 teste('proxima parada na frente: navegar e confirmar em um toque',()=>{
  assert(html.includes('id="proximaParada"')&&html.includes('vista-inicio so-com-rota" id="proximaParada"'));
  assert(html.indexOf('id="cardsResumo"')<html.indexOf('id="proximaParada"'),'cards no topo, proxima depois da organizacao');
- for(const trecho of ['function renderProxima','Próxima parada','🧭 Navegar','✅ Entreguei','✕ Não deu',
-   "data-proxima=\"mapa\"",'MapaRota.selecionar','Rota concluída'])
+ for(const trecho of ['function renderProxima','Próxima parada','botoesCardPraticos',
+   'Mapa — navegar no','aria-label="${entregue?\'Entregue','Não entregue','Rota concluída'])
   assert(app.includes(trecho),trecho);
  assert(app.includes('renderProxima(r);'),'render chama a proxima');
- for(const trecho of ['.proxima-cab{','.proxima-acoes .btn{','.proxima-num{'])
+ for(const trecho of ['.proxima-cab{','.proxima-acoes{','.proxima-num{'])
   assert(css.includes(trecho),trecho);
 });
 
@@ -88,18 +88,19 @@ teste('duracao real da entrega anterior ate a atual, no relatorio',()=>{
 });
 
 teste('navegar joga no Google Maps, sem botao de carro duplicado',()=>{
- for(const trecho of ['Navegar no Maps',"gpsPadrao:'maps'",'btnMapsTudo',
+ for(const trecho of ['Mapa — navegar no',"gpsPadrao:'maps'",'btnMapsTudo',
    'btnMenuGpsPadrao','GPS padrão','cfgGpsPadrao','Google Maps (padrão)',
    'function gpsPadrao()','gpsPadraoEscolhido:true'])
   assert((html+app).includes(trecho),trecho);
  assert(!app.includes('cfgNavegador')&&!html.includes('Navegador padrão'),'sem rotulo antigo');
  assert(app.includes("if(!(e.cfg&&e.cfg.gpsPadraoEscolhido))m.cfg.gpsPadrao='maps';"),
    'estado antigo sem escolha nasce em Maps');
- assert(app.includes('Navegar no Waze')&&app.includes('🧭 Navegar · Waze'),
+ assert(app.includes("gpsPadrao()==='waze'?'Waze':'Google Maps'")
+   &&app.includes('href="${href}"'),
    'Waze vira padrao so se escolhido no menu');
  // 18:45 escolheu no menu, mudou na hora no botao do card, sem Salvar.
  assert(app.includes("$('cfgGpsPadrao').onchange="),'escolha aplica na hora');
- assert(app.includes('o botão Navegar já direciona para ele'));
+ assert(app.includes('o botão Mapa já direciona para ele'));
  // Carro e o mesmo direcionamento do Maps: nenhum botao/funcao de carro sobra.
  for(const trecho of ['Enviar p/ carro','Compartilhar rota com o carro','btnCompartilharRota',
    'compartilharDestino','compartilharRota','fichaCompartilhar','🚗 Carro'])
@@ -107,7 +108,8 @@ teste('navegar joga no Google Maps, sem botao de carro duplicado',()=>{
  const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
  assert(mapa.includes('🧭 Maps')&&!mapa.includes('fichaCompartilhar'));
  assert(mapa.includes("cfg.gpsPadrao==='waze'"),'ficha respeita o GPS padrao');
- assert(css.includes('.proxima-acoes .btn{flex:1 1 42%}'),'proxima parada 2x2 parelho');
+ assert(css.includes('.acoes-praticas{display:grid;grid-template-columns:repeat(3,1fr)'),
+   'card pratico: 3 botoes de icone numa linha');
 });
 
 teste('relatorio do dia completo: dia, paradas, km, duracao total, media e cada parada',()=>{
@@ -228,9 +230,57 @@ teste('partida pesquisavel mostra resultados e fica padrao por usuario',()=>{
 });
 
 teste('cards limpos sem duplicar informacao',()=>{
- for(const trecho of ['parada-chips','acoes-principais','acoes-secundarias',
-   'Navegar · Maps','pacote-card-corpo','Ordem #'])
+ for(const trecho of ['parada-chips','acoes-praticas','acoes-secundarias','acoes-mais',
+   'botoesCardPraticos(p,links,\'lista\')','pacote-card-corpo','Ordem #'])
   assert((app+css).includes(trecho),trecho);
  assert(!app.includes('· 📦 ${p.packages'),'meta sem repetir pacotes');
  assert(!css.includes('.pacote-card dl'),'sem grade antiga do pacote');
+});
+
+teste('card pratico so icones: Mapa, Entregue, Nao entregue, nesta ordem',()=>{
+ // Video 28/12 18:50: barra inferior com 3 icones grandes. No LevRota a
+ // ordem pedida por ele: Mapa / Entregue / Nao entregue, sem texto no botao.
+ const ini=app.indexOf('function botoesCardPraticos');
+ const fim=app.indexOf('function textoDuracaoReal',ini);
+ const trecho=app.slice(ini,fim);
+ assert(ini>0&&fim>ini,'helper do card pratico');
+ assert(trecho.indexOf('acao-mapa')<trecho.indexOf('acao-entregue')
+   &&trecho.indexOf('acao-entregue')<trecho.indexOf('acao-nao-entregue'),'ordem Mapa, Entregue, Nao entregue');
+ for(const t of ['ICONES_CARD','aria-pressed','tocar para reabrir','title="Mapa — navegar no ${gps}"'])
+  assert(app.includes(t),t);
+ assert(!trecho.includes('>🧭')&&!trecho.includes('Entreguei')&&!trecho.includes('Não deu'),
+   'sem texto nos botoes do card');
+ // Proxima parada e lista usam o mesmo helper; secundarias no Mais acoes.
+ assert(app.includes("botoesCardPraticos(p,links,'proxima')"));
+ assert(app.includes("botoesCardPraticos(p,links,'lista')"));
+ assert(app.includes('<details class="acoes-mais">')&&app.includes('Mais ações desta parada'));
+ assert(app.includes("closest('a,button,input,label,select,textarea,details,summary')"),
+   'abrir Mais acoes nao abre o mapa por tras');
+ // Estado aceso alterna: tocar de novo reabre, trocar limpa o registro velho.
+ assert(app.includes("if(p.status==='entregue')reabrirParada(p);"));
+ assert(app.includes("if(p.status==='falhou')reabrirParada(p);"));
+ assert(app.includes('function reabrirParada(p)'));
+ for(const t of ['.acao-icone{','.acao-mapa{','.acao-entregue.ativa{','.acao-nao-entregue.ativa{',
+   'body.escuro .acao-entregue{','body.escuro .acao-nao-entregue{','.acoes-mais>summary{'])
+  assert(css.includes(t),t);
+ assert(!css.includes('.acoes-principais{'),'sem grade antiga de botoes com texto');
+ // Ficha do mapa no mesmo padrao: rodape com os 3 icones, Ser a proxima na ficha.
+ const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
+ assert(mapa.includes('ficha-rodape acoes-praticas')&&mapa.includes('id="fichaNaoEntregue"'));
+ assert(mapa.indexOf('acao-mapa')<mapa.indexOf('id="fichaConfirmar"')
+   &&mapa.indexOf('id="fichaConfirmar"')<mapa.indexOf('id="fichaNaoEntregue"'),'ficha na mesma ordem');
+});
+
+teste('tela inicial facilitada: essencial sem abrir o +, proxima abre a ficha',()=>{
+ assert(html.includes('id="inicioResumoRapido"'));
+ assert(html.indexOf('id="inicioResumoRapido"')<html.indexOf('id="rotaHojeDetalhes"'),
+   'resumo rapido fora do detalhe fechado');
+ assert(html.indexOf('id="barraProgresso"')<html.indexOf('id="rotaHojeDetalhes"'),
+   'progresso visivel sem abrir o +');
+ for(const t of ['Faltam <strong>${r.pending} paradas</strong>','Chegada <strong>',
+   'Rota concluída</strong> — ${r.done}/${r.totalStops}','1 Importar','3 Rota já otimizada',
+   'data-proxima="ficha"','Ver a próxima parada no mapa','MapaRota.selecionar(p.id)'])
+  assert((html+app).includes(t),t);
+ for(const t of ['.inicio-resumo-rapido{','.inicio-passo-rapido{'])
+  assert(css.includes(t),t);
 });

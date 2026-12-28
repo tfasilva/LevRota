@@ -28,7 +28,7 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261228-levrota-sem-foto-gps-padrao';
+ const v='20261228-levrota-card-pratico';
  assert(html.split(v).length-1===6);
  assert(app.includes('sw.js?v='+v));
  assert(sw.includes("CACHE='levrota-20261228-sem-foto-gps-padrao'")&&sw.split(v).length-1===6);
