@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-ficha-entrega">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-topo-alinhado">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -49,7 +49,7 @@
   <div class="inicio-alca" aria-hidden="true"></div>
   <header class="topo inicio-topo">
     <button id="btnMenu" class="icone inicio-icone inicio-menu-btn" title="Menu" aria-label="Abrir menu lateral" aria-expanded="false" aria-controls="menuLateral">☰</button>
-    <button id="btnUsuarioAtual" class="marca inicio-marca inicio-usuario" title="Gerenciar usuários" aria-label="Gerenciar usuários">
+    <button id="btnUsuarioAtual" class="marca inicio-marca inicio-usuario" title="Gerenciar usuários" aria-label="Abrir ou fechar o gerenciador de usuários" aria-expanded="false" aria-controls="painelUsuarios">
       <span class="logo inicio-avatar" id="usuarioAvatar" aria-hidden="true">🧭</span>
       <span class="inicio-usuario-texto"><strong id="usuarioNome">LevRota</strong><small id="dataHoje"></small></span>
       <span class="inicio-acesso oculto" id="usuarioAcesso" title="Dias de acesso usados dentro do prazo contratado"></span>
@@ -395,10 +395,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-ficha-entrega"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-ficha-entrega"></script>
-<script src="js/rota-core.js?v=20261228-levrota-ficha-entrega"></script>
-<script src="js/mapa.js?v=20261228-levrota-ficha-entrega"></script>
-<script src="js/app.js?v=20261228-levrota-ficha-entrega"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-topo-alinhado"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-topo-alinhado"></script>
+<script src="js/rota-core.js?v=20261228-levrota-topo-alinhado"></script>
+<script src="js/mapa.js?v=20261228-levrota-topo-alinhado"></script>
+<script src="js/app.js?v=20261228-levrota-topo-alinhado"></script>
 </body>
 </html>
