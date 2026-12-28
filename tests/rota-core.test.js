@@ -59,21 +59,21 @@ t('nunca pior que a ordem atual e respeita prioridade com volta',()=>{
   assert.ok(o.slice(0,5).every(x=>x.priority===0),'alta primeiro');
   assert.ok(R.routeKm([start,...o,start],1.3).total<antes,'melhorou');});
 
-t('arquivo de rota: cada pacote uma parada, Sequence é a ordem do pacote, ponto da planilha',()=>{
+t('arquivo de rota: mesmo endereço uma parada com vários pacotes, Sequence é a ordem do pacote',()=>{
   const rows=[
    ['AT ID','Sequence','Stop','SPX TN','Destination Address','Bairro','City','Zipcode/Postal code','Latitude','Longitude'],
    ['ROTA1','2','10','COD2','Rua B, 20','Centro','Cidade','79000-000','-20.46','-54.62'],
    ['ROTA1','1','10','COD1','Rua B, 20','Centro','Cidade','79000-000','-20.46','-54.62'],
    ['ROTA1','3','12','COD3','Rua C, 30, fundos','Norte','Cidade','79001-000','-20.45','-54.61']];
   const r=R.parseImportRows(rows);
-  assert.strictEqual(r.paradas.length,3);assert.strictEqual(r.pacotes,3);assert.strictEqual(r.rotaId,'ROTA1');
-  assert.strictEqual(r.paradas[0].paradaOriginal,'10');assert.strictEqual(r.paradas[0].packages,1);
-  assert.deepStrictEqual(r.paradas.map(x=>x.codes[0]),['COD1','COD2','COD3']);
-  assert.deepStrictEqual(r.paradas.map(x=>x.ordemPacote),[1,2,3]);
-  assert.deepStrictEqual(r.paradas.map(x=>R.ordensPacote(x)[0]),[1,2,3]);
+  assert.strictEqual(r.paradas.length,2);assert.strictEqual(r.pacotes,3);assert.strictEqual(r.rotaId,'ROTA1');
+  assert.strictEqual(r.paradas[0].paradaOriginal,'10');assert.strictEqual(r.paradas[0].packages,2);
+  assert.deepStrictEqual(r.paradas[0].codes,['COD1','COD2']);
+  assert.deepStrictEqual(r.paradas.map(x=>x.ordemPacote),[1,3]);
+  assert.deepStrictEqual(R.ordensPacote(r.paradas[0]),[1,2]);
   assert.strictEqual(r.paradas[0].enderecoBase,'Rua B, 20');assert.strictEqual(r.paradas[0].bairro,'Centro');
   assert.ok(r.paradas[0].address.includes('Centro')&&r.paradas[0].address.includes('79000-000'));
-  assert.strictEqual(r.paradas[0].lat,-20.46);assert.strictEqual(r.paradas[2].lng,-54.61);});
+  assert.strictEqual(r.paradas[0].lat,-20.46);assert.strictEqual(r.paradas[1].lng,-54.61);});
 t('ordem do pacote: cabeçalho em português, falhas preservadas e rota antiga lida',()=>{
   const rows=[['Número da ordem do pacote','Endereço','Latitude','Longitude'],
    ['111','Rua C, 30','-20.45','-54.61'],['1','Rua A, 10','-20.44','-54.64'],
@@ -100,8 +100,9 @@ t('csv de rota com aspas e vírgula no endereço',()=>{
    +'7,CODX,"Rua das Flores, 123, portaria",-20.44,-54.64\n'
    +'7,CODY,"Rua das Flores, 123, portaria",-20.44,-54.64';
   const r=R.parseImportDetalhado(csv);
-  assert.strictEqual(r.paradas.length,2);assert.strictEqual(r.pacotes,2);
-  assert.deepStrictEqual(r.paradas.map(x=>x.codes[0]),['CODX','CODY']);});
+  assert.strictEqual(r.paradas.length,1);assert.strictEqual(r.pacotes,2);
+  assert.strictEqual(r.paradas[0].packages,2);
+  assert.deepStrictEqual(r.paradas[0].codes,['CODX','CODY']);});
 t('mapeamento manual: qualquer planilha, usuário indica as colunas',()=>{
   const rows=[['Coluna X','Coluna Y','Coluna Z'],
    ['Rua Um, 1','-20.44','-54.64'],['Rua Dois, 2','-20.45','-54.65']];
@@ -161,3 +162,21 @@ t('zip com descritor de dados: entradas pelo diretório central',()=>{
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
+
+t('agrupar: mesmo Stop com casas diferentes não junta; status diferente não junta',()=>{
+  const l=R.agruparParadas([
+    {address:'Rua A, 10',enderecoBase:'Rua A, 10',paradaOriginal:'5',packages:1,status:'pendente',lat:-20.44,lng:-54.64},
+    {address:'Rua A, 20',enderecoBase:'Rua A, 20',paradaOriginal:'5',packages:1,status:'pendente',lat:-20.441,lng:-54.641},
+    {address:'Rua A, 10',enderecoBase:'Rua A, 10',paradaOriginal:'5',packages:2,status:'entregue',lat:-20.44,lng:-54.64}]);
+  assert.strictEqual(l.length,3);});
+t('partida sem ponto não vira coordenada 0,0 (km absurdo do print)',()=>{
+  assert.strictEqual(R.pontoValido({lat:null,lng:null}),false);
+  assert.strictEqual(R.pontoValido({lat:0,lng:0}),false);
+  assert.strictEqual(R.haversineKm({lat:null,lng:null},{lat:-20.44,lng:-54.64}),null);
+  const s=[{address:'Rua A, 10',lat:-20.44,lng:-54.64,status:'pendente',packages:2},
+           {address:'Rua B, 20',lat:-20.45,lng:-54.65,status:'pendente',packages:1},
+           {address:'Sem ponto',lat:null,lng:null,status:'pendente',packages:1}];
+  const r=R.summarize({label:'',lat:null,lng:null},s,{roadFactor:1.3,speedKmh:28,stopMinutes:2});
+  assert.ok(r.remainingKm>0&&r.remainingKm<5,'remainingKm='+r.remainingKm);
+  assert.strictEqual(r.semPartida,true);assert.strictEqual(r.packagesPending,4);
+  assert.ok(r.eta-Date.now()<2*3600000,'eta longe demais');});

@@ -20,17 +20,19 @@
     const lat=180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n)));
     return {lat,lng};
   }
+  // Zoom fracionário: a rota preenche a tela ao abrir, sem sobrar metade
+  // vazia por causa do degrau inteiro de zoom.
   function zoomParaCaber(pontos,largura,altura,margem){
     if(!pontos.length)return 13;
     if(pontos.length===1)return 16;
-    margem=margem==null?56:margem;
-    for(let z=ZOOM_MAX;z>=ZOOM_MIN;z--){
-      const ps=pontos.map(p=>projetar(p.lat,p.lng,z));
-      const xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);
-      if(Math.max(...xs)-Math.min(...xs)<=Math.max(60,largura-margem*2)&&
-         Math.max(...ys)-Math.min(...ys)<=Math.max(60,altura-margem*2))return z;
-    }
-    return ZOOM_MIN;
+    margem=margem==null?44:margem;
+    const ps=pontos.map(p=>projetar(p.lat,p.lng,0));
+    const spanX=Math.max(...ps.map(p=>p.x))-Math.min(...ps.map(p=>p.x));
+    const spanY=Math.max(...ps.map(p=>p.y))-Math.min(...ps.map(p=>p.y));
+    const utilX=Math.max(60,largura-margem*2),utilY=Math.max(60,altura-margem*2);
+    const escala=Math.min(spanX>0?utilX/spanX:Infinity,spanY>0?utilY/spanY:Infinity);
+    if(!isFinite(escala))return 16;
+    return Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.log2(escala)));
   }
   const api={projetar,desprojetar,zoomParaCaber};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
@@ -38,10 +40,14 @@
 
   const $=id=>document.getElementById(id);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const temPonto=p=>p&&isFinite(p.lat)&&isFinite(p.lng);
+  const temPonto=p=>!!(p&&typeof p.lat==='number'&&typeof p.lng==='number'&&isFinite(p.lat)&&isFinite(p.lng)&&!(p.lat===0&&p.lng===0));
 
   let estado=null, centro=null, zoom=14, jaEnquadrou=false;
   let filtroMapa='todas', selecionadaId=null, posicaoGps=null;
+  // Fluidez: arrastar/pinçar só move as camadas por transform (GPU), sem
+  // redesenhar blocos/pins a cada movimento; o redesenho é um só, ao soltar.
+  let deslocamento={x:0,y:0}, escalaPinca=1, centroPinca=null, quadroPendente=false;
+  const tilesCache=new Map();
   const ponteiros=new Map(); let arrastou=false, pincaAnterior=null;
 
   function pontosRota(){
@@ -54,6 +60,9 @@
     const caixa=$('mapaCaixa');if(!caixa)return;
     const pts=pontosRota();if(!pts.length)return;
     const r=caixa.getBoundingClientRect();
+    // Painel escondido tem tamanho zero: enquadrar assim gravava zoom errado
+    // e o mapa abria longe da rota. Só enquadra com a tela de verdade aberta.
+    if(r.width<50||r.height<50)return;
     zoom=zoomParaCaber(pts,r.width,r.height);
     const ps=pts.map(p=>projetar(p.lat,p.lng,zoom));
     const cx=(Math.min(...ps.map(p=>p.x))+Math.max(...ps.map(p=>p.x)))/2;
@@ -68,24 +77,42 @@
     return {x:p.x-c.x+r.width/2,y:p.y-c.y+r.height/2};
   }
   function desenhar(){
+    if(quadroPendente)return;quadroPendente=true;
+    requestAnimationFrame(()=>{quadroPendente=false;desenharAgora();});
+  }
+  function desenharAgora(){
     const caixa=$('mapaCaixa');if(!caixa||!centro)return;
     const r=caixa.getBoundingClientRect();
     if(r.width<10||r.height<10)return;
     // --- blocos do mapa (tiles) ---
     const c=projetar(centro.lat,centro.lng,zoom);
     const x0=c.x-r.width/2,y0=c.y-r.height/2;
-    const tx0=Math.floor(x0/TILE),tx1=Math.floor((x0+r.width)/TILE);
-    const ty0=Math.floor(y0/TILE),ty1=Math.floor((y0+r.height)/TILE);
-    const maxTile=Math.pow(2,zoom);
-    let html='';
+    // Blocos no zoom inteiro de baixo, escalados para o zoom fracionário;
+    // 1 bloco de margem em volta para arrastar sem mostrar fundo vazio.
+    const zoomTile=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.floor(zoom)));
+    const tamTile=TILE*Math.pow(2,zoom-zoomTile);
+    const tx0=Math.floor(x0/tamTile)-1,tx1=Math.floor((x0+r.width)/tamTile)+1;
+    const ty0=Math.floor(y0/tamTile)-1,ty1=Math.floor((y0+r.height)/tamTile)+1;
+    const maxTile=Math.pow(2,zoomTile);
+    const usados=new Set(),camadaTiles=$('mapaTiles');
     for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++){
       if(ty<0||ty>=maxTile)continue;
       const txNorm=((tx%maxTile)+maxTile)%maxTile;
-      html+=`<img class="mapa-tile" alt="" draggable="false" loading="lazy"
-        src="https://tile.openstreetmap.org/${zoom}/${txNorm}/${ty}.png"
-        style="left:${tx*TILE-x0}px;top:${ty*TILE-y0}px">`;
+      const chave=zoomTile+'/'+txNorm+'/'+ty+'@'+tx+','+ty;
+      usados.add(chave);
+      let img=tilesCache.get(chave);
+      if(!img){
+        img=document.createElement('img');img.className='mapa-tile';img.alt='';
+        img.draggable=false;img.loading='lazy';img.decoding='async';
+        img.src='https://tile.openstreetmap.org/'+zoomTile+'/'+txNorm+'/'+ty+'.png';
+        tilesCache.set(chave,img);camadaTiles.appendChild(img);
+      }
+      img.style.width=tamTile+'px';img.style.height=tamTile+'px';
+      img.style.left=(tx*tamTile-x0)+'px';img.style.top=(ty*tamTile-y0)+'px';
     }
-    $('mapaTiles').innerHTML=html;
+    // Reaproveita os blocos já baixados; só sai o que ficou longe da tela.
+    for(const [chave,img] of tilesCache)
+      if(!usados.has(chave)){img.remove();tilesCache.delete(chave);}
     // --- linha da rota na ordem das paradas ---
     const paradas=estado?estado.paradas:[];
     const sequencia=[];
@@ -168,7 +195,7 @@
   }
   function aplicarZoom(novoZoom,ancora){
     novoZoom=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,novoZoom));
-    if(novoZoom===zoom||!centro)return;
+    if(Math.abs(novoZoom-zoom)<0.001||!centro)return;
     const caixa=$('mapaCaixa'),r=caixa.getBoundingClientRect();
     const ax=ancora?ancora.x:r.width/2, ay=ancora?ancora.y:r.height/2;
     const cAntes=projetar(centro.lat,centro.lng,zoom);
@@ -188,7 +215,18 @@
   function abrirTelaCheia(){
     $('mapaPainel').classList.add('tela-cheia');
     document.body.classList.add('mapa-aberto');
-    requestAnimationFrame(()=>{if(!jaEnquadrou)enquadrar();else desenhar();});
+    // Já abre enquadrado na rota inteira, toda vez (depois ele arrasta à vontade).
+    requestAnimationFrame(()=>requestAnimationFrame(enquadrar));
+  }
+  function aplicarTransformacao(){
+    const t=escalaPinca!==1&&centroPinca
+      ?`translate(${centroPinca.x}px,${centroPinca.y}px) scale(${escalaPinca}) translate(${-centroPinca.x}px,${-centroPinca.y}px) translate(${deslocamento.x}px,${deslocamento.y}px)`
+      :`translate3d(${deslocamento.x}px,${deslocamento.y}px,0)`;
+    ['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{const el=$(id);if(el)el.style.transform=t;});
+  }
+  function limparTransformacao(){
+    deslocamento={x:0,y:0};escalaPinca=1;centroPinca=null;
+    ['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{const el=$(id);if(el)el.style.transform='';});
   }
   function fecharTelaCheia(){
     $('mapaPainel').classList.remove('tela-cheia');
@@ -200,7 +238,8 @@
     caixa.addEventListener('pointerdown',e=>{
       caixa.setPointerCapture(e.pointerId);
       ponteiros.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      arrastou=false;pincaAnterior=null;
+      if(ponteiros.size===1){arrastou=false;deslocamento={x:0,y:0};}
+      pincaAnterior=null;
     });
     caixa.addEventListener('pointermove',e=>{
       if(!ponteiros.has(e.pointerId)||!centro)return;
@@ -209,18 +248,34 @@
       if(ponteiros.size===2){
         const [a,b]=[...ponteiros.values()];
         const dist=Math.hypot(a.x-b.x,a.y-b.y);
-        if(pincaAnterior&&Math.abs(dist-pincaAnterior)>24){
-          const r=caixa.getBoundingClientRect();
-          aplicarZoom(zoom+(dist>pincaAnterior?1:-1),
-            {x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top});
-          pincaAnterior=dist;arrastou=true;
-        }else if(!pincaAnterior)pincaAnterior=dist;
+        if(!pincaAnterior){pincaAnterior=dist;return;}
+        const r=caixa.getBoundingClientRect();
+        centroPinca={x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top};
+        escalaPinca=Math.max(0.4,Math.min(2.6,dist/pincaAnterior));
+        if(Math.abs(escalaPinca-1)>0.02)arrastou=true;
+        aplicarTransformacao();
         return;
       }
       const dx=e.clientX-anterior.x,dy=e.clientY-anterior.y;
-      if(Math.abs(dx)+Math.abs(dy)>2){arrastou=true;moverPor(dx,dy);}
+      if(Math.abs(dx)+Math.abs(dy)>0){
+        deslocamento.x+=dx;deslocamento.y+=dy;
+        if(Math.abs(deslocamento.x)+Math.abs(deslocamento.y)>4)arrastou=true;
+        aplicarTransformacao();
+      }
     });
-    const soltar=e=>{ponteiros.delete(e.pointerId);pincaAnterior=null;};
+    const soltar=e=>{
+      const eraPinca=ponteiros.size===2;
+      ponteiros.delete(e.pointerId);
+      if(ponteiros.size)return;
+      // Soltou: confirma o movimento uma vez e redesenha já no lugar certo.
+      const dx=deslocamento.x,dy=deslocamento.y,escala=escalaPinca,ancora=centroPinca;
+      limparTransformacao();pincaAnterior=null;
+      if(eraPinca&&Math.abs(escala-1)>0.02&&centro){
+        if(dx||dy)moverPor(dx,dy);
+        aplicarZoom(zoom+Math.log2(escala),ancora);
+      }else if(dx||dy)moverPor(dx,dy);
+      setTimeout(()=>{arrastou=false;},60);
+    };
     caixa.addEventListener('pointerup',soltar);
     caixa.addEventListener('pointercancel',soltar);
     caixa.addEventListener('wheel',e=>{
@@ -267,6 +322,9 @@
     iniciar,
     atualizar(novoEstado){
       estado=novoEstado;
+      const caixa=$('mapaCaixa'),r=caixa?caixa.getBoundingClientRect():null;
+      const visivel=r&&r.width>=50&&r.height>=50;
+      if(!visivel){atualizarLegenda();return;}
       if(!centro&&pontosRota().length){enquadrar();return;}
       if(centro)desenhar();else atualizarLegenda();
     },

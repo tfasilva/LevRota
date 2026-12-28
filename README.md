@@ -36,7 +36,10 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   informação (endereço, bairro, cidade, CEP, código, Stop, número da ordem do pacote (Sequence),
   latitude/longitude, nome, telefone, pacotes, janela, observação); colunas
   conhecidas vêm pré-selecionadas para conferir/ajustar, e o mapeamento indicado fica salvo neste aparelho: na próxima planilha do mesmo formato ele já vem preenchido do jeito que o usuário indicou. Cada linha/pacote
-  vira **uma parada** (o `Stop` pode juntar casas diferentes), inicialmente na
+  vira **uma parada só com vários pacotes** — a quantidade de paradas diminui
+  (no arquivo real dele: 107 pacotes em 80 paradas). O agrupamento é pelo
+  endereço exato, nunca pelo `Stop`, que pode juntar casas diferentes.
+  Rota já importada se agrupa sozinha ao atualizar. Inicialmente na
   ordem do pacote (`Sequence` é o número da ordem do pacote; otimizar muda a
   posição na rota sem apagar esse número, que fica visível na lista, no mapa,
   na busca/localizador, no WhatsApp e no CSV), com código para

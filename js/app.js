@@ -7,6 +7,7 @@ function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},parada
  cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,navegador:'waze',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
+ if(typeof RotaCore!=='undefined'&&RotaCore.agruparParadas)m.paradas=RotaCore.agruparParadas(m.paradas);
  m.historico=e.historico||{};m.rotasSalvas=e.rotasSalvas||{};return m;}
 function novoIdUsuario(){return 'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function carregarUsuarios(){
@@ -53,7 +54,7 @@ function erroLogin(msg){const e=$('bloqueioErro');if(e){e.textContent=msg;e.clas
 function limparErroLogin(){const e=$('bloqueioErro');if(e){e.textContent='';e.classList.add('oculto');}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const temPonto=p=>p&&isFinite(p.lat)&&isFinite(p.lng);
+const temPonto=p=>typeof RotaCore!=='undefined'&&RotaCore.pontoValido?RotaCore.pontoValido(p):!!(p&&typeof p.lat==='number'&&typeof p.lng==='number'&&isFinite(p.lat)&&isFinite(p.lng));
 function codigosParada(p){const lista=[...(p.codes||[]),p.code,...(p.pedidos||[]).map(x=>x.code)].filter(Boolean);
  return [...new Set(lista)];}
 function ordensPacoteParada(p){return RotaCore.ordensPacote?RotaCore.ordensPacote(p):(p.sequencias||[]);}
@@ -83,7 +84,7 @@ function resumo(){
 function render(){
   document.body.classList.toggle('escuro',estado.tema==='escuro');
   $('btnTema').innerHTML=estado.tema==='escuro'?'☀️ <span>Tema claro</span>':'🌙 <span>Tema escuro</span>';
-  $('dataHoje').textContent='Entregas de '+estado.data;
+  $('dataHoje').textContent='Entregas de '+estado.data+(estado.data!==hoje()?' · hoje é '+hoje():'');
   const usuario=usuarioAtual();
   $('usuarioNome').textContent=usuario.nome;const menuNome=$('menuUsuarioNome');if(menuNome)menuNome.textContent=usuario.nome;
   $('usuarioAvatar').textContent=iniciais(usuario.nome);
@@ -104,7 +105,8 @@ function render(){
   $('cfgNavegador').value=estado.cfg.navegador||'waze';$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
   $('cfgPausa').value=estado.cfg.pausaMin||0;$('cfgPausaApos').value=estado.cfg.pausaApos||0;$('cfgCombustivel').value=estado.cfg.combustivel||'';$('cfgConsumo').value=estado.cfg.consumo||10;
   $('inicioEstado').innerHTML=r.totalStops
-    ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · faltam <strong>${r.pending}</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
+    ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · <strong>${r.packages} pacotes</strong> · faltam <strong>${r.pending} paradas (${r.packagesPending} pacotes)</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
+      +(temPonto(estado.partida)?'':'<br>⚠️ <strong>Sem ponto de partida</strong>: os km contam só entre as paradas. Defina em ☰ → 📍 Ponto de partida e GPS para incluir o deslocamento até a primeira.')
     :'Importe a lista do dia ou comece uma rota nova.';
   renderDashboard(r);
   renderLista(r);renderHistorico();renderUsuarios();salvar();if(window.MapaRota)MapaRota.atualizar(estado);
@@ -128,22 +130,26 @@ function renderLista(r){
     relogio+=estado.cfg.paradaMin*60000;
     if(estado.cfg.pausaMin&&estado.cfg.pausaApos&&pendentesVistas===estado.cfg.pausaApos)relogio+=estado.cfg.pausaMin*60000;
     if(temPonto(p))anterior=p;});
+  const geoIdxPorId={};let geoConta=0;
+  estado.paradas.forEach(p=>{if(temPonto(p))geoIdxPorId[p.id]=geoConta++;});
   estado.paradas.forEach((p,i)=>{
     if(filtro==='entrega'||filtro==='coleta'){if((p.tipo||'entrega')!==filtro)return;}
     else if(filtro==='nao-carregado'){if(p.carregado||p.status!=='pendente')return;}
     else if(filtro!=='todas'&&p.status!==filtro)return;
     if(busca&&!textoBuscaParada(p).includes(busca))return;
     visiveis++;
-    const leg=r.legs&&temPonto(estado.partida)?r.legs[estado.paradas.slice(0,i+1).filter(temPonto).length-1]:null;
+    const gi=geoIdxPorId[p.id];
+    const leg=(r.legs&&gi!=null)?(temPonto(estado.partida)?r.legs[gi]:(gi>0?r.legs[gi-1]:null)):null;
+    const legRotulo=gi===0&&temPonto(estado.partida)?'da partida':'da anterior';
     const selo=p.status==='entregue'?'<span class="selo ok">✅ Entregue</span>':p.status==='falhou'?'<span class="selo erro">✕ Não entregue</span>':'<span class="selo pend">⏳ Pendente</span>';
     const prio=['🔴 Alta','🟡 Normal','🟢 Baixa'][p.priority??1];
     const li=document.createElement('li');li.className='parada '+p.status;
     const links=linksParada(p);
     li.innerHTML=`<div class="cab"><div class="num" title="Posição na rota">${i+1}</div><div>
       <div class="end">${esc(p.enderecoBase||p.address)}</div>${(p.bairro||p.cidade||p.cep)?'<div class="meta">'+esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))+'</div>':''}
-      <div class="meta">${selo} ${p.name?'· 👤 '+esc(p.name):''} · 📦 ${p.packages||1} · ${prio}
+      <div class="meta">${selo} ${p.name?'· 👤 '+esc(p.name):''} · 📦 ${p.packages||1} pacote${(p.packages||1)>1?'s':''} · ${prio}
       ${p.tipo==='coleta'?'· 🔙 Coleta':'· 📦 Entrega'}${p.carregado?' · ✅ Carregado':''}${p.window?'· 🕐 '+esc(p.window):''}${etaPorId[p.id]?'· 🏁 Chegada est. '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${alertaJanela(p,etaPorId[p.id])}${p.paradaOriginal?'· 📍 Stop '+esc(p.paradaOriginal):''}${rotuloOrdemPacote(p)?'· 📦 '+esc(rotuloOrdemPacote(p)):''}${codigosParada(p).length?'<br>🏷️ '+codigosParada(p).map(esc).join(' · '):''}
-      ${leg!=null?'· 🚗 '+RotaCore.fmtKm(leg)+' da anterior':''}
+      ${leg!=null?'· 🚗 '+RotaCore.fmtKm(leg)+' '+legRotulo:''}
       ${!temPonto(p)?'<br>⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.':''}
       ${p.note?'<br>📝 '+esc(p.note):''}${p.doneAt?'<br>🕐 '+esc(p.doneAt):''}${p.recebedor?'<br>✍️ Recebido por: '+esc(p.recebedor):''}${p.motivoFalha?'<br>⚠️ Motivo: '+esc(p.motivoFalha):''}${p.foto?'<br><img src="'+p.foto+'" alt="Comprovante" style="max-width:160px;border-radius:10px">':''}</div></div></div>
       <div class="acoes">
@@ -187,10 +193,14 @@ async function adicionarParadas(lista,origem,resumoImportacao){
   if(!pacotesRepetidos&&enderecosRepetidos&&!confirm(enderecosRepetidos+' endereço(s) já estão na rota. Adicionar mesmo assim?'))return;
   const novas=lista.filter(p=>p.address).map(novaParada);
   if(!novas.length){toast('Nada para adicionar — confira o endereço/lista.');return;}
-  estado.paradas.push(...novas);render();
+  const paradasAntes=estado.paradas.length;
+  estado.paradas.push(...novas);
+  if(RotaCore.agruparParadas)estado.paradas=RotaCore.agruparParadas(estado.paradas);
+  const paradasEntraram=estado.paradas.length-paradasAntes;
+  render();
   const pacotes=resumoImportacao?.pacotes??novas.reduce((a,p)=>a+(+p.packages||1),0);
   const totalPacotes=estado.paradas.reduce((a,p)=>a+(+p.packages||1),0);
-  const info=`✅ ${novas.length} parada(s) · ${pacotes} pacote(s) importado(s)${resumoImportacao?.rotaId?' · rota '+resumoImportacao.rotaId:''}. Total do dia: ${estado.paradas.length} parada(s) · ${totalPacotes} pacote(s).`;
+  const info=`✅ ${paradasEntraram} parada(s) nova(s) · ${pacotes} pacote(s) importado(s)${resumoImportacao?.rotaId?' · rota '+resumoImportacao.rotaId:''}. Total do dia: ${estado.paradas.length} parada(s) · ${totalPacotes} pacote(s).`;
   const el=$('importInfo');if(el)el.textContent=info;
   toast(info);
   localizarSemPonto(novas);
@@ -251,19 +261,20 @@ $('btnRastrear').onclick=()=>{
 };
 
 $('btnOtimizar').onclick=()=>{
-  if(!temPonto(estado.partida)){toast('Defina o ponto de partida primeiro (🎯 Meu GPS).');return;}
   const pendentes=estado.paradas.filter(p=>p.status==='pendente');
+  const partidaEfetiva=temPonto(estado.partida)?estado.partida:pendentes.find(temPonto);
+  if(!partidaEfetiva){toast('Nenhuma parada com ponto para otimizar — localize os endereços ou defina a partida (🎯 Meu GPS).');return;}
   const feitas=estado.paradas.filter(p=>p.status!=='pendente');
   if(pendentes.length<2){toast('Precisa de pelo menos 2 paradas pendentes para otimizar.');return;}
-  const resumoOpts={roadFactor:estado.cfg.fator,returnToStart:estado.cfg.voltar};
+  const resumoOpts={roadFactor:estado.cfg.fator,returnToStart:temPonto(estado.partida)&&estado.cfg.voltar};
   const botao=$('btnOtimizar'),textoBotao=botao.textContent;
   botao.disabled=true;botao.textContent='⏳ Otimizando rota…';
   // Deixa a tela mostrar o aviso antes da conta pesada (100+ paradas).
   setTimeout(()=>{
     try{
-      const antes=RotaCore.analisarOrdem(estado.partida,pendentes,resumoOpts);
-      const ordenadas=RotaCore.optimize(estado.partida,pendentes,resumoOpts);
-      const depois=RotaCore.analisarOrdem(estado.partida,ordenadas,resumoOpts);
+      const antes=RotaCore.analisarOrdem(partidaEfetiva,pendentes,resumoOpts);
+      const ordenadas=RotaCore.optimize(partidaEfetiva,pendentes,resumoOpts);
+      const depois=RotaCore.analisarOrdem(partidaEfetiva,ordenadas,resumoOpts);
       estado.paradas=feitas.concat(ordenadas);render();
       const economiaKm=antes.km-depois.km;
       const voltas=`voltas à mesma rua: ${antes.revisitasRua} → ${depois.revisitasRua}`;
@@ -365,7 +376,8 @@ $('restaurarArquivo').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 $('btnExportarCsv').onclick=()=>{
   const linhas=[['Ordem da rota','Ordem do pacote (Sequence)','Stop original','Rota','Endereco','Nome','Telefone','Pacotes','Prioridade','Janela','Codigos','Situacao','Km da anterior'].join(';')];
   const r=resumo();
-  estado.paradas.forEach((p,i)=>{const leg=r.legs&&temPonto(estado.partida)?r.legs[estado.paradas.slice(0,i+1).filter(temPonto).length-1]:null;
+  let geoCsv=0;estado.paradas.forEach((p,i)=>{const gi=temPonto(p)?geoCsv++:null;
+    const leg=(r.legs&&gi!=null)?(temPonto(estado.partida)?r.legs[gi]:(gi>0?r.legs[gi-1]:null)):null;
     linhas.push([i+1,ordensPacoteParada(p).join(' | '),p.paradaOriginal||'',p.rotaId||'',p.address,p.name||'',p.phone||'',p.packages||1,['Alta','Normal','Baixa'][p.priority??1],p.window||'',codigosParada(p).join(' | '),p.status,leg==null?'':leg.toFixed(2).replace('.',',')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));});
   baixar('levrota-'+estado.data.replace(/\//g,'-')+'.csv','\ufeff'+linhas.join('\n'),'text/csv');
 };
@@ -380,7 +392,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-erro-login').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-paradas-agrupadas').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---

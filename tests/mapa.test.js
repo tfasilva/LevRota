@@ -17,13 +17,23 @@ t('enquadra 100 paradas numa tela de celular',()=>{
   const z=M.zoomParaCaber(pts,390,700);
   const ps=pts.map(p=>M.projetar(p.lat,p.lng,z));
   const xs=ps.map(p=>p.x),ys=ps.map(p=>p.y);
-  assert.ok(Math.max(...xs)-Math.min(...xs)<=390-112,'largura estourou no zoom '+z);
-  assert.ok(Math.max(...ys)-Math.min(...ys)<=700-112,'altura estourou no zoom '+z);
+  assert.ok(Math.max(...xs)-Math.min(...xs)<=390-88,'largura estourou no zoom '+z);
+  assert.ok(Math.max(...ys)-Math.min(...ys)<=700-88,'altura estourou no zoom '+z);
+  assert.ok(Math.max(...xs)-Math.min(...xs)>390-160,'rota pequena demais na tela, zoom '+z);
   assert.ok(z>=10&&z<=17,'zoom fora do esperado: '+z);});
 t('um ponto só aproxima; nenhum ponto usa zoom padrão',()=>{
   assert.strictEqual(M.zoomParaCaber([{lat:-20.44,lng:-54.64}],390,700),16);
   assert.strictEqual(M.zoomParaCaber([],390,700),13);});
 t('latitude extrema não quebra a projeção',()=>{
   const xy=M.projetar(89,0,10);assert.ok(isFinite(xy.x)&&isFinite(xy.y));});
+t('mapa fluido: arrastar por transform e abrir enquadrado',()=>{
+  const fs=require('fs'),path=require('path');
+  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+  assert.ok(js.includes('requestAnimationFrame(()=>requestAnimationFrame(enquadrar))'),'abrir enquadrado');
+  assert.ok(js.includes('if(r.width<50||r.height<50)return;'),'nao enquadra escondido');
+  assert.ok(js.includes('aplicarTransformacao()'),'arrastar por transform');
+  assert.ok(!js.includes("$('mapaTiles').innerHTML"),'tiles nao sao recriados a cada movimento');
+  assert.ok(js.includes('tilesCache'),'tiles reaproveitados');});
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
+
