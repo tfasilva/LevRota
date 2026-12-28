@@ -289,10 +289,10 @@
     if(seloProxima)seloProxima.classList.toggle('oculto',!!p||!proximaPendente());
     if(!p){card.classList.add('oculto');desenhar();return;}
     const i=estado.paradas.findIndex(x=>x.id===p.id);
-    const destino=p.lat+','+p.lng;
+    const cfg=estado.cfg||{};
+    const destino=encodeURIComponent((typeof RotaCore!=='undefined'&&RotaCore.enderecoBusca)?RotaCore.enderecoBusca(p,cfg.cidade):(p.address||p.lat+','+p.lng));
     const codigos=(p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[]));
     const ordens=(typeof RotaCore!=='undefined'&&RotaCore.ordensPacote)?RotaCore.ordensPacote(p):[];
-    const cfg=estado.cfg||{};
     card.innerHTML=`
       <div class="ficha-alca" aria-hidden="true"></div>
       <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Fechar">✕</button>
@@ -326,7 +326,7 @@
         <div class="ficha-linha ficha-nav"><span>🧭 Navegar</span>
           <span class="ficha-nav-btns">
             <a class="btn primario" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}">🧭 Maps</a>
-            <a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${destino}&navigate=yes">Waze</a>
+            <a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?q=${destino}&navigate=yes">Waze</a>
             <button class="btn" id="fichaCompartilhar">🚗 Carro</button>
             <button class="btn" id="mapaCardLista">Lista</button>
           </span></div>

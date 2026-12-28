@@ -303,9 +303,10 @@ function render(){
 }
 function evitarMaps(){const a=[];if(estado.cfg.evitarPedagio)a.push('tolls');if(estado.cfg.evitarBalsa)a.push('ferries');return a.length?'&avoid='+a.join('|'):'';}
 function linksParada(p){
-  const destino=temPonto(p)?p.lat+','+p.lng:encodeURIComponent(p.address+(estado.cfg.cidade?', '+estado.cfg.cidade:''));
+  // Pesquisa por endereco, nao pela coordenada (pode nao bater).
+  const destino=encodeURIComponent(RotaCore.enderecoBusca(p,estado.cfg.cidade));
   return{
-    waze:temPonto(p)?`https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`:`https://waze.com/ul?q=${destino}&navigate=yes`,
+    waze:`https://waze.com/ul?q=${destino}&navigate=yes`,
     maps:`https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}`};
 }
 
@@ -341,7 +342,7 @@ async function compartilharDestino(p){
 async function compartilharRota(){
   const pend=estado.paradas.filter(p=>p.status==='pendente');
   if(!pend.length){toast('Nenhuma parada pendente para compartilhar.');return;}
-  const ponto=p=>temPonto(p)?p.lat+','+p.lng:encodeURIComponent(p.address);
+  const ponto=p=>encodeURIComponent(RotaCore.enderecoBusca(p,estado.cfg.cidade));
   const destino=ponto(pend[pend.length-1]);
   const meio=pend.slice(0,-1).slice(0,9).map(ponto).join('|');
   const origem=temPonto(estado.partida)?'&origin='+estado.partida.lat+','+estado.partida.lng:'';
@@ -736,7 +737,7 @@ $('btnCompartilharRota').onclick=compartilharRota;
 $('btnMapsTudo').onclick=()=>{
   const pend=estado.paradas.filter(p=>p.status==='pendente');
   if(!pend.length){toast('Nenhuma parada pendente.');return;}
-  const ponto=p=>temPonto(p)?p.lat+','+p.lng:encodeURIComponent(p.address);
+  const ponto=p=>encodeURIComponent(RotaCore.enderecoBusca(p,estado.cfg.cidade));
   const destino=ponto(pend[pend.length-1]);
   const meio=pend.slice(0,-1).slice(0,9).map(ponto).join('|');
   const origem=temPonto(estado.partida)?'&origin='+estado.partida.lat+','+estado.partida.lng:'';

@@ -30,6 +30,26 @@ function janelaMinutos(window){
  if(/at[eé]|antes/.test(s)&&tempos.length===1)return{inicio:null,fim:tempos[0]};
  if(tempos.length>=2)return{inicio:Math.min(tempos[0],tempos[1]),fim:Math.max(tempos[0],tempos[1])};
  return{inicio:tempos[0],fim:null};}
+// Pesquisa/navegacao no mapa e POR ENDERECO (pedido dele 28/12 17:25):
+// a coordenada da planilha as vezes nao bate com o endereco e manda o
+// motorista para o lugar errado. Maps/Waze/carro recebem o endereco
+// completo para pesquisar; coordenada so quando nao ha endereco.
+function enderecoBusca(p,cidadePadrao){
+ if(!p)return '';
+ const base=String(p.enderecoBase||'').trim();
+ let partes;
+ if(base)partes=[base,p.bairro,p.cidade||cidadePadrao,p.cep];
+ else{
+  const end=String(p.address||'').trim();
+  partes=[end];
+  const cidade=p.cidade||cidadePadrao;
+  if(end&&cidade&&!end.toLowerCase().includes(String(cidade).toLowerCase()))partes.push(cidade);
+  if(p.cep&&!end.includes(p.cep))partes.push(p.cep);
+ }
+ const texto=partes.map(x=>String(x||'').trim()).filter(Boolean).join(', ');
+ if(texto)return texto+', Brasil';
+ return pontoValido(p)?p.lat+','+p.lng:'';
+}
 function routeKm(points,roadFactor){let total=0,legs=[];for(let i=1;i<points.length;i++){const d=haversineKm(points[i-1],points[i]);const km=d==null?null:d*(roadFactor||1.3);legs.push(km);if(km!=null)total+=km;}return{total,legs};}
 // Rua e número da casa a partir do endereço: é o que permite enxergar
 // "voltei para a mesma rua" — distância sozinha não enxerga isso.
@@ -678,5 +698,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,pontoValido,corrigirPonto,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,pontoValido,corrigirPonto,enderecoBusca,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });

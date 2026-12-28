@@ -185,5 +185,21 @@ t('camera animada casa com o mapa: zoom/enquadrar nao joga o centro p/ oceano',(
  assert.ok(js.includes('img.onerror'),'bloco com erro tenta de novo');
 });
 
+t('pesquisa no mapa por endereco, nao pela coordenada que pode nao bater',()=>{
+ const R=require('../js/rota-core.js');
+ const p={enderecoBase:'Rua Exemplo, 100',bairro:'Centro',cidade:'Cidade Exemplo',cep:'79000-000',lat:-20.44,lng:-54.64};
+ assert.strictEqual(R.enderecoBusca(p),'Rua Exemplo, 100, Centro, Cidade Exemplo, 79000-000, Brasil');
+ assert.strictEqual(R.enderecoBusca({address:'Rua Exemplo, 100',lat:-20.44,lng:-54.64},'Cidade Exemplo'),
+   'Rua Exemplo, 100, Cidade Exemplo, Brasil');
+ assert.strictEqual(R.enderecoBusca({lat:-20.44,lng:-54.64}),'-20.44,-54.64','sem endereco, coordenada');
+ const fs=require('fs'),path=require('path');
+ const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+ const mapa=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ assert.ok(!app.includes('waze.com/ul?ll=')&&!mapa.includes('waze.com/ul?ll='),'Waze por endereco');
+ assert.ok(app.includes('RotaCore.enderecoBusca(p,estado.cfg.cidade)'),'app pesquisa por endereco');
+ assert.ok(mapa.includes('RotaCore.enderecoBusca(p,cfg.cidade)'),'ficha pesquisa por endereco');
+ assert.ok(!app.includes("const destino=temPonto(p)?p.lat"),'sem destino por coordenada');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
