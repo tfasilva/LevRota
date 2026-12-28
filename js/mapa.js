@@ -413,7 +413,9 @@
       const img=pedirBloco(zoomTile,txNorm,ty);
       const dx=tx*tamTile-x0,dy=ty*tamTile-y0;
       if(img.complete&&img.naturalWidth){
-        ctx.drawImage(img,dx,dy,tamTile,tamTile);continue;
+        // +1px de sobreposicao: posicao fracionaria do bloco abria
+        // costura entre blocos vizinhos, cortando a rua (print 19:01).
+        ctx.drawImage(img,dx,dy,tamTile+1,tamTile+1);continue;
       }
       // Bloco ainda carregando: desenha o pedaco do bloco pai (zoom
       // menor) ja em cache — rua borrada por um instante, nunca buraco
@@ -422,7 +424,7 @@
         const pai=blocoPai(txNorm,ty,nivel);
         const imgPai=pedirBloco(zoomTile-nivel,pai.tx,pai.ty);
         if(imgPai.complete&&imgPai.naturalWidth){
-          ctx.drawImage(imgPai,pai.sx,pai.sy,pai.sub,pai.sub,dx,dy,tamTile,tamTile);
+          ctx.drawImage(imgPai,pai.sx,pai.sy,pai.sub,pai.sub,dx,dy,tamTile+1,tamTile+1);
           break;
         }
       }
@@ -701,6 +703,10 @@
           title="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9.5 15.5 5 5M14.5 15.5l-5 5"/></svg></button>
       </div>
       </div>`;
+    // Titulo da ficha nao nasce cortado (print 19:01): conteudo sempre
+    // do topo ao abrir ou trocar de parada, sem rolagem herdada.
+    const conteudo=card.querySelector('.ficha-conteudo');
+    if(conteudo)conteudo.scrollTop=0;
     card.classList.remove('oculto','fechando');
     card.classList.toggle('expandida',fichaExpandida);
     card.classList.toggle('meia',!fichaExpandida);

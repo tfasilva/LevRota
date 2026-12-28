@@ -721,5 +721,7 @@ body.escuro .whatsapp-administrador{background:#1faa59;border-color:#1faa59;colo
 .ficha-puxar:active{cursor:grabbing}
 .ficha-puxar .ficha-alca{margin:2px auto 0;width:64px;height:6px}
 .ficha-conteudo{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;
- padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+ padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+.mapa-card .ficha-end{line-height:1.3;padding-top:2px}
+.ficha-puxar .ficha-alca{background:var(--muted);opacity:.55}
 @media(prefers-reduced-motion:reduce){.mapa-card{transition:none}}

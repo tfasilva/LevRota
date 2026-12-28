@@ -416,5 +416,16 @@ t('notificacao interativa com Desfazer em todas as marcacoes (video 18:57)',()=>
   assert.ok(css.includes('@keyframes toast-sobe'),'sobe fluido');
 });
 
+t('nada cortando: titulo da ficha inteiro e rua sem costura (print 19:01)',()=>{
+  const fs=require('fs'),path=require('path');
+  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+  assert.ok(js.includes('conteudo.scrollTop=0'),'ficha abre do topo, titulo nao corta');
+  assert.ok(css.includes('padding-top:6px'),'respiro no topo do conteudo da ficha');
+  assert.ok(css.includes('.mapa-card .ficha-end{line-height:1.3'),'titulo com altura segura');
+  assert.ok(js.includes('ctx.drawImage(img,dx,dy,tamTile+1,tamTile+1)'),'bloco com sobreposicao, sem costura');
+  assert.ok(js.includes('dx,dy,tamTile+1,tamTile+1)'),'bloco pai tambem sem costura');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
