@@ -243,3 +243,89 @@ body.menu-aberto{overflow:hidden}
 .mapeamento{margin-top:14px;border:1px solid var(--borda,#ccc);border-radius:14px;padding:14px}
 .campo-mapeamento{display:block;margin:10px 0;font-weight:600}
 .campo-mapeamento select{display:block;width:100%;margin-top:6px;padding:12px;border-radius:10px;font-size:1rem}
+
+/* --- Layout organizado: página inicial + upload/preenchimento da rota --- */
+:root{--azul:#1668b4;--ambar:#b7791f;--roxo:#6b4fa1}
+body.escuro{--azul:#5aa9e6;--ambar:#e0a83e;--roxo:#b79ae0}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{
+ outline:3px solid color-mix(in srgb,var(--marca) 55%,transparent);outline-offset:2px}
+.inicio-acoes{padding:18px}
+.inicio-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.inicio-cab h2{margin:0;font-size:1.25rem}
+.inicio-estado{text-align:left;margin:5px 0 0;line-height:1.45}
+.inicio-selo-rota{flex:none;background:#e2f4ec;color:#0b5c40;border:1px solid #bfe6d4;
+ border-radius:99px;padding:6px 10px;font-size:.76rem;font-weight:800}
+body.escuro .inicio-selo-rota{background:#173a2d;color:#7fe3bb;border-color:#245c46}
+.inicio-acoes .progresso{margin:14px 0}
+.inicio-acao-principal{display:flex;align-items:center;gap:12px;text-align:left;min-height:72px;padding:14px}
+.inicio-acao-principal strong{display:block;font-size:1.05rem}
+.inicio-acao-principal small{display:block;opacity:.82;font-weight:600;margin-top:2px}
+.inicio-acao-icone{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;
+ background:rgba(255,255,255,.18);font-size:1.35rem;font-weight:900}
+.inicio-btn-nova{color:var(--marca);border-color:color-mix(in srgb,var(--marca) 45%,var(--borda))}
+.inicio-btn-nova .inicio-acao-icone{background:#e2f4ec}
+body.escuro .inicio-btn-nova{color:#55d6a4}
+body.escuro .inicio-btn-nova .inicio-acao-icone{background:#173a2d}
+.inicio-adicionar{width:100%;margin-top:10px;min-height:52px;color:var(--azul)}
+.cards-essenciais{grid-template-columns:repeat(4,1fr)}
+.cards-essenciais .card{border-top:5px solid var(--marca);text-align:left;padding:13px}
+.cards-essenciais .card:nth-child(2){border-top-color:var(--ambar)}
+.cards-essenciais .card:nth-child(3){border-top-color:var(--azul)}
+.cards-essenciais .card:nth-child(4){border-top-color:var(--roxo)}
+.cards-essenciais .card b{font-size:1.35rem}
+.acao-destaque{display:flex;align-items:center;justify-content:center;gap:11px;text-align:left;min-height:68px}
+.acao-destaque>span:first-child{font-size:1.45rem}
+.acao-destaque strong{display:block}.acao-destaque small{display:block;opacity:.82;font-weight:600;margin-top:2px}
+
+.painel-rota{padding:16px}
+.rota-cab h2{margin:0;font-size:1.25rem}.rota-cab p{margin:5px 0 0;line-height:1.45}
+.passos-rota{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0;margin:16px 0}
+.passos-rota li{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--borda);
+ border-radius:14px;padding:10px;font-weight:700;font-size:.88rem}
+.passos-rota strong{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;
+ background:var(--marca);color:#fff}
+.upload-card,.manual-card{border:1px solid var(--borda);border-radius:18px;padding:15px;margin-top:14px;background:var(--bg)}
+.upload-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.upload-cab h3{margin:0;font-size:1.05rem}
+.zona-upload{display:grid;justify-items:center;gap:5px;text-align:center;margin-top:13px;padding:26px 16px;
+ border:2px dashed color-mix(in srgb,var(--marca) 55%,var(--borda));border-radius:18px;background:var(--card);
+ color:var(--texto);cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.zona-upload:hover,.zona-upload.arrastando{border-color:var(--marca);background:#eaf7f1;transform:translateY(-1px)}
+body.escuro .zona-upload:hover,body.escuro .zona-upload.arrastando{background:#173a2d}
+.zona-upload-icone{width:58px;height:58px;display:grid;place-items:center;border-radius:18px;
+ background:linear-gradient(135deg,var(--marca),var(--marca2));color:#fff;font-size:1.6rem}
+.zona-upload strong{font-size:1.08rem}.zona-upload small{color:var(--muted)}
+.formatos{display:flex;gap:6px;margin-top:5px}
+.formatos i{font-style:normal;font-size:.75rem;font-weight:800;border-radius:99px;padding:4px 9px;background:#e2f4ec;color:#0b5c40}
+.formatos i:nth-child(2){background:#e3eefb;color:#14558f}.formatos i:nth-child(3){background:#fdeec9;color:#7a5410}
+body.escuro .formatos i{background:#173a2d;color:#7fe3bb}
+body.escuro .formatos i:nth-child(2){background:#17324a;color:#9fd0f5}
+body.escuro .formatos i:nth-child(3){background:#453410;color:#f3cd7a}
+.arquivo-escolhido{display:block;margin-top:9px;color:var(--marca);font-weight:700;min-height:1.2em}
+.upload-ajuda{line-height:1.55;margin:10px 2px 0}
+.colar-lista{margin-top:14px;border-top:1px solid var(--borda);padding-top:8px}
+.colar-lista summary{min-height:48px;display:flex;align-items:center}
+.colar-lista .btn{width:100%;margin-top:9px}
+.ferramentas-rota{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.ferramentas-rota .btn{display:grid;justify-items:center;gap:3px;min-height:64px;background:var(--card)}
+.import-info{display:block;margin-top:11px;color:var(--marca);font-weight:700;line-height:1.45}
+.campo-rotulo{font-weight:700;color:var(--texto)}
+.campo-rotulo input,.campo-rotulo select,.campo-rotulo textarea{margin-top:2px;background:var(--card)}
+.grade-manual{grid-template-columns:repeat(2,1fr);margin-top:13px}
+.grade-manual .campo-largo{grid-column:1/-1}
+.mapeamento{background:var(--bg);border-radius:18px}
+#mapeamentoCampos{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px}
+.campo-mapeamento select{background:var(--card)}
+.mapeamento-acoes{position:sticky;bottom:8px;background:var(--bg);padding:8px 0}
+@media(max-width:640px){
+ .inicio-acoes{padding:14px}.inicio-botoes{grid-template-columns:1fr}
+ .inicio-acao-principal{min-height:66px}
+ .cards-essenciais{grid-template-columns:repeat(2,1fr)}
+ .cards-essenciais .card b{font-size:1.2rem}
+ .passos-rota li{justify-content:center;text-align:center;flex-direction:column;gap:5px;padding:9px 4px}
+ .ferramentas-rota{grid-template-columns:repeat(2,1fr)}
+ .grade-manual,#mapeamentoCampos{grid-template-columns:1fr}
+ .upload-card,.manual-card,.painel-rota{padding:13px}
+ .zona-upload{padding:22px 12px}
+}
+@media print{.inicio-acoes,.upload-card,.manual-card,.passos-rota{display:none}}

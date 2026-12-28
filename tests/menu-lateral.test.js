@@ -37,4 +37,16 @@ teste('mapa fora da primeira pagina, abrindo em tela cheia',()=>{
  assert(css.includes('.mapa-painel{display:none}')&&css.includes('.mapa-painel.tela-cheia{display:flex}'));
  assert(app.includes("btn.dataset.acao==='mapa'"));
 });
+teste('pagina inicial organizada e upload da rota intuitivo',()=>{
+ for(const id of ['btnInicioAdicionar','zonaUpload','arquivoEscolhido','manualCard','barraProgresso'])
+  assert(html.includes('id="'+id+'"'),id);
+ for(const trecho of ['Rota de hoje','Importar arquivo da rota','Toque para escolher o arquivo',
+  'arraste e solte aqui','Passo 2','Adicionar uma parada','Endereço *'])
+  assert(html.includes(trecho),trecho);
+ assert(html.indexOf('zonaUpload')<html.indexOf('manualCard'),'upload antes do manual');
+ assert(app.includes('processarArquivoImportacao')&&app.includes("classList.add('arrastando')"));
+ assert(app.includes('Primeira página só com o essencial'));
+ for(const trecho of ['.cards-essenciais{','.zona-upload{','.passos-rota{','.ferramentas-rota{','.grade-manual{'])
+  assert(css.includes(trecho),trecho);
+});
 console.log(`menu-lateral: ${passando}/${total} passando`);

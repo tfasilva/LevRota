@@ -86,16 +86,11 @@ function render(){
   $('usuarioAvatar').textContent=iniciais(usuario.nome);
   const r=resumo();
   const semPonto=estado.paradas.filter(p=>!temPonto(p)).length;
+  // Primeira página só com o essencial; o resumo completo fica no Dashboard.
   $('cardsResumo').innerHTML=[
     ['📦 Paradas',r.done+' / '+r.totalStops],['⏳ Faltam',r.pending],
-    ['🛣️ Km total (est.)',RotaCore.fmtKm(r.totalKm)],
-    ['✅ Já percorreu (est.)',RotaCore.fmtKm(r.doneKm)],
     ['🎯 Km que falta',RotaCore.fmtKm(r.remainingKm)],
-    ['🛰️ Km pelo GPS',RotaCore.fmtKm(estado.percorridoGpsKm||0)],
-    ['⏱️ Tempo que falta',RotaCore.fmtMin(r.remainMin)],
-    ['🏁 Chegada estimada',r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'],
-    ['📦 Pacotes',r.packagesDone+' / '+r.packages],
-    ['⛽ Custo combustível (est.)',estado.cfg.combustivel&&estado.cfg.consumo?'R$ '+(r.totalKm/estado.cfg.consumo*estado.cfg.combustivel).toFixed(2).replace('.',','):'—']
+    ['🏁 Chegada estimada',r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—']
   ].map(([t,v])=>`<div class="card"><span>${t}</span><b>${v}</b></div>`).join('');
   $('barraProgresso').style.width=(r.totalStops?Math.round(r.done/r.totalStops*100):0)+'%';
   $('contadorParadas').textContent=estado.paradas.length?`— ${estado.paradas.length} no dia`+(semPonto?` · ${semPonto} sem ponto no mapa`:''):'';
@@ -107,7 +102,7 @@ function render(){
   $('cfgPausa').value=estado.cfg.pausaMin||0;$('cfgPausaApos').value=estado.cfg.pausaApos||0;$('cfgCombustivel').value=estado.cfg.combustivel||'';$('cfgConsumo').value=estado.cfg.consumo||10;
   $('inicioEstado').innerHTML=r.totalStops
     ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · faltam <strong>${r.pending}</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
-    :'Toque em “Nova rota” para criar uma rota e adicionar suas paradas.';
+    :'Importe a lista do dia ou comece uma rota nova.';
   renderDashboard(r);
   renderLista(r);renderHistorico();renderUsuarios();salvar();if(window.MapaRota)MapaRota.atualizar(estado);
 }
@@ -382,7 +377,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-firebase').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-layout-rota').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -520,12 +515,27 @@ $('btnConfirmarMapeamento').onclick=()=>{
   $('painelMapeamento').classList.add('oculto');
   adicionarParadas(r.paradas,'arquivo '+nome,r);
 };
+async function processarArquivoImportacao(f){
+  if(!f)return;
+  const escolhido=$('arquivoEscolhido');
+  if(escolhido)escolhido.textContent='📄 '+f.name+' — lendo…';
+  try{abrirMapeamento(await lerPlanilhaRows(f),f.name);
+    if(escolhido)escolhido.textContent='📄 '+f.name;}
+  catch(_){if(escolhido)escolhido.textContent='';
+    toast('Não consegui ler esse arquivo — tente Excel, CSV, ODS ou cole a lista.');}
+}
 $('importArquivo').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  try{abrirMapeamento(await lerPlanilhaRows(f),f.name);}
-  catch(_){toast('Não consegui ler esse arquivo — tente CSV ou cole a lista.');}
-  e.target.value='';
-};
+  await processarArquivoImportacao(e.target.files[0]);e.target.value='';};
+const zonaUpload=$('zonaUpload');
+if(zonaUpload){
+ ['dragenter','dragover'].forEach(ev=>zonaUpload.addEventListener(ev,e=>{
+  e.preventDefault();zonaUpload.classList.add('arrastando');}));
+ ['dragleave','drop'].forEach(ev=>zonaUpload.addEventListener(ev,e=>{
+  e.preventDefault();zonaUpload.classList.remove('arrastando');}));
+ zonaUpload.addEventListener('drop',e=>{
+  const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+  if(f)processarArquivoImportacao(f);});
+}
 renderRotasSalvas();
 
 // Manter a tela ligada durante a rota (ajuste)
@@ -596,8 +606,11 @@ function renderDashboard(r){
   (semPonto?` · ⚠️ <strong>${semPonto}</strong> parada(s) sem ponto no mapa (use 🧭 Ações da rota → Localizar endereços sem ponto)`:' · ✅ todas as paradas com ponto no mapa')+`.</p>`+
   `<p>🗂️ Histórico e rotas salvas ficam em <strong>⚙️ Configurações</strong>, no menu ☰. Relatórios: resumo no WhatsApp, CSV e impressão nos botões abaixo.</p>`;
 }
-$('btnInicioImportar').onclick=()=>{$('importarDetalhes').open=true;abrirVista('adicionar','➕ Adicionar paradas');
- setTimeout(()=>$('importTexto').focus(),450);};
+$('btnInicioImportar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota');
+ setTimeout(()=>$('zonaUpload').scrollIntoView({behavior:'smooth',block:'center'}),80);};
+$('btnInicioAdicionar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota');
+ setTimeout(()=>{$('manualCard').scrollIntoView({behavior:'smooth',block:'start'});
+  $('fEndereco').focus();},120);};
 $('btnInicioAjustes').onclick=()=>{$('ajustesDetalhes').open=true;abrirVista('ajustes','⚙️ Configurações');};
 $('btnNovaRota').onclick=()=>{
  if(!estado.paradas.length){abrirVista('adicionar','➕ Adicionar paradas');setTimeout(()=>$('fEndereco').focus(),450);return;}

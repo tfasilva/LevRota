@@ -60,9 +60,17 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   cidade padrão, pausa programada, combustível/consumo, navegador padrão (Waze ou
   Maps primeiro), evitar pedágios/balsas no Maps, vibrar ao entregar e manter a
   tela ligada durante a rota.
-- **Primeira página objetiva**: ☰ menu lateral, usuário atual, botões
-  **📋 Importar lista** e **＋ Nova rota**, estado/resumo da rota de hoje,
+- **Primeira página objetiva e organizada**: ☰ menu lateral, usuário atual,
+  card **Rota de hoje** com estado e progresso, ações grandes **📋 Importar
+  lista** (Excel/CSV/ODS ou colar), **＋ Nova rota** e adicionar manualmente,
+  4 cards essenciais coloridos (paradas, faltam, km que falta, chegada),
   **✨ Otimizar rota**, **🗺️ Mostrar no mapa** e a lista de paradas do dia.
+  O resumo completo fica no Dashboard.
+- **Montar a rota**: passos 1 Importar → 2 Conferir colunas → 3 Otimizar;
+  área de upload grande para tocar ou arrastar e soltar o arquivo, formatos
+  Excel/CSV/ODS, nome do arquivo escolhido, colar lista recolhível,
+  ferramentas (etiqueta, voz, modelo, localizar) em grade e preenchimento
+  manual depois, com rótulo em cada caixa.
 - **Menu lateral (☰, os 3 pauzinhos)**: os demais detalhes ficam dentro dele —
   **📊 Dashboard e relatórios** (resumo completo do dia, WhatsApp/CSV/imprimir/
   backup), adicionar/importar paradas, ponto de partida e GPS, mapa, ações da
