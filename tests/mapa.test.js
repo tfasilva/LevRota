@@ -86,6 +86,16 @@ t('tocar no item do mapa abre a informacao dele, sem clique roubado',()=>{
  assert.ok(mapa.includes('melhor>44'));
  assert.ok(css.includes('.mapa-pin::after{')&&css.includes('inset:-7px'));
 });
+t('pendentes vermelho e entregues verde nos cards e no filtro do mapa',()=>{
+ const fs=require('fs'),path=require('path');
+ const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+ const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+ assert.ok(css.includes('.card.pendentes{border-top:5px solid #c62828'));
+ assert.ok(css.includes('.card.entregues{border-top:5px solid #1b8a4b'));
+ assert.ok(css.includes('.mapa-chip[data-filtro-mapa="pendente"]'));
+ assert.ok(css.includes('.mapa-chip[data-filtro-mapa="entregue"]'));
+ assert.ok(app.includes("'pendentes']")&&app.includes("'entregues']"));
+});
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
 

@@ -593,3 +593,17 @@ body.tem-rota .so-sem-rota{display:none!important}
 .mapa-card{animation:ficha-sobe .22s ease-out}
 @keyframes ficha-sobe{from{transform:translate(-50%,26px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.mapa-card{animation:none}}
+
+/* Pendentes em vermelho, entregues em verde (cards e filtro do mapa) */
+.card.pendentes{border-top:5px solid #c62828;background:#fdecea}
+.card.pendentes b{color:#b71c1c}
+.card.entregues{border-top:5px solid #1b8a4b;background:#e6f6ec}
+.card.entregues b{color:#146c3a}
+body.escuro .card.pendentes{background:#3d1a1a}body.escuro .card.pendentes b{color:#ff9d97}
+body.escuro .card.entregues{background:#123526}body.escuro .card.entregues b{color:#7fe3bb}
+.mapa-chip[data-filtro-mapa="pendente"]{background:#fdecea;color:#b71c1c;border-color:#efb3ae}
+.mapa-chip[data-filtro-mapa="entregue"]{background:#e6f6ec;color:#146c3a;border-color:#a9dcbc}
+.mapa-chip[data-filtro-mapa="pendente"].ativa{background:#c62828;color:#fff;border-color:transparent}
+.mapa-chip[data-filtro-mapa="entregue"].ativa{background:#1b8a4b;color:#fff;border-color:transparent}
+body.escuro .mapa-chip[data-filtro-mapa="pendente"]{background:#3d1a1a;color:#ff9d97;border-color:#6e2b2b}
+body.escuro .mapa-chip[data-filtro-mapa="entregue"]{background:#123526;color:#7fe3bb;border-color:#1f5c3d}

@@ -146,10 +146,10 @@ function render(){
   $('cardsResumo').innerHTML=[
     ['🛣️ Percurso total',RotaCore.fmtKm(r.totalKm),'faltam '+RotaCore.fmtKm(r.remainingKm)],
     ['📦 Quantidade total',r.totalStops+' paradas',r.packages+' pacotes'],
-    ['⏳ Quantos faltam',r.pending+' paradas',r.packagesPending+' pacotes'],
+    ['⏳ Quantos faltam',r.pending+' paradas',r.packagesPending+' pacotes','pendentes'],
     ['⏱️ Tempo estimado total',RotaCore.fmtMin(tempoTotalMin),
      r.pending?'chegada '+r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'rota concluída']
-  ].map(([t,v,sub])=>`<div class="card"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
+  ].map(([t,v,sub,classe])=>`<div class="card${classe?' '+classe:''}"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
   const rotuloOrdem=estado.otimizadaEm?'✨ ordem otimizada':'ordem atual — toque em Otimizar';
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
     if(el){el.textContent=rotuloOrdem;el.className='selo '+(estado.otimizadaEm?'ok':'pend');}});
@@ -942,8 +942,8 @@ function renderDashboard(r){
  const semPonto=estado.paradas.filter(p=>!temPonto(p)).length;
  const custo=estado.cfg.combustivel&&estado.cfg.consumo?'R$ '+(r.totalKm/estado.cfg.consumo*estado.cfg.combustivel).toFixed(2).replace('.',','):'—';
  caixa.innerHTML=[
-  ['📦 Paradas',r.done+' / '+r.totalStops],['⏳ Faltam',r.pending],
-  ['✅ Entregues',entregues],['✕ Não entregues',falhou],['🏭 Devolvidos Galpão',devolvidos],
+  ['📦 Paradas',r.done+' / '+r.totalStops],['⏳ Faltam',r.pending,'pendentes'],
+  ['✅ Entregues',entregues,'entregues'],['✕ Não entregues',falhou],['🏭 Devolvidos Galpão',devolvidos],
   ['🛣️ Km total (est.)',RotaCore.fmtKm(r.totalKm)],
   ['✅ Já percorreu (est.)',RotaCore.fmtKm(r.doneKm)],
   ['🎯 Km que falta',RotaCore.fmtKm(r.remainingKm)],
@@ -953,7 +953,7 @@ function renderDashboard(r){
   ['📦 Pacotes',r.packagesDone+' / '+r.packages],
   ['⏱️ Duração média/entrega',duracoes.length?String(Math.round(duracoes.reduce((s,x)=>s+x,0)/duracoes.length*10)/10).replace('.',',')+' min':'—'],
   ['⛽ Combustível (est.)',custo]
- ].map(([t,v])=>`<div class="card"><span>${t}</span><b>${v}</b></div>`).join('');
+ ].map(([t,v,classe])=>`<div class="card${classe?' '+classe:''}"><span>${t}</span><b>${v}</b></div>`).join('');
  $('dashboardDetalhe').innerHTML=
   `<p>🚚 <strong>${r.totalStops-coletas}</strong> entrega(s) · 🔙 <strong>${coletas}</strong> coleta(s) · 📦 <strong>${carregados}</strong> pacote(s)/parada(s) carregado(s)`+
   (semPonto?` · ⚠️ <strong>${semPonto}</strong> parada(s) sem ponto no mapa (use 🧭 Ações da rota → Localizar endereços sem ponto)`:' · ✅ todas as paradas com ponto no mapa')+`.</p>`+
