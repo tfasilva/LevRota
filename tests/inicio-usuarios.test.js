@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261228-levrota-olho-senha';
+ const v='20261228-levrota-ordem-pacote';
  assert(html.split(v).length-1===4);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261228-olho-senha'")&&sw.split(v).length-1===4);
+ assert(sw.includes("CACHE='levrota-20261228-ordem-pacote'")&&sw.split(v).length-1===4);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
@@ -52,5 +52,16 @@ teste('olho para mostrar a senha em toda caixa de senha',()=>{
  assert(app.includes("campo.type=mostrar?'text':'password'"));
  assert(app.includes('esconderSenhas()')&&app.includes("'🙈'"));
  assert(css.includes('.campo-senha{')&&css.includes('.olho-senha{'));
+});
+teste('Sequence nomeada como ordem do pacote em toda a tela',()=>{
+ const mapa=fs.readFileSync(path.join(raiz,'js/mapa.js'),'utf8');
+ for(const trecho of ['Onde está o número da ordem do pacote (Sequence)?',
+  'Ordem do pacote ','Ordem da rota','Ordem do pacote (Sequence)',
+  'ordem do pacote '+String.fromCharCode(39)])
+  assert(app.includes(trecho),trecho);
+ assert(html.includes('número da ordem do pacote (Sequence)'));
+ assert(html.includes('ordem do pacote'));
+ assert(mapa.includes('Ordem do pacote '));
+ assert(!app.includes('Onde está a sequência'));
 });
 console.log(`inicio-usuarios: ${passando}/${total} passando`);
