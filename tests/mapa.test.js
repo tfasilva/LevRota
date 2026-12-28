@@ -108,7 +108,7 @@ t('mapa modelo anterior + base estilo Google Maps, zoom fluido',()=>{
  // manuseio fluido continua: inercia, pinca com arrasto, camera suave
  for(const trecho of ['animarCamera','animarZoom','velocidade.x*.65','pincaInicio.meio',
    'tilesCache.size>384',"ctx.drawImage(img",
-   'desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel)'])
+   'desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel,corTextoBalao(p.status))'])
   assert.ok(js.includes(trecho),trecho);
  // modelo anterior: sem balao de grupo nem escala, cada parada com seu pin
  for(const fora of ['agruparPins','data-grupo','atualizarEscala','basemaps.cartocdn.com'])
@@ -245,7 +245,7 @@ t('superficie unica: blocos linha e pins no mesmo canvas (print 17:44)',()=>{
  assert.ok(css.includes('#mapaCanvas{position:absolute;display:block'),'canvas cobre a caixa e o entorno');
  assert.ok(js.includes("const canvas=$('mapaCanvas');if(canvas)canvas.style.transform=t;"),'gesto move o canvas inteiro');
  assert.ok(js.includes('ctx.drawImage(img'),'blocos desenhados no canvas');
- assert.ok(js.includes('desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel)'),'pins desenhados no canvas');
+ assert.ok(js.includes('desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel,corTextoBalao(p.status))'),'pins desenhados no canvas');
  assert.ok(js.includes('geracao!==geracaoTransform'),'quadro velho nao reaplica gesto');
  assert.ok(js.includes('if(!ponteiros.size&&!pincaAtiva)limparTransformacao();'),'desenho novo sem transform velho');
  // Pin e vertice da linha nascem do mesmo pontoTela: encaixe por construcao.
@@ -376,6 +376,44 @@ t('clicar no balao: mapa no topo e folha pela metade que puxa p/ cima/baixo',()=
  assert.ok(css.includes('.ficha-puxar{')&&css.includes('touch-action:none'),'alca de arrastar');
  assert.ok(css.includes('transition:transform .3s'),'movimento fluido');
  assert.ok(js.includes('const zoomPerto=Math.max(zoom,17)'),'clicar aproxima na setinha p/ ver o lado da rua');
+});
+
+t('balao verde entregue, vermelho nao entregue, amarelo pendente (video 18:57)',()=>{
+  assert.strictEqual(M.corBalao('entregue'),'#1b8a4b','entregue verde');
+  assert.strictEqual(M.corBalao('falhou'),'#c62828','nao entregue vermelho');
+  assert.strictEqual(M.corBalao('pendente'),'#f2a900','pendente amarelo');
+  assert.strictEqual(M.corTextoBalao('pendente'),'#3d2e00','numero legivel no amarelo');
+  assert.strictEqual(M.corTextoBalao('entregue'),'#fff');
+  const fs=require('fs'),path=require('path');
+  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+  const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+  assert.ok(!js.includes('#9aa7a0'),'sem entregue cinza (causa raiz)');
+  assert.ok(js.includes('corBalao(p.status)'),'cor vem da situacao');
+  assert.ok(js.includes("String(i+1)});"),'numero continua no balao');
+  assert.ok(!js.includes("p.status==='entregue'?'✓'"),'sem trocar numero por simbolo');
+  assert.ok(css.includes('.parada.entregue .num{background:#1b8a4b'),'lista entregue verde');
+  assert.ok(css.includes('.parada.falhou .num{background:#c62828'),'lista nao entregue vermelho');
+  assert.ok(css.includes('.ficha-chip.ficha-situacao.entregue{background:#1b8a4b'),'chip da ficha verde');
+  assert.ok(css.includes('.ficha-chip.ficha-situacao.falhou{background:#c62828'),'chip da ficha vermelho');
+});
+t('notificacao interativa com Desfazer em todas as marcacoes (video 18:57)',()=>{
+  const fs=require('fs'),path=require('path');
+  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+  const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+  assert.ok(app.includes('function toast(msg,opcoes)'),'toast aceita acao');
+  assert.ok(app.includes("acaoRotulo:'Desfazer'"),'botao Desfazer');
+  assert.ok(app.includes('restaurarParada(p,anterior)'),'desfazer restaura o estado anterior');
+  assert.ok(app.includes("'✅ Parada '+n+': entregue'"),'texto como no video');
+  assert.ok(app.includes("'✕ Parada '+n+': não entregue'"),'texto nao entregue');
+  assert.ok(app.includes("addEventListener('levrota:notificacao-parada'"),'ficha do mapa notifica');
+  assert.ok(js.includes("'levrota:notificacao-parada'"),'mapa dispara a notificacao');
+  assert.ok(js.includes('const proxima=estado.paradas.find(x=>x.status===\'pendente\')'),'ficha avanca p/ proxima');
+  assert.ok((app.match(/notificarParada\(p,anterior/g)||[]).length>=3,'proxima, lista e ficha');
+  assert.ok(css.includes('.toast.entregue{')&&css.includes('.toast.falhou{'),'pilula colorida');
+  assert.ok(css.includes('.toast-acao{'),'botao da notificacao');
+  assert.ok(css.includes('@keyframes toast-sobe'),'sobe fluido');
 });
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);

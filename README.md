@@ -36,8 +36,9 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 - **Km e tempo**: km total estimado, já percorrido, que falta, tempo que falta e chegada estimada,
   recalculando ao marcar entregue/não entregue. Km real pelo GPS com "Iniciar percurso".
 - **Mostrar no mapa**: mapa da rota inteira no modelo anterior (pins em gota numerados, filtros acima do mapa) com base clara no estilo do Google Maps (blocos OpenStreetMap, sem chave) e zoom/manuseio fluido (inércia, pinça, câmera suave)
-  com pin numerado por parada na ordem, ✓ cinza nas entregues, ✕ vermelha nas não
-  entregues, 🏠 na partida, **linha seguindo os caminhos das ruas** entre as paradas
+  com pin numerado por parada na ordem — **balão verde quando entrega,
+  vermelho quando não entrega e amarelo enquanto pendente**, com o número
+  sempre visível —, 🏠 na partida, **linha seguindo os caminhos das ruas** entre as paradas
   (roteador OSRM/OpenStreetMap, na ordem otimizada; sem conexão, ligação direta até
   reconectar), tudo desenhado numa superfície única para pin, linha e rua encaixarem,
   arrastar/pinça para zoom, tela cheia,
@@ -46,7 +47,12 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   inferior — endereço grande, bairro/cidade/CEP, chips (ordem/total, situação,
   janela, ordem do pacote, código), abas Parada/Agenda, duração, tipo
   Entrega/Coleta, pacotes +/−, localizador, **Ser a próxima**, GPS padrão/2ª opção/Lista
-  e, no rodapé, só três botões grandes de ícone — **Mapa, Entregue e Não entregue**. Serve para verificar no mapa se alguma parada
+  e, no rodapé, só três botões grandes de ícone — **Mapa, Entregue e Não entregue**.
+  Ao marcar entregue/não entregue (na ficha, na próxima parada ou na lista),
+  aparece a **notificação interativa** "Parada N: entregue/não entregue"
+  colorida, com **Desfazer** restaurando o estado anterior e toque levando
+  à parada; na ficha, a folha já avança para a próxima pendente.
+  Serve para verificar no mapa se alguma parada
   ficou fora do caminho antes de sair. Precisa de internet para desenhar as ruas;
   os pins e a lista funcionam offline.
 - **Navegação**: **🧭 Navegar** joga direto no **GPS padrão** escolhido no

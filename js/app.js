@@ -82,7 +82,47 @@ function iniciais(nome){return String(nome||'U').trim().split(/\s+/).slice(0,2).
 function nomeValido(nome,email){const n=String(nome||'').trim();
  return n&&!n.includes('@')&&n.toLowerCase()!==String(email||'').trim().toLowerCase()?n:'';}
 function nomeExibicao(nome,email,reserva){return nomeValido(nome,email)||nomeValido(reserva,email)||'Motorista';}
-function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('oculto');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.add('oculto'),3400);}
+// Notificacao interativa (video analisado em 28/12 18:57): pilula que
+// sobe com a situacao colorida (verde entregue, vermelho nao entregue)
+// e botao Desfazer de verdade; tocar no texto leva a parada. Sem opcoes,
+// continua o aviso simples de sempre.
+function toast(msg,opcoes){
+ const t=$('toast');const o=opcoes||{};
+ t.className='toast'+(o.tipo?' '+o.tipo:'');
+ t.innerHTML='';
+ const texto=document.createElement(o.aoTocar?'button':'span');
+ texto.className='toast-texto';texto.textContent=msg;
+ if(o.aoTocar){texto.type='button';texto.title='Ver a parada';
+  texto.onclick=()=>{t.classList.add('oculto');o.aoTocar();};}
+ t.appendChild(texto);
+ if(o.acaoRotulo&&o.acao){
+  const btn=document.createElement('button');
+  btn.type='button';btn.className='toast-acao';btn.textContent=o.acaoRotulo;
+  btn.onclick=()=>{clearTimeout(t._h);t.classList.add('oculto');o.acao();};
+  t.appendChild(btn);}
+ t.classList.remove('oculto');
+ clearTimeout(t._h);
+ t._h=setTimeout(()=>t.classList.add('oculto'),o.acao?6000:3400);
+}
+function fotoParada(p){return{status:p.status,doneAt:p.doneAt,entregueEm:p.entregueEm,
+ duracaoMinReal:p.duracaoMinReal,recebedor:p.recebedor,motivoFalha:p.motivoFalha};}
+function restaurarParada(p,foto){Object.assign(p,foto);}
+// "Parada N: entregue/nao entregue/reaberta" + Desfazer restaurando o
+// estado anterior exato (situacao, horario, duracao, recebedor, motivo).
+function notificarParada(p,anterior,voltarParaFicha){
+ const n=estado.paradas.indexOf(p)+1;
+ const rotulo=p.status==='entregue'?'✅ Parada '+n+': entregue'
+  :p.status==='falhou'?'✕ Parada '+n+': não entregue'
+  :'↩ Parada '+n+': reaberta';
+ toast(rotulo,{tipo:p.status==='entregue'?'entregue':p.status==='falhou'?'falhou':'',
+  acaoRotulo:'Desfazer',
+  acao:()=>{restaurarParada(p,anterior);render();
+   if(voltarParaFicha&&window.MapaRota)MapaRota.selecionar(p.id);
+   toast('↩ Desfeito — parada '+n+' voltou como estava.');},
+  aoTocar:()=>{if(window.MapaRota&&temPonto(p)){MapaRota.abrirTelaCheia();MapaRota.selecionar(p.id);}
+   else{const el=document.querySelector('[data-parada-id="'+p.id+'"]');
+    if(el)el.scrollIntoView({behavior:'smooth',block:'center'});}}});
+}
 // Erro no login: motivo fixo no card (não some sozinho) + toast por cima do bloqueio.
 function erroLogin(msg){const e=$('bloqueioErro');if(e){e.textContent=msg;e.classList.remove('oculto');}toast(msg);}
 function limparErroLogin(){const e=$('bloqueioErro');if(e){e.textContent='';e.classList.add('oculto');}}
@@ -416,19 +456,27 @@ $('proximaParada').addEventListener('click',e=>{
     return;
   }
   if(btn.dataset.proxima==='entregue'){
+    const anterior=fotoParada(p);
     if(estado.cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);
     p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';
     registrarEntrega(p);
-    render();toast('✅ Entregue — próxima parada já está na frente.');return;
+    render();notificarParada(p,anterior);return;
   }
   if(btn.dataset.proxima==='falhou'){
+    const anterior=fotoParada(p);
     p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';
     p.status='falhou';p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-    render();toast('✕ Marcada como não entregue — próxima já está na frente.');
+    render();notificarParada(p,anterior);
   }
 });
 // A ficha da parada no mapa avisa quando muda algo: salva e recalcula aqui.
 document.addEventListener('levrota:atualizar',()=>render());
+// Marcacao feita na ficha do mapa: mesma notificacao interativa, e o
+// Desfazer volta para a ficha da parada restaurada.
+document.addEventListener('levrota:notificacao-parada',e=>{
+ const p=estado.paradas.find(x=>x.id===(e.detail||{}).id);
+ if(p)notificarParada(p,e.detail.anterior,true);
+});
 document.addEventListener('levrota:localizar',()=>{
   if(window.MapaRota&&MapaRota.fecharTelaCheia)MapaRota.fecharTelaCheia();
   abrirVista('adicionar','➕ Adicionar paradas');$('btnLocalizarPacote').click();
@@ -820,18 +868,25 @@ $('listaParadas').onclick=e=>{
   }
   const i=estado.paradas.findIndex(p=>p.id===btn.dataset.id);if(i<0)return;
   const p=estado.paradas[i],acao=btn.dataset.acao;
+  const anterior=fotoParada(p);let notificar=false,excluida=null;
   if(acao==='proxima'){estado.otimizadaEm=null;estado.paradas.splice(i,1);const j=estado.paradas.findIndex(x=>x.status==='pendente');estado.paradas.splice(j<0?estado.paradas.length:j,0,p);toast('⏭️ Parada colocada como próxima.');}
-  else if(acao==='entregue'){
+  else if(acao==='entregue'){notificar=true;
     if(p.status==='entregue')reabrirParada(p);
     else{if(estado.cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';registrarEntrega(p);}}
-  else if(acao==='falhou'){
+  else if(acao==='falhou'){notificar=true;
     if(p.status==='falhou')reabrirParada(p);
     else{p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';p.status=acao;p.entregueEm=null;p.duracaoMinReal=null;p.recebedor='';p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}}
-  else if(acao==='reabrir')reabrirParada(p);
-  else if(acao==='excluir'){if(!confirm('Excluir esta parada?'))return;estado.paradas.splice(i,1);}
+  else if(acao==='reabrir'){notificar=true;reabrirParada(p);}
+  else if(acao==='excluir'){if(!confirm('Excluir esta parada?'))return;
+    excluida={parada:p,posicao:i};estado.paradas.splice(i,1);}
   else if(acao==='subir'&&i>0){estado.otimizadaEm=null;[estado.paradas[i-1],estado.paradas[i]]=[estado.paradas[i],estado.paradas[i-1]];}
   else if(acao==='descer'&&i<estado.paradas.length-1){estado.otimizadaEm=null;[estado.paradas[i+1],estado.paradas[i]]=[estado.paradas[i],estado.paradas[i+1]];}
   render();
+  if(notificar)notificarParada(p,anterior);
+  if(excluida)toast('🗑️ Parada '+(excluida.posicao+1)+' excluída',{tipo:'falhou',
+   acaoRotulo:'Desfazer',
+   acao:()=>{estado.paradas.splice(Math.min(excluida.posicao,estado.paradas.length),0,excluida.parada);
+    render();toast('↩ Desfeito — parada restaurada.');}});
 };
 $('filtro').onchange=render;$('busca').oninput=render;
 $('btnTema').onclick=()=>{estado.tema=estado.tema==='escuro'?'claro':'escuro';render();};
@@ -915,11 +970,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-card-pratico')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-card-pratico');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-baloes-notificacao')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-baloes-notificacao');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-card-pratico',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-baloes-notificacao',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
