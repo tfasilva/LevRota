@@ -943,7 +943,7 @@ function renderDashboard(r){
  const custo=estado.cfg.combustivel&&estado.cfg.consumo?'R$ '+(r.totalKm/estado.cfg.consumo*estado.cfg.combustivel).toFixed(2).replace('.',','):'—';
  caixa.innerHTML=[
   ['📦 Paradas',r.done+' / '+r.totalStops],['⏳ Faltam',r.pending,'pendentes'],
-  ['✅ Entregues',entregues,'entregues'],['✕ Não entregues',falhou],['🏭 Devolvidos Galpão',devolvidos],
+  ['✅ Entregues',entregues,'entregues'],['✕ Não entregues',falhou,'nao-entregues'],['🏭 Devolvidos Galpão',devolvidos],
   ['🛣️ Km total (est.)',RotaCore.fmtKm(r.totalKm)],
   ['✅ Já percorreu (est.)',RotaCore.fmtKm(r.doneKm)],
   ['🎯 Km que falta',RotaCore.fmtKm(r.remainingKm)],

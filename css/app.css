@@ -594,16 +594,30 @@ body.tem-rota .so-sem-rota{display:none!important}
 @keyframes ficha-sobe{from{transform:translate(-50%,26px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.mapa-card{animation:none}}
 
-/* Pendentes em vermelho, entregues em verde (cards e filtro do mapa) */
-.card.pendentes{border-top:5px solid #c62828;background:#fdecea}
-.card.pendentes b{color:#b71c1c}
+/* Pendentes amarelo, entregues verde, não entregue vermelho */
+.card.pendentes{border-top:5px solid #e6a817;background:#fff6dd}
+.card.pendentes b{color:#8a6100}
 .card.entregues{border-top:5px solid #1b8a4b;background:#e6f6ec}
 .card.entregues b{color:#146c3a}
-body.escuro .card.pendentes{background:#3d1a1a}body.escuro .card.pendentes b{color:#ff9d97}
+.card.nao-entregues{border-top:5px solid #c62828;background:#fdecea}
+.card.nao-entregues b{color:#b71c1c}
+body.escuro .card.pendentes{background:#3d3212}body.escuro .card.pendentes b{color:#ffd97a}
 body.escuro .card.entregues{background:#123526}body.escuro .card.entregues b{color:#7fe3bb}
-.mapa-chip[data-filtro-mapa="pendente"]{background:#fdecea;color:#b71c1c;border-color:#efb3ae}
+body.escuro .card.nao-entregues{background:#3d1a1a}body.escuro .card.nao-entregues b{color:#ff9d97}
+.mapa-chip[data-filtro-mapa="pendente"]{background:#fff6dd;color:#8a6100;border-color:#ecd28a}
 .mapa-chip[data-filtro-mapa="entregue"]{background:#e6f6ec;color:#146c3a;border-color:#a9dcbc}
-.mapa-chip[data-filtro-mapa="pendente"].ativa{background:#c62828;color:#fff;border-color:transparent}
+.mapa-chip[data-filtro-mapa="falhou"]{background:#fdecea;color:#b71c1c;border-color:#efb3ae}
+.mapa-chip[data-filtro-mapa="pendente"].ativa{background:#e6a817;color:#fff;border-color:transparent}
 .mapa-chip[data-filtro-mapa="entregue"].ativa{background:#1b8a4b;color:#fff;border-color:transparent}
-body.escuro .mapa-chip[data-filtro-mapa="pendente"]{background:#3d1a1a;color:#ff9d97;border-color:#6e2b2b}
+.mapa-chip[data-filtro-mapa="falhou"].ativa{background:#c62828;color:#fff;border-color:transparent}
+body.escuro .mapa-chip[data-filtro-mapa="pendente"]{background:#3d3212;color:#ffd97a;border-color:#6e5a1f}
 body.escuro .mapa-chip[data-filtro-mapa="entregue"]{background:#123526;color:#7fe3bb;border-color:#1f5c3d}
+body.escuro .mapa-chip[data-filtro-mapa="falhou"]{background:#3d1a1a;color:#ff9d97;border-color:#6e2b2b}
+
+/* Filtros do mapa todos na mesma linha, sem cortar */
+.mapa-legenda{flex-wrap:nowrap}
+.mapa-legenda .mapa-chip{flex:1 1 0;min-width:0;white-space:nowrap;text-align:center;
+ padding:8px 3px;font-size:clamp(.66rem,2.8vw,.82rem);letter-spacing:-.02em}
+.mapa-legenda .mapa-chip[data-filtro-mapa="todas"]{flex-grow:.8}
+.mapa-legenda .mapa-chip[data-filtro-mapa="falhou"]{flex-grow:1.35}
+.mapa-legenda .mapa-chip.aviso{flex-grow:1.1}
