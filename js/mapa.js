@@ -423,20 +423,24 @@
       (porPonto[k]=porPonto[k]||[]).push(p);}});
     const proxima=proximaPendente();
     pinsNaTela=[];
+    // Balao menor na vista geral (80 paradas nao viram um bolo) e
+    // tamanho cheio de perto; a PONTA fica sempre no ponto exato.
+    const escalaPin=zoom>=15?1:zoom>=14?0.9:0.8;
     const desenharPin=(x,y,cor,rotulo,anel)=>{
-      if(anel){ctx.beginPath();ctx.arc(x,y-19,21,0,Math.PI*2);
+      const e=escalaPin,cy=y-19*e;
+      if(anel){ctx.beginPath();ctx.arc(x,cy,21*e,0,Math.PI*2);
         ctx.fillStyle=anel;ctx.fill();}
       ctx.beginPath();
       ctx.moveTo(x,y);
-      ctx.quadraticCurveTo(x-15,y-14,x-15,y-19);
-      ctx.arc(x,y-19,15,Math.PI,0);
-      ctx.quadraticCurveTo(x+15,y-14,x,y);
+      ctx.quadraticCurveTo(x-15*e,y-14*e,x-15*e,cy);
+      ctx.arc(x,cy,15*e,Math.PI,0);
+      ctx.quadraticCurveTo(x+15*e,y-14*e,x,y);
       ctx.closePath();
       ctx.fillStyle=cor;ctx.fill();
       ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();
-      ctx.fillStyle='#fff';ctx.font='800 12px system-ui,sans-serif';
+      ctx.fillStyle='#fff';ctx.font='800 '+(12*e)+'px system-ui,sans-serif';
       ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.fillText(rotulo,x,y-19);
+      ctx.fillText(rotulo,x,cy);
     };
     if(estado&&temPonto(estado.partida)){
       const t=paraTela(estado.partida.lat,estado.partida.lng,r);
@@ -447,22 +451,37 @@
       ctx.textBaseline='middle';ctx.fillText('🏠',t.x,t.y-13);
     }
     // Entregues/não entregues primeiro; pendentes e selecionada por cima.
+    const prioridadeDesenho=p=>p.id===selecionadaId?3
+      :(proxima&&p.id===proxima.id&&p.status==='pendente'?2
+      :(p.status==='pendente'?1:0));
     const ordemDesenho=paradas.map((p,i)=>({p,i}))
       .filter(({p})=>temPonto(p)&&(filtroMapa==='todas'||p.status===filtroMapa))
-      .sort((a,b)=>(a.p.status==='pendente'?1:0)-(b.p.status==='pendente'?1:0));
+      .sort((a,b)=>prioridadeDesenho(a.p)-prioridadeDesenho(b.p));
+    // Mesmo ponto exato = UM balao so (o representante: selecionada,
+    // proxima ou primeira pendente). Desenhar todos empilhados escondia
+    // o rotulo +N e o toque abria uma parada diferente da visivel.
+    const representantePorPonto={};
+    ordemDesenho.forEach(({p})=>{
+      const k=p.lat.toFixed(6)+','+p.lng.toFixed(6);
+      const atual=representantePorPonto[k];
+      if(!atual||prioridadeDesenho(p)>prioridadeDesenho(atual))
+        representantePorPonto[k]=p;
+    });
     const seqPorParada={};
     sequencia.forEach((x,idx)=>{if(x.i>=0)seqPorParada[x.i]=idx;});
+    // Padrao unico de TODOS os baloes (18:14): ponto exato + linha
+    // ligando a rua ao ponto, em todos — nao so em alguns. A ponta do
+    // balao fica exatamente no ponto do endereco (lado certo da rua);
+    // a linha sai do ponto da rua (projecao na rota) ate esse ponto.
+    const itensBalao=[];
     ordemDesenho.forEach(({p,i})=>{
+      const chavePonto=p.lat.toFixed(6)+','+p.lng.toFixed(6);
+      if(representantePorPonto[chavePonto]!==p)return;
       const t=paraTela(p.lat,p.lng,r);
       if(t.x<-margem-60||t.y<-margem-60||t.x>r.width+margem+60||t.y>r.height+margem+60)return;
-      // Balao encostado no lado da rua onde o numero bate: afasta o
-      // balao da linha da rua para o lado do endereco (ponto exato fica
-      // marcado com bolinha e ligacao), para ele ver se e esquerdo ou
-      // direito sem o balao tampar a rua.
-      let balao={x:t.x,y:t.y};
+      let perto=null;
       const idxSeq=seqPorParada[i];
       if(idxSeq!=null){
-        let perto=null;
         [idxSeq-1,idxSeq].forEach(li=>{
           const pts=pernas[li];if(!pts)return;
           for(let s=0;s<pts.length-1;s++){
@@ -470,27 +489,40 @@
             if(!perto||cand.dist<perto.dist)perto=cand;
           }
         });
-        if(perto&&perto.dist<70){
-          const afastar=Math.max(0,17-perto.dist);
-          balao={x:t.x+perto.nx*afastar,y:t.y+perto.ny*afastar};
-          if(afastar>2){
-            ctx.beginPath();ctx.moveTo(t.x,t.y);ctx.lineTo(balao.x,balao.y);
-            ctx.strokeStyle='rgba(60,64,67,.65)';ctx.lineWidth=1.6;ctx.stroke();
-            ctx.beginPath();ctx.arc(t.x,t.y,3.2,0,Math.PI*2);
-            ctx.fillStyle='#fff';ctx.fill();
-            ctx.lineWidth=1.6;ctx.strokeStyle='#3c4043';ctx.stroke();
-          }
-        }
       }
-      const grupo=porPonto[p.lat.toFixed(6)+','+p.lng.toFixed(6)]||[];
+      const grupo=porPonto[chavePonto]||[];
       const extras=grupo.filter(v=>v.status==='pendente').length-1;
-      const rotulo=p.status==='entregue'?'✓':p.status==='falhou'?'✕'
-        :(extras>0&&p.id!==selecionadaId&&grupo.find(v=>v.status==='pendente')===p?'+'+extras:String(i+1));
+      itensBalao.push({p,i,t,perto,rotulo:p.status==='entregue'?'✓'
+        :p.status==='falhou'?'✕'
+        :(extras>0&&p.id!==selecionadaId?'+'+extras:String(i+1))});
+    });
+    // 1) linhas ligando rua -> ponto, todas no mesmo padrao (longe da
+    // rua, tracejada para nao parecer caminho de rua).
+    itensBalao.forEach(({t,perto})=>{
+      if(!perto)return;
+      ctx.beginPath();ctx.moveTo(perto.q.x,perto.q.y);ctx.lineTo(t.x,t.y);
+      ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3.4;
+      ctx.setLineDash(perto.dist>=70?[4,4]:[]);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(perto.q.x,perto.q.y);ctx.lineTo(t.x,t.y);
+      ctx.strokeStyle='rgba(60,64,67,.75)';ctx.lineWidth=1.6;ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();ctx.arc(perto.q.x,perto.q.y,2.6,0,Math.PI*2);
+      ctx.fillStyle='#3c4043';ctx.fill();
+      ctx.lineWidth=1.4;ctx.strokeStyle='#fff';ctx.stroke();
+    });
+    // 2) baloes, ponta no ponto exato.
+    itensBalao.forEach(({p,t,rotulo})=>{
       const cor=p.status==='entregue'?'#9aa7a0':p.status==='falhou'?'#c62828':'#0b6e4f';
       const anel=p.id===selecionadaId?'rgba(242,169,0,.55)'
         :(proxima&&p.id===proxima.id&&p.status==='pendente'?'rgba(26,115,232,.30)':null);
-      desenharPin(balao.x,balao.y,cor,rotulo,anel);
-      pinsNaTela.push({id:p.id,x:balao.x,y:balao.y-17});
+      desenharPin(t.x,t.y,cor,rotulo,anel);
+      pinsNaTela.push({id:p.id,x:t.x,y:t.y-19*escalaPin});
+    });
+    // 3) ponto exato por cima da ponta, em TODOS os baloes.
+    itensBalao.forEach(({t})=>{
+      ctx.beginPath();ctx.arc(t.x,t.y,3.4,0,Math.PI*2);
+      ctx.fillStyle='#fff';ctx.fill();
+      ctx.lineWidth=1.8;ctx.strokeStyle='#3c4043';ctx.stroke();
     });
     if(posicaoGps){
       const t=paraTela(posicaoGps.lat,posicaoGps.lng,r);
@@ -562,7 +594,7 @@
     const lado=ladoParada(p);
     card.innerHTML=`
       <div class="ficha-puxar" id="fichaPuxar" role="button" aria-label="Puxar para ver mais detalhes ou ocultar"><div class="ficha-alca" aria-hidden="true"></div></div>
-      <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Ocultar">⌄</button>
+      <button class="mapa-card-fechar" id="mapaCardFechar" type="button" aria-label="Ocultar detalhes" title="Ocultar"><svg class="icone-seta-baixo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="ficha-conteudo">
       <strong class="ficha-end">${esc(p.enderecoBase||p.address)}</strong>
       ${(p.bairro||p.cidade||p.cep)?`<span class="ficha-bairro">${esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))}</span>`:''}
@@ -589,7 +621,7 @@
           <span class="ficha-pacotes">
             <button id="fichaMenos" aria-label="Um pacote a menos">−</button>
             <strong>${p.packages||1} un</strong>
-            <button id="fichaMais" aria-label="Um pacote a mais">＋</button>
+            <button id="fichaMais" aria-label="Um pacote a mais">+</button>
           </span></div>
         <button class="ficha-linha" id="fichaLocalizador"><span>🔦 Localizador de pacote</span><strong>›</strong></button>
         <div class="ficha-linha ficha-nav"><span>🧭 Navegar</span>
@@ -672,7 +704,9 @@
     const idx=sequencia.findIndex(x=>x.p===p);
     if(idx<0)return null;
     let melhor=null;
-    [idx-1,idx].forEach(li=>{
+    // Chegada manda: numa esquina, o trecho de saida (rua transversal)
+    // podia ficar mais perto e inverter o lado informado.
+    [idx-1,idx].forEach((li,ordem)=>{
       const geo=geometriaRuas.pernas[li];if(!geo)return;
       for(let s=0;s<geo.length-1;s++){
         const a=geo[s],b=geo[s+1];
@@ -682,7 +716,8 @@
         const t=Math.max(0,Math.min(1,(((p.lng-a.lng)*kx)*dx+(p.lat-a.lat)*dy)/comp2));
         const q={lat:a.lat+dy*t,lng:a.lng+(b.lng-a.lng)*t};
         const dist=Math.hypot((p.lat-q.lat)*111.32,(p.lng-q.lng)*102);
-        if(!melhor||dist<melhor.dist)melhor={dist,lado:ladoDaRua(p,a,b)};
+        if(!melhor||(ordem===melhor.ordem&&dist<melhor.dist))
+          melhor={dist,ordem,lado:ladoDaRua(p,a,b)};
       }
     });
     return melhor&&melhor.lado!=='sobre'?melhor.lado:null;

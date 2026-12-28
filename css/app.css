@@ -97,8 +97,20 @@ footer{text-align:center;color:var(--muted);padding:10px}
 body.escuro .mapa-atribuicao{background:rgba(10,18,14,.78);color:#cfe0d6}
 .mapa-card{position:absolute;left:10px;right:10px;bottom:34px;z-index:50;background:var(--card);
   border:1px solid var(--borda);border-radius:18px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
-.mapa-card-fechar{position:absolute;right:8px;top:8px;width:38px;height:38px;border-radius:50%;
-  border:1px solid var(--borda);background:var(--bg);color:var(--texto);cursor:pointer;font-weight:800}
+.icone-seta-baixo{display:block;width:24px;height:24px;flex:none;fill:none;stroke:currentColor;
+ stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.inicio-usuario .icone-seta-baixo{width:20px;height:20px;opacity:.88}
+.mapa-ampliar{display:inline-flex;align-items:center;gap:7px}
+.mapa-ampliar .icone-enquadrar{width:17px;height:17px;margin:0}
+.icone-enquadrar{display:block;width:20px;height:20px;margin:auto;fill:none;stroke:currentColor;
+ stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mapa-card-fechar{position:absolute;right:12px;top:10px;width:44px;height:44px;border-radius:50%;
+ display:grid;place-items:center;padding:0;border:1px solid var(--borda);
+ background:color-mix(in srgb,var(--texto) 8%,var(--card));color:var(--texto);cursor:pointer;
+ box-shadow:0 2px 8px rgba(0,0,0,.18);transition:background .18s ease,transform .18s ease}
+.mapa-card-fechar:hover{background:color-mix(in srgb,var(--marca) 16%,var(--card))}
+.mapa-card-fechar:active{transform:translateY(2px)}
+.mapa-card-fechar:focus-visible{outline:3px solid color-mix(in srgb,var(--marca) 55%,transparent);outline-offset:2px}
 .mapa-card-cab{display:flex;gap:10px;align-items:center;padding-right:42px}
 .mapa-card-cab small{display:block;color:var(--muted);margin-top:1px}
 .mapa-card-num{width:40px;height:40px;border-radius:50%;background:var(--marca);color:#fff;flex:none;
@@ -668,5 +680,4 @@ body.escuro .mapa-chip[data-filtro-mapa="todas"].ativa{background:#0b7a55;color:
 .ficha-puxar .ficha-alca{margin:2px auto 0;width:64px;height:6px}
 .ficha-conteudo{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;
  padding-bottom:calc(6px + env(safe-area-inset-bottom))}
-.mapa-card-fechar{font-size:1.5rem;line-height:1;padding-bottom:6px}
 @media(prefers-reduced-motion:reduce){.mapa-card{transition:none}}

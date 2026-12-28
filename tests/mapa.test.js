@@ -78,7 +78,7 @@ t('tocar no item do mapa abre a informacao dele, sem clique roubado',()=>{
  const mapa=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
  // Pin desenhado no canvas: toque vale pela posicao desenhada mais perto,
  // arrastar nao abre ficha e controle/ficha recebem o clique normalmente.
- assert.ok(mapa.includes('pinsNaTela.push({id:p.id,x:balao.x,y:balao.y-17})'),'posicao do pin guardada no desenho');
+ assert.ok(mapa.includes('pinsNaTela.push({id:p.id,x:t.x,y:t.y-19*escalaPin})'),'posicao do pin guardada no desenho');
  assert.ok(mapa.includes("caixa.addEventListener('click',e=>{"));
  assert.ok(mapa.includes('melhorDist>44'),'pin denso: o mais perto vence');
  assert.ok(mapa.includes('if(arrastou)return;'),'arrastar nao abre ficha');
@@ -108,7 +108,7 @@ t('mapa modelo anterior + base estilo Google Maps, zoom fluido',()=>{
  // manuseio fluido continua: inercia, pinca com arrasto, camera suave
  for(const trecho of ['animarCamera','animarZoom','velocidade.x*.65','pincaInicio.meio',
    'tilesCache.size>384',"ctx.drawImage(img",
-   'desenharPin(balao.x,balao.y,cor,rotulo,anel)'])
+   'desenharPin(t.x,t.y,cor,rotulo,anel)'])
   assert.ok(js.includes(trecho),trecho);
  // modelo anterior: sem balao de grupo nem escala, cada parada com seu pin
  for(const fora of ['agruparPins','data-grupo','atualizarEscala','basemaps.cartocdn.com'])
@@ -153,7 +153,7 @@ t('localizacao certa e mapa sem dessincronizar (print 28/12 17:13)',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
  assert.ok(!js.includes('<=0.35'),'limite de grau fixo nao corta nada em rota de bairro');
  assert.ok(js.includes('const limiteKm=Math.max(3,8*d50)'),'miolo por km real');
- assert.ok(!js.includes('viewBox'),'sem svg: linha e pins no mesmo canvas');
+ assert.ok(!js.includes("setAttribute('viewBox'")&&!js.includes('<svg id="mapa'),'sem svg do mapa: linha e pins no mesmo canvas (icone da folha e svg proprio)');
  assert.ok(css.includes('#mapaCanvas{position:absolute;display:block'),'canvas unico com margem (overscan)');
  assert.ok(js.includes('new ResizeObserver'),'caixa mudou de tamanho reenquadra/redesenha');
  assert.ok(js.includes('chaveRotaAtual'),'rota nova nao herda vista mexida');
@@ -245,7 +245,7 @@ t('superficie unica: blocos linha e pins no mesmo canvas (print 17:44)',()=>{
  assert.ok(css.includes('#mapaCanvas{position:absolute;display:block'),'canvas cobre a caixa e o entorno');
  assert.ok(js.includes("const canvas=$('mapaCanvas');if(canvas)canvas.style.transform=t;"),'gesto move o canvas inteiro');
  assert.ok(js.includes('ctx.drawImage(img'),'blocos desenhados no canvas');
- assert.ok(js.includes('desenharPin(balao.x,balao.y,cor,rotulo,anel)'),'pins desenhados no canvas');
+ assert.ok(js.includes('desenharPin(t.x,t.y,cor,rotulo,anel)'),'pins desenhados no canvas');
  assert.ok(js.includes('geracao!==geracaoTransform'),'quadro velho nao reaplica gesto');
  assert.ok(js.includes('if(!ponteiros.size&&!pincaAtiva)limparTransformacao();'),'desenho novo sem transform velho');
  // Pin e vertice da linha nascem do mesmo pontoTela: encaixe por construcao.
@@ -323,8 +323,19 @@ t('balao do lado da rua onde o numero bate: esquerdo ou direito',()=>{
  assert.ok(perto.ny>0,'perpendicular aponta para o lado do endereco');
  const fs=require('fs'),path=require('path');
  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
- assert.ok(js.includes('desenharPin(balao.x,balao.y,cor,rotulo,anel)'),'balao afastado para o lado certo');
- assert.ok(js.includes('pinsNaTela.push({id:p.id,x:balao.x'),'toque vale onde o balao esta');
+ assert.ok(js.includes('desenharPin(t.x,t.y,cor,rotulo,anel)'),'ponta do balao exatamente no ponto do endereco');
+ assert.ok(!js.includes('afastar'),'sem afastamento artificial que empurrava o balao p/ dentro do lote');
+ assert.ok(js.includes('ctx.moveTo(perto.q.x,perto.q.y);ctx.lineTo(t.x,t.y)'),'ligacao da rua ate a ponta mostra o lado');
+ assert.ok(js.includes('Padrao unico de TODOS os baloes'),'ponto e linha em todos, padrao profissional');
+ assert.ok(js.includes('itensBalao.forEach'),'linhas, baloes e pontos em passadas padronizadas');
+ assert.ok(!js.includes('perto.dist>4&&perto.dist<70'),'sem balao sem ponto/linha por faixa de distancia');
+ assert.ok(js.includes('ctx.arc(t.x,t.y,3.4'),'ponto exato por cima da ponta em todos');
+ assert.ok(js.includes("ctx.setLineDash(perto.dist>=70?[4,4]:[])"),'ligacao longa tracejada, nao finge caminho');
+ assert.ok(js.includes('pinsNaTela.push({id:p.id,x:t.x,y:t.y-19*escalaPin})'),'toque no centro exato do balao desenhado');
+ assert.ok(js.includes('representantePorPonto'),'mesmo ponto exato = um balao so, sem empilhar');
+ assert.ok(js.includes('prioridadeDesenho'),'selecionada/proxima desenhadas por cima');
+ assert.ok(js.includes('const escalaPin=zoom>=15?1'),'balao menor na vista geral, cheio de perto');
+ assert.ok(js.includes('Chegada manda'),'lado pelo trecho de chegada, esquina nao inverte');
  assert.ok(js.includes('Lado esquerdo da rua')&&js.includes('Lado direito da rua'),'ficha diz o lado');
  assert.ok(js.includes('function ladoParada(p)'),'lado pela geometria das ruas');
 });
@@ -334,7 +345,12 @@ t('clicar no balao: mapa no topo e folha pela metade que puxa p/ cima/baixo',()=
  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
  assert.ok(js.includes("painel.scrollIntoView({behavior:'smooth',block:'start'})"),'mapa alinhado no topo da pagina');
- assert.ok(js.includes('aria-label="Ocultar">⌄</button>'),'botao setinha para baixo, nao X');
+ assert.ok(js.includes('aria-label="Ocultar detalhes"'),'botao intuitivo de ocultar, nao X');
+ assert.ok(js.includes('<svg class="icone-seta-baixo" viewBox="0 0 24 24"'),'seta para baixo em SVG profissional');
+ assert.ok(js.includes('<path d="m6 9 6 6 6-6"/>'),'chevron para baixo desenhado, sem glifo de fonte');
+ assert.ok(!js.includes('⌄'),'sem glifo ⌄ que renderiza como v fino/amador');
+ assert.ok(css.includes('.icone-seta-baixo{')&&css.includes('stroke-linecap:round'),'icone com traco arredondado');
+ assert.ok(css.includes('.mapa-card-fechar{position:absolute;right:12px;top:10px;width:44px;height:44px'),'alvo de toque profissional de 44px');
  assert.ok(!js.includes('aria-label="Fechar">✕</button>'),'sem X na ficha');
  assert.ok(js.includes('function ligarArrastoFicha(card)'),'puxar a folha');
  assert.ok(js.includes("card.classList.toggle('meia',!fichaExpandida)"),'abre pela metade');
