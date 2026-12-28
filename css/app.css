@@ -625,7 +625,7 @@ body.escuro .mapa-chip[data-filtro-mapa="falhou"]{background:#3d1a1a;color:#ff9d
 /* --- Mapa modelo anterior + base estilo Google Maps (28/12) ---
    Ele nao curtiu o ajuste anterior: filtros acima do mapa (nao flutuando),
    controles separados, pins em gota numerados sem balao de grupo, selo da
-   proxima parada embaixo. Base clara no modelo do Google Maps (CARTO
+   proxima parada embaixo. Base clara no modelo do Google Maps (OpenStreetMap
    Voyager) nos dois temas, controles brancos e linha azul; o manuseio
    fluido (inercia, pinca, camera suave) continua por baixo. */
 .mapa-tile{left:0;top:0;opacity:1}

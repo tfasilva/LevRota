@@ -110,16 +110,16 @@ t('mapa modelo anterior + base estilo Google Maps, zoom fluido',()=>{
    'translate3d(${x}px,${y}px,0)'])
   assert.ok(js.includes(trecho),trecho);
  // modelo anterior: sem balao de grupo nem escala, cada parada com seu pin
- for(const fora of ['agruparPins','data-grupo','atualizarEscala','tile.openstreetmap.org'])
+ for(const fora of ['agruparPins','data-grupo','atualizarEscala','basemaps.cartocdn.com'])
   assert.ok(!js.includes(fora),'sem '+fora);
- assert.ok(js.includes('basemaps.cartocdn.com/rastertiles/voyager'),'base estilo Google Maps');
+ assert.ok(js.includes('tile.openstreetmap.org'),'base sem chave (CARTO carimbava API KEY REQUIRED)');
  assert.ok(js.includes('stroke="#1a73e8"'),'linha azul modelo Google');
  for(const fora of ['.mapa-grupo{','.mapa-escala{','backdrop-filter:blur(8px)'])
   assert.ok(!css.includes(fora),'css sem '+fora);
  assert.ok(css.includes('body.escuro .mapa-tile{filter:none}'),'base clara nos dois temas');
  assert.ok(html.indexOf('id="mapaLegenda"')<html.indexOf('id="mapaCaixa"'),'filtros acima do mapa');
  assert.ok(!html.includes('id="mapaEscala"'),'sem barra de escala');
- assert.ok(html.includes('© CARTO'),'atribuicao da base');
+ assert.ok(html.includes('© OpenStreetMap')&&!html.includes('© CARTO'),'atribuicao da base');
 });
 
 t('mapa sem bug: enquadra paradas, filtro acima legivel e atualizacao sem misturar versao',()=>{
@@ -137,5 +137,13 @@ t('mapa sem bug: enquadra paradas, filtro acima legivel e atualizacao sem mistur
  assert.ok(sw.includes("cache:'no-store'")&&sw.includes('url.origin!==self.location.origin'),'rede sem cache HTTP');
  assert.ok(app.includes("updateViaCache:'none'")&&app.includes('controllerchange'),'atualiza e recarrega uma vez');
 });
+t('mapa sem chave e sem espremer: ponto longe nao enquadra nem liga diagonal',()=>{
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ assert.ok(!js.includes('basemaps.cartocdn.com'),'sem bloco que exige chave');
+ for(const trecho of ['function mediana','pontosEnquadramento','partidaNaRota','0.35'])
+  assert.ok(js.includes(trecho),trecho);
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);

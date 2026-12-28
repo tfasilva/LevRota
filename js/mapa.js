@@ -2,8 +2,9 @@
 /* LevRota — mapa da rota (renderizador próprio, sem biblioteca).
    Modelo anterior de volta (pedido dele 28/12): pins em gota numerados,
    filtros acima do mapa e controles separados — base clara no modelo do
-   Google Maps (blocos CARTO Voyager sobre dados OpenStreetMap, atribuição
-   visível; bloco do Google em si exige chave/contrato, não se usa).
+   Google Maps (blocos OpenStreetMap, atribuição visível, sem chave;
+   bloco do Google/CARTO exige chave/contrato, não se usa — CARTO passou
+   a carimbar "API KEY REQUIRED" nos blocos, visto no celular dele).
    Pins numerados na ordem da rota, ✓ cinza nas entregues, ✕ vermelha nas
    não entregues, linha da rota, arrastar, pinça/roda para zoom, tela cheia,
    botão de GPS e card da parada ao tocar no pin. */
@@ -63,11 +64,31 @@
     (estado?estado.paradas:[]).forEach(p=>{if(temPonto(p))pts.push(p);});
     return pts;
   }
+  function mediana(valores){
+    const v=[...valores].sort((a,b)=>a-b),m=Math.floor(v.length/2);
+    return v.length%2?v[m]:(v[m-1]+v[m])/2;
+  }
   function pontosEnquadramento(){
     // Enquadra as paradas da rota. A partida pode ficar longe (galpao) e
     // incluir ela espremia todas as paradas num canto, parecendo bug.
+    // Ponto solto muito longe do miolo (coordenada errada de uma parada)
+    // tambem nao espreme a rota: enquadra o miolo, o ponto continua no
+    // mapa/lista e aparece ao arrastar/diminuir o zoom.
     const paradas=(estado?estado.paradas:[]).filter(temPonto);
-    return paradas.length?paradas:pontosRota();
+    if(!paradas.length)return pontosRota();
+    if(paradas.length<4)return paradas;
+    const mLat=mediana(paradas.map(p=>p.lat)),mLng=mediana(paradas.map(p=>p.lng));
+    const miolo=paradas.filter(p=>Math.abs(p.lat-mLat)<=0.35&&Math.abs(p.lng-mLng)<=0.35);
+    return miolo.length>=Math.ceil(paradas.length/2)?miolo:paradas;
+  }
+  function partidaNaRota(){
+    // Linha so liga a partida se ela esta perto do miolo das paradas;
+    // partida longe/errada virava uma diagonal espremendo a rota.
+    if(!estado||!temPonto(estado.partida))return false;
+    const paradas=(estado.paradas||[]).filter(temPonto);
+    if(!paradas.length)return true;
+    const mLat=mediana(paradas.map(p=>p.lat)),mLng=mediana(paradas.map(p=>p.lng));
+    return Math.abs(estado.partida.lat-mLat)<=0.35&&Math.abs(estado.partida.lng-mLng)<=0.35;
   }
   function enquadrar(animar){
     const caixa=$('mapaCaixa');if(!caixa)return;
@@ -120,7 +141,7 @@
         img=document.createElement('img');img.className='mapa-tile';img.alt='';
         img.draggable=false;img.decoding='async';
         img.onload=()=>img.classList.add('carregado');
-        img.src='https://basemaps.cartocdn.com/rastertiles/voyager/'+zoomTile+'/'+txNorm+'/'+ty+'.png';
+        img.src='https://tile.openstreetmap.org/'+zoomTile+'/'+txNorm+'/'+ty+'.png';
         if(img.complete)img.classList.add('carregado');
         tilesCache.set(chave,img);camadaTiles.appendChild(img);
       }else{tilesCache.delete(chave);tilesCache.set(chave,img);} // LRU
@@ -136,7 +157,7 @@
     // --- linha da rota no modelo Google Maps: azul, feito cinza ---
     const paradas=estado?estado.paradas:[];
     const sequencia=[];
-    if(estado&&temPonto(estado.partida))sequencia.push({p:estado.partida,status:'partida'});
+    if(partidaNaRota())sequencia.push({p:estado.partida,status:'partida'});
     paradas.forEach(p=>{if(temPonto(p))sequencia.push({p,status:p.status});});
     const pts=sequencia.map(({p})=>paraTela(p.lat,p.lng,r,c));
     const linhaTudo=pts.map(t=>t.x.toFixed(1)+','+t.y.toFixed(1)).join(' ');
