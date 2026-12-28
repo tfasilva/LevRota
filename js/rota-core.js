@@ -32,7 +32,7 @@ function janelaMinutos(window){
  return{inicio:tempos[0],fim:null};}
 // Pesquisa/navegacao no mapa e POR ENDERECO (pedido dele 28/12 17:25):
 // a coordenada da planilha as vezes nao bate com o endereco e manda o
-// motorista para o lugar errado. Maps/Waze/carro recebem o endereco
+// motorista para o lugar errado. Maps/Waze recebem o endereco
 // completo para pesquisar; coordenada so quando nao ha endereco.
 function enderecoBusca(p,cidadePadrao){
  if(!p)return '';
