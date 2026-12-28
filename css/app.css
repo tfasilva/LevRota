@@ -83,7 +83,6 @@ footer{text-align:center;color:var(--muted);padding:10px}
 .mapa-caixa{position:relative;height:380px;border-radius:16px;overflow:hidden;background:#dfe8e2;
   border:1px solid var(--borda);touch-action:none;cursor:grab}
 .mapa-caixa:active{cursor:grabbing}
-body.escuro .mapa-caixa{background:#16211c}
 .mapa-vazio{position:absolute;inset:auto 14px 44%;z-index:15;text-align:center;color:var(--muted);
   background:var(--card);border:1px dashed var(--borda);border-radius:14px;padding:14px;margin:0}
 .mapa-controles{position:absolute;right:10px;top:10px;z-index:45;display:grid;gap:6px}
@@ -617,12 +616,12 @@ body.escuro .mapa-chip[data-filtro-mapa="falhou"]{background:#3d1a1a;color:#ff9d
    proxima parada embaixo. Base clara no modelo do Google Maps (OpenStreetMap
    Voyager) nos dois temas, controles brancos e linha azul; o manuseio
    fluido (inercia, pinca, camera suave) continua por baixo. */
-body.escuro body.escuro .mapa-caixa{background:#e8eaed}
+body.escuro .mapa-caixa{background:#e8eaed} /* base clara nos dois temas: sem faixa preta ao mexer */
 .mapa-caixa{background:#e8eaed}
 /* Superficie unica: um canvas so desenha blocos, linha pelas ruas e
    pins na mesma passada e projecao (refeito 28/12 17:44). O gesto move
    o canvas inteiro; origem 0 0: a pinca escala em torno do meio dos dedos. */
-#mapaCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;transform-origin:0 0;will-change:transform}
+#mapaCanvas{position:absolute;display:block;transform-origin:0 0;will-change:transform;background:#e8eaed} /* tamanho/posicao com margem: JS (overscan) */
 .mapa-controles button{background:#fff;color:#3c4043;border-color:rgba(0,0,0,.08);
  box-shadow:0 1px 6px rgba(60,64,67,.35)}
 .mapa-ampliar{background:#fff;color:#3c4043;border-color:rgba(0,0,0,.08);

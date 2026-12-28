@@ -78,7 +78,7 @@ t('tocar no item do mapa abre a informacao dele, sem clique roubado',()=>{
  const mapa=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
  // Pin desenhado no canvas: toque vale pela posicao desenhada mais perto,
  // arrastar nao abre ficha e controle/ficha recebem o clique normalmente.
- assert.ok(mapa.includes('pinsNaTela.push({id:p.id,x:t.x,y:t.y-17})'),'posicao do pin guardada no desenho');
+ assert.ok(mapa.includes('pinsNaTela.push({id:p.id,x:balao.x,y:balao.y-17})'),'posicao do pin guardada no desenho');
  assert.ok(mapa.includes("caixa.addEventListener('click',e=>{"));
  assert.ok(mapa.includes('melhorDist>44'),'pin denso: o mais perto vence');
  assert.ok(mapa.includes('if(arrastou)return;'),'arrastar nao abre ficha');
@@ -107,8 +107,8 @@ t('mapa modelo anterior + base estilo Google Maps, zoom fluido',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  // manuseio fluido continua: inercia, pinca com arrasto, camera suave
  for(const trecho of ['animarCamera','animarZoom','velocidade.x*.65','pincaInicio.meio',
-   'tilesCache.size>160',"ctx.drawImage(img",
-   'desenharPin(t.x,t.y,cor,rotulo,anel)'])
+   'tilesCache.size>384',"ctx.drawImage(img",
+   'desenharPin(balao.x,balao.y,cor,rotulo,anel)'])
   assert.ok(js.includes(trecho),trecho);
  // modelo anterior: sem balao de grupo nem escala, cada parada com seu pin
  for(const fora of ['agruparPins','data-grupo','atualizarEscala','basemaps.cartocdn.com'])
@@ -154,7 +154,7 @@ t('localizacao certa e mapa sem dessincronizar (print 28/12 17:13)',()=>{
  assert.ok(!js.includes('<=0.35'),'limite de grau fixo nao corta nada em rota de bairro');
  assert.ok(js.includes('const limiteKm=Math.max(3,8*d50)'),'miolo por km real');
  assert.ok(!js.includes('viewBox'),'sem svg: linha e pins no mesmo canvas');
- assert.ok(css.includes('#mapaCanvas{position:absolute;inset:0;width:100%;height:100%'),'canvas unico 100% da caixa');
+ assert.ok(css.includes('#mapaCanvas{position:absolute;display:block'),'canvas unico com margem (overscan)');
  assert.ok(js.includes('new ResizeObserver'),'caixa mudou de tamanho reenquadra/redesenha');
  assert.ok(js.includes('chaveRotaAtual'),'rota nova nao herda vista mexida');
  assert.ok(app.includes('ambiguo')&&app.includes('cidadeEsperada')&&app.includes('cepEsperado'),'geocode confere cidade/CEP');
@@ -242,10 +242,10 @@ t('superficie unica: blocos linha e pins no mesmo canvas (print 17:44)',()=>{
  assert.ok(html.includes('<canvas id="mapaCanvas"'),'canvas no lugar das camadas');
  for(const fora of ['mapaMundo','mapaTiles','mapaLinha','mapaPins'])
   assert.ok(!html.includes(fora)&&!js.includes(fora)&&!css.includes(fora),'sem camada antiga '+fora);
- assert.ok(css.includes('#mapaCanvas{position:absolute;inset:0'),'canvas cobre a caixa');
+ assert.ok(css.includes('#mapaCanvas{position:absolute;display:block'),'canvas cobre a caixa e o entorno');
  assert.ok(js.includes("const canvas=$('mapaCanvas');if(canvas)canvas.style.transform=t;"),'gesto move o canvas inteiro');
  assert.ok(js.includes('ctx.drawImage(img'),'blocos desenhados no canvas');
- assert.ok(js.includes('desenharPin(t.x,t.y,cor,rotulo,anel)'),'pins desenhados no canvas');
+ assert.ok(js.includes('desenharPin(balao.x,balao.y,cor,rotulo,anel)'),'pins desenhados no canvas');
  assert.ok(js.includes('geracao!==geracaoTransform'),'quadro velho nao reaplica gesto');
  assert.ok(js.includes('if(!ponteiros.size&&!pincaAtiva)limparTransformacao();'),'desenho novo sem transform velho');
  // Pin e vertice da linha nascem do mesmo pontoTela: encaixe por construcao.
@@ -284,6 +284,50 @@ t('linha seguindo os caminhos da rua: OSRM em trechos, ordem da rota',()=>{
  assert.ok(js.includes('pernasRuas[i]'),'linha usa a geometria das ruas');
 });
 
+
+t('mexer no mapa sem partes pretas: margem desenhada, bloco pai e fundo claro',()=>{
+ // Print 28/12 17:57: "quando mexo nele, fica aparecendo partes pretas
+ // carregando o mapa". Causas: canvas do tamanho exato da caixa (arrastar
+ // revelava area nao desenhada), fundo escuro vencendo no tema escuro
+ // (regra com seletor repetido nunca casava) e bloco novo sem reserva.
+ assert.ok(M.margemDesenho(390,540)>=300,'margem cobre o arrasto no celular');
+ assert.ok(M.margemDesenho(320,340)>=256&&M.margemDesenho(1200,900)<=512,'margem com piso e teto');
+ assert.deepStrictEqual(M.blocoPai(10,6,1),{tx:5,ty:3,sx:0,sy:0,sub:128});
+ assert.deepStrictEqual(M.blocoPai(11,7,1),{tx:5,ty:3,sx:128,sy:128,sub:128});
+ assert.deepStrictEqual(M.blocoPai(11,7,2),{tx:2,ty:1,sx:192,sy:192,sub:64});
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+ assert.ok(js.includes('margemDesenho(r.width,r.height)'),'desenho com overscan');
+ assert.ok(js.includes("canvas.style.left=-margem+'px'"),'canvas maior que a caixa');
+ assert.ok(js.includes('ctx.setTransform(dpr,0,0,dpr,margem*dpr,margem*dpr)'),'origem nas coordenadas da caixa');
+ assert.ok(js.includes('Math.floor((x0-margem)/tamTile)'),'blocos vizinhos pre-carregados');
+ assert.ok(js.includes('blocoPai(txNorm,ty,nivel)'),'bloco carregando usa o pai em cache');
+ assert.ok(js.includes('centroPinca.x+margemCanvas'),'pinca escala em torno do meio dos dedos');
+ assert.ok(!css.includes('#16211c'),'sem fundo quase preto no tema escuro');
+ assert.ok(!css.includes('body.escuro body.escuro'),'sem seletor que nunca casa');
+ assert.ok(css.includes('body.escuro .mapa-caixa{background:#e8eaed}'),'fundo claro nos dois temas');
+});
+
+t('balao do lado da rua onde o numero bate: esquerdo ou direito',()=>{
+ // Rota indo para leste: casa ao norte = lado esquerdo de quem dirige.
+ const a={lat:-20.44,lng:-54.65},b={lat:-20.44,lng:-54.63};
+ assert.strictEqual(M.ladoDaRua({lat:-20.439,lng:-54.64},a,b),'esquerdo');
+ assert.strictEqual(M.ladoDaRua({lat:-20.441,lng:-54.64},a,b),'direito');
+ assert.strictEqual(M.ladoDaRua({lat:-20.44,lng:-54.64},a,b),'sobre');
+ // Sentido contrario inverte o lado, como na rua de verdade.
+ assert.strictEqual(M.ladoDaRua({lat:-20.439,lng:-54.64},b,a),'direito');
+ const perto=M.pertoDoSegmento({x:50,y:30},{x:0,y:0},{x:100,y:0});
+ assert.deepStrictEqual(perto.q,{x:50,y:0});
+ assert.strictEqual(perto.dist,30);
+ assert.ok(perto.ny>0,'perpendicular aponta para o lado do endereco');
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ assert.ok(js.includes('desenharPin(balao.x,balao.y,cor,rotulo,anel)'),'balao afastado para o lado certo');
+ assert.ok(js.includes('pinsNaTela.push({id:p.id,x:balao.x'),'toque vale onde o balao esta');
+ assert.ok(js.includes('Lado esquerdo da rua')&&js.includes('Lado direito da rua'),'ficha diz o lado');
+ assert.ok(js.includes('function ladoParada(p)'),'lado pela geometria das ruas');
+});
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
