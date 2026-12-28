@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261227-levrota-rota-sem-volta">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-olho-senha">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -20,9 +20,9 @@
     <label id="bloqueioUsuarioRotulo">Usuário
       <select id="bloqueioUsuario"></select></label>
     <label>Senha
-      <input id="bloqueioSenha" type="password" autocomplete="current-password" placeholder="Sua senha"></label>
+      <span class="campo-senha"><input id="bloqueioSenha" type="password" autocomplete="current-password" placeholder="Sua senha"><button type="button" class="olho-senha" data-olho-senha="bloqueioSenha" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">👁️</button></span></label>
     <label id="bloqueioConfirmarRotulo" class="oculto">Confirmar senha
-      <input id="bloqueioConfirmar" type="password" autocomplete="new-password" placeholder="Repita a senha"></label>
+      <span class="campo-senha"><input id="bloqueioConfirmar" type="password" autocomplete="new-password" placeholder="Repita a senha"><button type="button" class="olho-senha" data-olho-senha="bloqueioConfirmar" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">👁️</button></span></label>
     <button id="btnDesbloquear" class="btn primario grande bloqueio-btn">🔓 Entrar</button>
     <small id="bloqueioAviso">Acesso controlado neste aparelho. Só o administrador cria, edita, exclui, exporta e importa usuários.</small>
   </div>
@@ -103,7 +103,7 @@
         <option value="motorista">🚚 Motorista</option>
         <option value="admin">🛠️ Administrador</option>
       </select>
-      <input id="novoUsuarioPin" type="password" minlength="6" maxlength="32" placeholder="Senha obrigatória (mínimo 6 caracteres)" autocomplete="new-password">
+      <span class="campo-senha"><input id="novoUsuarioPin" type="password" minlength="6" maxlength="32" placeholder="Senha obrigatória (mínimo 6 caracteres)" autocomplete="new-password"><button type="button" class="olho-senha" data-olho-senha="novoUsuarioPin" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">👁️</button></span>
       <button id="btnCriarUsuario" class="btn primario">Criar usuário</button>
     </div>
   </details>
@@ -260,8 +260,8 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/rota-core.js?v=20261227-levrota-rota-sem-volta"></script>
-<script src="js/mapa.js?v=20261227-levrota-rota-sem-volta"></script>
-<script src="js/app.js?v=20261227-levrota-rota-sem-volta"></script>
+<script src="js/rota-core.js?v=20261228-levrota-olho-senha"></script>
+<script src="js/mapa.js?v=20261228-levrota-olho-senha"></script>
+<script src="js/app.js?v=20261228-levrota-olho-senha"></script>
 </body>
 </html>

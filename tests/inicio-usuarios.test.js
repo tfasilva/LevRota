@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261227-levrota-rota-sem-volta';
+ const v='20261228-levrota-olho-senha';
  assert(html.split(v).length-1===4);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261227-rota-sem-volta'")&&sw.split(v).length-1===4);
+ assert(sw.includes("CACHE='levrota-20261228-olho-senha'")&&sw.split(v).length-1===4);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
@@ -43,5 +43,14 @@ teste('acesso controlado com bloqueio e senha obrigatória',()=>{
   assert((html+app).includes(trecho),trecho);
  assert(app.includes('PBKDF2')&&app.includes('senhaConfere'));
  assert(!html.includes('PIN opcional'));
+});
+teste('olho para mostrar a senha em toda caixa de senha',()=>{
+ for(const id of ['bloqueioSenha','bloqueioConfirmar','novoUsuarioPin'])
+  assert(html.includes('data-olho-senha="'+id+'"'),id);
+ assert((html.match(/class="olho-senha"/g)||[]).length===3);
+ assert(html.includes('aria-label="Mostrar senha"')&&html.includes('aria-pressed="false"'));
+ assert(app.includes("campo.type=mostrar?'text':'password'"));
+ assert(app.includes('esconderSenhas()')&&app.includes("'🙈'"));
+ assert(css.includes('.campo-senha{')&&css.includes('.olho-senha{'));
 });
 console.log(`inicio-usuarios: ${passando}/${total} passando`);

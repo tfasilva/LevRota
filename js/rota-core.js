@@ -461,5 +461,35 @@ function parseImport(text){
 }
 function fmtKm(km){if(km==null||!isFinite(km))return'—';return km<1?Math.round(km*1000)+' m':km.toFixed(km<10?2:1).replace('.',',')+' km';}
 function fmtMin(min){if(!isFinite(min))return'—';min=Math.round(min);if(min<60)return min+' min';return Math.floor(min/60)+'h'+String(min%60).padStart(2,'0');}
-return{haversineKm,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin};
+// Entradas de um zip (xlsx/ods) pelo DIRETÓRIO CENTRAL: o Excel de rota
+// grava com descritor de dados — tamanho zerado no cabeçalho local de cada
+// arquivo — e só o diretório central traz tamanho/posição reais. Ler só o
+// cabeçalho local fazia a importação falhar no arquivo real ("Não consegui
+// ler esse arquivo"). Sem diretório central, volta ao cabeçalho local.
+function entradasZip(buf){
+ const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+ const nome=(ini,tam)=>new TextDecoder().decode(buf.slice(ini,ini+tam));
+ const entradas=[];
+ for(let i=0;i+46<=buf.length;i++){
+  if(dv.getUint32(i,true)!==0x02014b50)continue;
+  const metodo=dv.getUint16(i+10,true),tamComp=dv.getUint32(i+20,true);
+  const tamNome=dv.getUint16(i+28,true),tamExtra=dv.getUint16(i+30,true),
+        tamComent=dv.getUint16(i+32,true),local=dv.getUint32(i+42,true);
+  if(local+30>buf.length||dv.getUint32(local,true)!==0x04034b50)continue;
+  const inicio=local+30+dv.getUint16(local+26,true)+dv.getUint16(local+28,true);
+  entradas.push({nome:nome(i+46,tamNome),metodo,tamComp,inicio});
+  i=i+46+tamNome+tamExtra+tamComent-1;
+ }
+ if(entradas.length)return entradas;
+ for(let i=0;i+30<=buf.length;i++){
+  if(dv.getUint32(i,true)!==0x04034b50)continue;
+  const metodo=dv.getUint16(i+8,true),tamComp=dv.getUint32(i+18,true);
+  const tamNome=dv.getUint16(i+26,true),tamExtra=dv.getUint16(i+28,true);
+  const inicio=i+30+tamNome+tamExtra;
+  entradas.push({nome:nome(i+30,tamNome),metodo,tamComp,inicio});
+  i=inicio+tamComp-1;
+ }
+ return entradas;
+}
+return{haversineKm,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });

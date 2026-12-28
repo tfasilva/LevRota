@@ -131,5 +131,22 @@ t('mesma rua longe é outro trecho, não conta como volta',()=>{
   const perto=[seq[0],seq[1],{enderecoBase:'Rua Alfa, 200',lat:-20.4405,lng:-54.6405}];
   assert.strictEqual(R.analisarOrdem(start,perto,{}).revisitasRua,1);});
 
+t('zip com descritor de dados: entradas pelo diretório central',()=>{
+  // Mesmo formato do Excel de rota real: cabeçalho local com tamanho zerado
+  // e tamanho/posição só no diretório central. Ler o local quebrava tudo.
+  const nome=Buffer.from('xl/worksheets/sheet1.xml');
+  const dados=Buffer.from('CONTEUDO-DA-ABA');
+  const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50,0);
+  local.writeUInt16LE(8,8);local.writeUInt32LE(0,18); // tamComp local zerado
+  local.writeUInt16LE(nome.length,26);
+  const central=Buffer.alloc(46);central.writeUInt32LE(0x02014b50,0);
+  central.writeUInt16LE(8,10);central.writeUInt32LE(dados.length,20);
+  central.writeUInt16LE(nome.length,28);central.writeUInt32LE(0,42);
+  const buf=new Uint8Array(Buffer.concat([local,nome,dados,central,nome]));
+  const e=R.entradasZip(buf);
+  assert.strictEqual(e.length,1);assert.strictEqual(e[0].nome,'xl/worksheets/sheet1.xml');
+  assert.strictEqual(e[0].tamComp,dados.length);
+  assert.strictEqual(Buffer.from(buf.slice(e[0].inicio,e[0].inicio+e[0].tamComp)).toString(),'CONTEUDO-DA-ABA');});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
