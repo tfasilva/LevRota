@@ -1,7 +1,8 @@
 const assert=require('assert');
 const R=require('../js/rota-core.js');
 let total=0,pass=0;
-function t(nome,fn){total++;try{fn();pass++;console.log('ok -',nome);}catch(e){console.log('FALHOU -',nome,e.message);}}
+function t(nome,fn){total++;try{fn();pass++;
+console.log('ok -',nome);}catch(e){console.log('FALHOU -',nome,e.message);}}
 const start={lat:-20.44,lng:-54.64};
 const stops=[
  {id:'a',address:'Longe',lat:-20.50,lng:-54.70,priority:1,status:'pendente',packages:2},
@@ -160,8 +161,22 @@ t('zip com descritor de dados: entradas pelo diretório central',()=>{
   assert.strictEqual(e[0].tamComp,dados.length);
   assert.strictEqual(Buffer.from(buf.slice(e[0].inicio,e[0].inicio+e[0].tamComp)).toString(),'CONTEUDO-DA-ABA');});
 
-console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
-process.exit(pass===total?0:1);
+t('organizacao em sacos: 10 em 10, parada nao divide, ordem preservada',()=>{
+  const paradas=Array.from({length:80},(_,i)=>({id:String(i),packages:i<27?2:1,status:'pendente'}));
+  const sacos=R.organizarSacos(paradas,10);
+  assert.strictEqual(sacos.reduce((a,x)=>a+x.pacotes,0),107);
+  assert.ok(sacos.every(x=>x.pacotes<=10),'nenhum saco passa de 10');
+  assert.deepStrictEqual(sacos.flatMap(x=>x.itens.map(i=>i.posicao)),
+    Array.from({length:80},(_,i)=>i+1));
+  assert.strictEqual(sacos[0].posicaoInicial,1);
+  assert.strictEqual(sacos[sacos.length-1].posicaoFinal,80);
+  const juntos=R.organizarSacos([{packages:4},{packages:4},{packages:4},{packages:1}],10);
+  assert.deepStrictEqual(juntos.map(x=>x.pacotes),[8,5],'mesmo endereco nao divide');
+  const grande=R.organizarSacos([{packages:12},{packages:1}],10);
+  assert.deepStrictEqual(grande.map(x=>x.pacotes),[12,1],'parada maior que o saco vai sozinha');
+  assert.strictEqual(R.organizarSacos([],10).length,0);
+  assert.strictEqual(R.organizarSacos([{packages:1}],0)[0].pacotes,1,'limite invalido vira padrao');
+});
 
 t('agrupar: mesmo Stop com casas diferentes não junta; status diferente não junta',()=>{
   const l=R.agruparParadas([
@@ -180,3 +195,14 @@ t('partida sem ponto não vira coordenada 0,0 (km absurdo do print)',()=>{
   assert.ok(r.remainingKm>0&&r.remainingKm<5,'remainingKm='+r.remainingKm);
   assert.strictEqual(r.semPartida,true);assert.strictEqual(r.packagesPending,4);
   assert.ok(r.eta-Date.now()<2*3600000,'eta longe demais');});
+t('quantidade de pacotes de cada pedido preservada p/ card de cada pacote',()=>{
+  const rows=[['Sequence','Stop','SPX TN','Destination Address','Bairro','City','Zipcode/Postal code','Latitude','Longitude','Pacotes'],
+    ['7','3','COD1','Rua A, 10','Centro','Cidade','79000-000','-20.44','-54.64','3'],
+    ['8','3','COD2','Rua A, 10','Centro','Cidade','79000-000','-20.44','-54.64','1']];
+  const r=R.parseImportRows(rows);
+  assert.strictEqual(r.paradas.length,1);assert.strictEqual(r.paradas[0].packages,4);
+  assert.deepStrictEqual(r.paradas[0].pedidos.map(x=>[x.code,x.sequence,x.packages]),
+    [['COD1',7,3],['COD2',8,1]]);
+});
+console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
+process.exit(pass===total?0:1);

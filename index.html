@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-navegar-maps">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-inicio-sacos">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -52,18 +52,59 @@
     <div><h2>🚚 Rota de hoje</h2><p id="inicioEstado" class="inicio-estado">Importe a lista do dia ou comece uma rota nova.</p></div>
     <span class="inicio-selo-rota">Sem limite de paradas</span>
   </div>
-  <div class="progresso" aria-hidden="true"><div id="barraProgresso"></div></div>
+  <div class="progresso so-com-rota" aria-hidden="true"><div id="barraProgresso"></div></div>
+  <div class="cards cards-essenciais so-com-rota" id="cardsResumo" aria-label="Resumo da rota: percurso, quantidade, faltam e tempo"></div>
+  <div class="inicio-organizacao so-com-rota">
+    <button id="btnOrganizacao" class="btn primario grande organizacao-btn">
+      <span aria-hidden="true">🧺</span>
+      <span><strong>Organização dos pacotes</strong><small id="organizacaoResumoBotao">Separar em sacos na ordem da rota</small></span>
+    </button>
+    <button id="btnOtimizar" class="btn grande organizacao-secundario"><span aria-hidden="true">✨</span><span><strong>Otimizar rota</strong><small>Melhor ordem, sem voltar à mesma rua</small></span></button>
+    <button id="btnMostrarMapa" class="btn grande organizacao-secundario"><span aria-hidden="true">🗺️</span><span><strong>Mapa em tela cheia</strong><small>Confira os pins antes de sair</small></span></button>
+  </div>
   <div class="inicio-botoes">
     <button id="btnInicioImportar" class="btn primario inicio-acao-principal">
       <span class="inicio-acao-icone" aria-hidden="true">📋</span>
       <span><strong>Importar lista</strong><small>Excel, CSV, ODS ou colar</small></span>
     </button>
-    <button id="btnNovaRota" class="btn inicio-acao-principal inicio-btn-nova">
+    <button id="btnInicioAdicionar" class="btn inicio-acao-principal inicio-btn-nova">
+      <span class="inicio-acao-icone" aria-hidden="true">➕</span>
+      <span><strong>Inserir manualmente</strong><small>Parada por parada</small></span>
+    </button>
+    <button id="btnNovaRota" class="btn inicio-acao-principal inicio-btn-nova so-com-rota">
       <span class="inicio-acao-icone" aria-hidden="true">＋</span>
       <span><strong>Nova rota</strong><small>Começar do zero</small></span>
     </button>
   </div>
-  <button id="btnInicioAdicionar" class="btn inicio-adicionar">➕ Adicionar uma parada manualmente</button>
+</section>
+
+<section class="organizacao oculto" id="organizacaoPacotes" aria-label="Organização dos pacotes em sacos">
+  <div class="organizacao-topo">
+    <button id="btnSairOrganizacao" class="btn organizacao-sair">← Sair</button>
+    <div><h2>🧺 Organização dos pacotes</h2>
+    <p class="muted">Sacos na ordem da rota otimizada. A parada não divide entre sacos.</p></div>
+  </div>
+  <div class="organizacao-controles">
+    <label class="campo-rotulo">Separação
+      <select id="separacaoSacos">
+        <option value="5">De 5 em 5 pacotes</option>
+        <option value="10" selected>De 10 em 10 pacotes</option>
+        <option value="15">De 15 em 15 pacotes</option>
+        <option value="20">De 20 em 20 pacotes</option>
+        <option value="25">De 25 em 25 pacotes</option>
+        <option value="30">De 30 em 30 pacotes</option>
+      </select></label>
+    <label class="campo-rotulo">Ou pacotes por saco
+      <input id="pacotesPorSaco" type="number" min="1" max="100" value="10" inputmode="numeric"></label>
+    <div class="mapa-legenda organizacao-filtro" id="filtroOrganizacao" role="group" aria-label="Filtrar sacos">
+      <button class="mapa-chip ativa" data-filtro-organizacao="todos">📦 Todos os pacotes</button>
+      <button class="mapa-chip" data-filtro-organizacao="pendente">⏳ Só pendentes</button>
+    </div>
+  </div>
+  <p id="organizacaoResumo" class="organizacao-resumo" aria-live="polite"></p>
+  <p class="muted organizacao-dica">🚚 Para carregar o carro: comece pelo <strong>último saco</strong> e deixe o <strong>Saco 1</strong> por cima, na frente — é o primeiro a entregar. Marque ✅ Carregado conforme for colocando no carro.</p>
+  <div id="listaSacos" class="lista-sacos"></div>
+  <button id="btnSairOrganizacaoFim" class="btn primario grande organizacao-voltar">← Voltar à página inicial</button>
 </section>
 
 <div id="menuFundo" class="menu-fundo oculto"></div>
@@ -149,9 +190,8 @@
   </div>
 </section>
 
-<section class="proxima vista-inicio" id="proximaParada" aria-label="Próxima parada"></section>
+<section class="proxima vista-inicio so-com-rota" id="proximaParada" aria-label="Próxima parada"></section>
 
-<section class="cards cards-essenciais vista-inicio" id="cardsResumo" aria-label="Resumo essencial da rota"></section>
 
 <section class="painel vista-detalhe oculto" id="painelPartida" data-vista-nome="partida">
   <h2>📍 Ponto de partida</h2>
@@ -244,11 +284,6 @@
   </div>
 </section>
 
-<section class="painel acoes-rota vista-inicio" aria-label="Ações essenciais da rota">
-  <button id="btnOtimizar" class="btn primario grande acao-destaque"><span aria-hidden="true">✨</span><span><strong>Otimizar rota</strong><small>Melhor ordem, sem voltar à mesma rua</small></span></button>
-  <button id="btnMostrarMapa" class="btn grande acao-destaque"><span aria-hidden="true">🗺️</span><span><strong>Mostrar no mapa</strong><small>Confira os pins antes de sair</small></span></button>
-</section>
-
 <section class="painel acoes-rota vista-detalhe oculto" id="painelAcoes" data-vista-nome="acoes" aria-label="Ações da rota">
   <h2>🧭 Ações da rota</h2>
   <button id="btnGeocodificar" class="btn grande">🗺️ Localizar endereços sem ponto</button>
@@ -258,10 +293,10 @@
   <p class="aviso-estimativa">Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️ Configurações, no menu ☰). O GPS quem faz é o Waze/Maps, aberto em cada parada.</p>
 </section>
 
-<section class="painel mapa-painel" id="mapaPainel">
+<section class="painel mapa-painel so-com-rota" id="mapaPainel" aria-label="Mapa com a rota formada e otimizada">
   <div class="mapa-topo">
     <button id="btnMapaVoltar" class="mapa-voltar" aria-label="Voltar">←</button>
-    <h2>🗺️ Mostrar no mapa</h2>
+    <h2>🗺️ Rota no mapa <span class="selo ok" id="seloOrdemMapa">otimizada</span></h2>
     <button id="btnMapaInfo" class="mapa-info" aria-label="Como usar o mapa">ⓘ</button>
   </div>
   <p id="mapaAjuda" class="muted oculto">Arraste para mover, pinça ou dois toques para aproximar. Toque num pin para ver o card da parada: número = ordem da rota, ✓ cinza = entregue, ✕ vermelha = não entregue, 🏠 = partida. A linha liga as paradas na ordem — confira se alguma ficou fora do caminho antes de sair.</p>
@@ -284,9 +319,9 @@
   </div>
 </section>
 
-<section class="painel vista-inicio" id="painelParadas">
+<section class="painel vista-inicio so-com-rota" id="painelParadas">
   <div class="linha entre">
-    <h2>🚚 Paradas do dia</h2>
+    <h2>📦 Pacotes na ordem da rota <span class="selo ok" id="seloOrdemLista">otimizada</span></h2>
     <select id="filtro">
       <option value="todas">Todas</option><option value="pendente">Pendentes</option>
       <option value="entregue">Entregues</option><option value="falhou">Não entregues</option><option value="entrega">Só entregas</option><option value="coleta">Só coletas</option><option value="nao-carregado">Não carregados</option>
@@ -332,10 +367,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-navegar-maps"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-navegar-maps"></script>
-<script src="js/rota-core.js?v=20261228-levrota-navegar-maps"></script>
-<script src="js/mapa.js?v=20261228-levrota-navegar-maps"></script>
-<script src="js/app.js?v=20261228-levrota-navegar-maps"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-inicio-sacos"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-inicio-sacos"></script>
+<script src="js/rota-core.js?v=20261228-levrota-inicio-sacos"></script>
+<script src="js/mapa.js?v=20261228-levrota-inicio-sacos"></script>
+<script src="js/app.js?v=20261228-levrota-inicio-sacos"></script>
 </body>
 </html>

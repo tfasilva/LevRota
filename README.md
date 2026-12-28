@@ -79,15 +79,29 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   cidade padrão, pausa programada, combustível/consumo, navegador padrão (Waze ou
   Maps primeiro), evitar pedágios/balsas no Maps, vibrar ao entregar e manter a
   tela ligada durante a rota.
-- **Primeira página objetiva e organizada**: ☰ menu lateral, usuário atual,
-  card **Rota de hoje** com estado e progresso, ações grandes **📋 Importar
-  lista** (Excel/CSV/ODS ou colar), **＋ Nova rota** e adicionar manualmente,
-  card **▶️ Próxima parada** logo abaixo (endereço, pacotes, km, chegada e
-  **Navegar / Entreguei / Mapa / Não deu** em um toque, sem caçar na lista;
-  tocar em qualquer item da lista de paradas abre o mapa já na ficha dele),
-  4 cards essenciais coloridos (paradas, faltam, km que falta, chegada),
-  **✨ Otimizar rota**, **🗺️ Mostrar no mapa** e a lista de paradas do dia.
-  O resumo completo fica no Dashboard.
+- **Página inicial em dois estados**: sem rota para o dia, ela só pede
+  **📋 Importar lista** ou **➕ Inserir manualmente**. Assim que importa, a
+  rota **já nasce otimizada** e a página mostra, nesta ordem: cards no topo
+  (**🛣️ Percurso total km**, **📦 Quantidade total**, **⏳ Quantos faltam** e
+  **⏱️ Tempo estimado total**), botão **🧺 Organização dos pacotes** (com
+  **✨ Otimizar rota** e mapa em tela cheia ao lado), card **▶️ Próxima
+  parada**, o **mapa embutido com a rota formada e otimizada** (enquadrado,
+  pins numerados; tocar num item da lista abre a ficha dele) e embaixo os
+  **cards na ordem otimizada: um card separado para cada pacote** (se a parada
+  tem mais de um, os cards ficam agrupados nela, cada um indicando a **ordem
+  do pacote** e o **ID/código** dele, além da parada na rota e do saco), com
+  endereço e ações da parada. Importar mais, inserir manual e
+  **＋ Nova rota** ficam compactos no topo. O resumo completo fica no
+  Dashboard.
+- **🧺 Organização dos pacotes**: janela própria com **← Sair** para voltar à
+  página inicial. No topo, a seleção da separação (**de 5, 10, 15, 20, 25 ou
+  30 em 30 pacotes**, ou outro número de pacotes por saco); abaixo, a
+  quantidade de sacos e, dentro de cada saco, os pacotes **na ordem da rota
+  otimizada**, cada pacote com seu card (ordem do pacote e ID), com
+  **🚚 Carregar/✅ Carregado** por parada e filtro todos/só pendentes. A
+  parada não divide entre sacos — pacotes do mesmo endereço ficam juntos,
+  então um saco pode fechar um pouco abaixo do limite. Dica de carregamento
+  na tela: começar pelo último saco e deixar o Saco 1 por cima, na frente.
 - **Montar a rota**: passos 1 Importar → 2 Conferir colunas → 3 Otimizar;
   área de upload grande para tocar ou arrastar e soltar o arquivo, formatos
   Excel/CSV/ODS, nome do arquivo escolhido, colar lista recolhível,
@@ -156,7 +170,7 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 1. Abra o endereço do GitHub Pages deste repositório no Chrome do celular.
 2. Menu ⋮ → **Adicionar à tela inicial / Instalar aplicativo**.
 3. Toque no usuário no topo para criar/trocar usuários, se for compartilhar o aparelho.
-4. Defina o ponto de partida (🎯 Meu GPS), importe as paradas, toque em **✨ Otimizar rota**.
+4. Defina o ponto de partida (🎯 Meu GPS) e importe as paradas — a rota já nasce otimizada. Toque em **🧺 Organização dos pacotes** para separar os sacos antes de carregar.
 5. Em cada parada: **Waze/Maps** para navegar e **✅ Entreguei** ao concluir.
 
 ## O que os similares têm e o LevRota não promete

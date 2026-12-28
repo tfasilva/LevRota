@@ -347,7 +347,8 @@ function agruparParadas(paradas){
                  p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[]));
   e.code=e.codes[0]||'';
   const pedidoDe=x=>(x.pedidos&&x.pedidos.length)?x.pedidos
-    :[{code:x.code||'',sequence:x.ordemPacote??null,address:x.enderecoBase||x.address||'',
+    :[{code:x.code||'',sequence:x.ordemPacote??null,packages:Math.max(1,+x.packages||1),
+       address:x.enderecoBase||x.address||'',
        bairro:x.bairro||'',city:x.cidade||x.city||'',zip:x.cep||x.zip||'',lat:x.lat??null,lng:x.lng??null}];
   e.pedidos=[...pedidoDe(e),...pedidoDe(p)];
   e.sequencias=unicos(e.sequencias,p.sequencias).map(Number).sort((a,b)=>a-b);
@@ -362,6 +363,26 @@ function agruparParadas(paradas){
   if(!pontoValido(e)&&pontoValido(p)){e.lat=p.lat;e.lng=p.lng;}
  }
  return saida;
+}
+// Organização dos pacotes em sacos, na ordem da rota (já otimizada):
+// separa de N em N pacotes (ex.: 10 em 10). A parada NÃO divide entre
+// sacos — os pacotes do mesmo endereço ficam juntos, então um saco pode
+// fechar um pouco abaixo do limite (ou passar, se uma parada sozinha já
+// tem mais pacotes que o limite). Não muda a ordem nem as paradas.
+function organizarSacos(paradas,porSaco){
+ const limite=Math.max(1,Math.min(500,Math.floor(+porSaco)||10));
+ const sacos=[];let atual=null;
+ (paradas||[]).forEach((parada,i)=>{
+  const pacotes=Math.max(1,+parada.packages||1);
+  if(!atual||(atual.pacotes>0&&atual.pacotes+pacotes>limite)){
+   atual={numero:sacos.length+1,itens:[],pacotes:0,
+    posicaoInicial:i+1,posicaoFinal:i+1};
+   sacos.push(atual);
+  }
+  atual.itens.push({parada,posicao:i+1,pacotes});
+  atual.pacotes+=pacotes;atual.posicaoFinal=i+1;
+ });
+ return sacos;
 }
 function normCabecalho(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
 const ALIASES_IMPORTACAO={
@@ -436,7 +457,7 @@ function parseImportRows(rows,mapaManual){
    enderecoBase:r.destino,bairro:r.bairro,cidade:r.city,cep:r.zip,
    phone:r.phone,packages:r.packages,
    code:r.code,codes:r.code?[r.code]:[],
-   pedidos:[{code:r.code,sequence:r.sequence,address:r.destino,
+   pedidos:[{code:r.code,sequence:r.sequence,packages:r.packages,address:r.destino,
      bairro:r.bairro,city:r.city,zip:r.zip,lat:r.lat,lng:r.lng}],
    paradaOriginal:r.stop,ordemPacote:r.sequence,sequencias:r.sequence!=null?[r.sequence]:[],
    rotaId:r.rotaId,window:r.window,note:r.note,lat:r.lat,lng:r.lng}));
@@ -556,5 +577,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,pontoValido,agruparParadas,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,pontoValido,agruparParadas,organizarSacos,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });
