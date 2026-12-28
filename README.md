@@ -1,6 +1,9 @@
 # LevRota 🧭
 
-Planejador de rotas de entrega próprio, feito para o celular, sem limite de paradas e sem mensalidade.
+Planejador de rotas de entrega próprio, feito para o celular, sem limite de paradas.
+**Mensalidade de R$ 29,90/mês por motorista** (administrador isento), vendida para outros
+motoristas: cadastro nasce aguardando liberação e o administrador libera/renova +30 dias
+ao receber o pagamento (Pix manual, sem gateway); mensalidade vencida não entra.
 Aplicativo web instalável (PWA): abre pelo navegador, adiciona à tela inicial e funciona offline
 depois da primeira abertura. Os dados ficam só no aparelho (navegador), com backup em JSON.
 
@@ -156,8 +159,18 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   nas regras do Firestore e no Authentication. Se um dia a configuração
   for removida, volta a valer o controle local anterior (administrador com
   senha neste aparelho, hash com sal PBKDF2, exportar/importar usuário).
-- **Gerenciador de usuários**: com Firebase, o administrador vê quem está
-  aguardando/liberado/bloqueado e libera, bloqueia ou troca o papel; sem
+- **Gerenciador de usuários e mensalidade (R$ 29,90/mês)**: com Firebase, o
+  administrador vê resumo (usuários/aguardando/assinaturas ativas/vencidas/
+  receita mensal/administradores), busca e filtros (inclusive **💳 Vencidas**),
+  e por usuário: **💳 Liberar +30 dias** / **💳 Renovar +30 dias** (renovar
+  antes de vencer soma a partir do vencimento), **📅 Vencimento** para ajustar
+  a data, bloquear, trocar papel, nome, senha, limite de logins e excluir.
+  O vencimento fica em `usuarios/{uid}.assinaturaAte` (valor e data da
+  atualização junto); só o administrador grava — ninguém se renova sozinho.
+  Motorista vencido cai na tela **💳 Mensalidade vencida** com a data e o
+  valor; administrador é isento; perfil antigo liberado sem vencimento
+  continua entrando até o administrador definir/renovar. Pagamento é manual
+  (Pix combinado fora do app) — não há gateway/cobrança automática. Sem
   Firebase, cria/edita/redefine senha/exclui/exporta/importa neste aparelho.
 
 ## Ligar o Firebase (uma vez, no console)
