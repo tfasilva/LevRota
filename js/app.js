@@ -251,6 +251,9 @@ function render(){
   const usuario=usuarioAtual();
   const nomeTopo=nomeExibicao(usuario.nome,usuario.email,perfilFirebase&&perfilFirebase.nome);
   $('usuarioNome').textContent=nomeTopo;const menuNome=$('menuUsuarioNome');if(menuNome)menuNome.textContent=nomeTopo;
+  const seloAcesso=$('usuarioAcesso');
+  if(seloAcesso){const textoAcesso=perfilFirebase?textoAcessoTopo(perfilFirebase):'';
+   seloAcesso.textContent=textoAcesso;seloAcesso.classList.toggle('oculto',!textoAcesso);}
   const menuAss=$('menuAssinatura');
   if(menuAss)menuAss.textContent=perfilFirebase?textoAssinatura(perfilFirebase)+' · sem limite de paradas'
    :'Sem limite de paradas';
@@ -868,11 +871,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-ponto-saco-lote')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-ponto-saco-lote');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-acesso-dias')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-acesso-dias');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-ponto-saco-lote',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-acesso-dias',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1299,6 +1302,20 @@ async function carregarUsuariosFirebase(){
   LevRotaFirebase.listarSessoes().catch(()=>({}))]);
  usuariosFirebase=lista;sessoesFirebase=sessoes;}
 function dataBR(d){return d?d.toLocaleDateString('pt-BR'):'—';}
+// Selo a direita do nome no topo: Acesso: 1/30 dias, subindo dia a dia
+// dentro do prazo contratado; completou o total, acabou (bloqueia).
+function textoAcessoTopo(u){
+ const info=LevRotaFirebase.assinaturaInfo(u);
+ if(info.situacao==='isento')return 'Acesso: isento';
+ if(info.situacao==='analise')return 'Acesso: em análise';
+ if(info.situacao==='bloqueado')return 'Acesso: bloqueado';
+ if(info.situacao==='sem-vencimento')return 'Acesso: sem vencimento';
+ if(info.diaAtual&&info.diasTotal){
+  const base='Acesso: '+info.diaAtual+'/'+info.diasTotal+' dias';
+  if(info.situacao==='vencida'||info.situacao==='teste-vencido')return base+' · acabou';
+  if(info.diaAtual>=info.diasTotal)return base+' · último dia';
+  return base;}
+ return '';}
 function textoAssinatura(u){
  const info=LevRotaFirebase.assinaturaInfo(u);
  if(info.situacao==='isento')return '🛠️ Administrador · isento de mensalidade';
@@ -1737,7 +1754,8 @@ $('btnDesbloquear').onclick=async()=>{
     limparErroLogin();toast('🔓 Entrando…');
    }
    falhasLogin=0;
-  }catch(e){registrarFalhaLogin();erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));}
+  }catch(e){if(!LevRotaFirebase.erroTransitorio(e))registrarFalhaLogin();
+   erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));}
   return;
  }
  const primeiroUso=!bancoUsuarios.usuarios.some(u=>u.papel==='admin'&&u.pinHash);
@@ -1793,6 +1811,8 @@ if(firebaseAtivo){
   }catch(e){pararSessaoUnica();sessaoFirebaseId=null;
    document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();
    erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));
-   LevRotaFirebase.sair().catch(()=>{});}
+   // Falha momentanea (Firestore indisponivel/rede) nao desloga: a
+   // sessao continua salva e atualizar a pagina tenta abrir de novo.
+   if(!LevRotaFirebase.erroTransitorio(e))LevRotaFirebase.sair().catch(()=>{});}
  }).catch(e=>{concluirVerificacaoAcesso();erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));});
 }else if(sessaoValida())abrirSessao();else bloquearAgora();

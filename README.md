@@ -8,7 +8,7 @@ administrador pode habilitar um **teste de 3 dias** e, depois, o acesso continua
 com o status **pago**: ao receber o pagamento (Pix manual, sem gateway), ele vira
 pago, escolhendo o **prazo pago, de 1 mês até 1 ano**, e a contagem
 começa no dia da alteração; vencido, bloqueia até
-pagar e virar pago de novo, com **histórico de pagamentos** por usuário.
+pagar e virar pago de novo, com **histórico de pagamentos** por usuário. No topo, à direita do nome, o selo **Acesso: 1/30 dias** mostra o dia atual dentro do prazo contratado (1 mês = 30 dias, 3 meses = 90, até 12 meses = 360; teste = 3); completou o total, acabou e o acesso bloqueia. Administrador vê **Acesso: isento**.
 Aplicativo web instalável (PWA): abre pelo navegador, adiciona à tela inicial e funciona offline
 depois da primeira abertura. Os dados ficam só no aparelho (navegador), com backup em JSON.
 
