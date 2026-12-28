@@ -422,7 +422,10 @@ $('btnCompartilhar').onclick=()=>{
     `🛣️ Km total (est.): ${RotaCore.fmtKm(r.totalKm)} · percorreu ${RotaCore.fmtKm(r.doneKm)} · falta ${RotaCore.fmtKm(r.remainingKm)}`,
     `⏱️ Tempo que falta: ${RotaCore.fmtMin(r.remainMin)} · chegada est. ${r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`,'',
     ...(estado.paradas.some(p=>p.duracaoMinReal!=null)?[`⏱️ Duração média entre entregas: ${String(Math.round(estado.paradas.filter(p=>p.duracaoMinReal!=null).reduce((s,p)=>s+p.duracaoMinReal,0)/estado.paradas.filter(p=>p.duracaoMinReal!=null).length*10)/10).replace('.',',')} min`]:[]),
-    ...estado.paradas.map((p,i)=>`${p.status==='entregue'?'✅':p.status==='falhou'?'✕':'⏳'} ${i+1}. ${p.address}${rotuloOrdemPacote(p)?' · 📦 '+rotuloOrdemPacote(p):''}`)];
+    `🧾 Relatório: ${r.done}/${r.totalStops} paradas · km do percurso ${RotaCore.fmtKm(r.totalKm)}`+
+    (estado.paradas.some(p=>p.duracaoMinReal!=null)
+      ?` · duração total ${fmtMin1(estado.paradas.filter(p=>p.duracaoMinReal!=null).reduce((s,p)=>s+p.duracaoMinReal,0))} · média ${fmtMin1(estado.paradas.filter(p=>p.duracaoMinReal!=null).reduce((s,p)=>s+p.duracaoMinReal,0)/estado.paradas.filter(p=>p.duracaoMinReal!=null).length)} por entrega`:''),
+    ...estado.paradas.map((p,i)=>`${p.status==='entregue'?'✅':p.status==='falhou'?'✕':'⏳'} ${i+1}. ${p.address}${rotuloOrdemPacote(p)?' · 📦 '+rotuloOrdemPacote(p):''}${p.duracaoMinReal!=null?' · ⏱️ '+fmtMin1(p.duracaoMinReal):''}`)];
   window.open('https://wa.me/?text='+encodeURIComponent(linhas.join('\n')),'_blank');
 };
 
@@ -502,6 +505,13 @@ $('btnExportarCsv').onclick=()=>{
   let geoCsv=0;estado.paradas.forEach((p,i)=>{const gi=temPonto(p)?geoCsv++:null;
     const leg=(r.legs&&gi!=null)?(temPonto(estado.partida)?r.legs[gi]:(gi>0?r.legs[gi-1]:null)):null;
     linhas.push([i+1,ordensPacoteParada(p).join(' | '),p.paradaOriginal||'',p.rotaId||'',p.address,p.name||'',p.phone||'',p.packages||1,['Alta','Normal','Baixa'][p.priority??1],p.window||'',codigosParada(p).join(' | '),p.status,leg==null?'':leg.toFixed(2).replace('.',','),p.entregueEm?new Date(p.entregueEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'',p.duracaoMinReal!=null?String(p.duracaoMinReal).replace('.',','):''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));});
+  const durCsv=estado.paradas.filter(p=>p.duracaoMinReal!=null).map(p=>p.duracaoMinReal);
+  linhas.push('','"Resumo do dia"');
+  linhas.push('"Dia";"'+estado.data+'"');
+  linhas.push('"Quantidade de paradas";"'+r.done+'/'+r.totalStops+' ('+r.pending+' faltam)"');
+  linhas.push('"Km do percurso";"'+r.totalKm.toFixed(2).replace('.',',')+'"');
+  linhas.push('"Duracao total (min)";"'+(durCsv.length?String(Math.round(durCsv.reduce((s,x)=>s+x,0)*10)/10).replace('.',','):'')+'"');
+  linhas.push('"Media de tempo por entrega (min)";"'+(durCsv.length?String(Math.round(durCsv.reduce((s,x)=>s+x,0)/durCsv.length*10)/10).replace('.',','):'')+'"');
   baixar('levrota-'+estado.data.replace(/\//g,'-')+'.csv','\ufeff'+linhas.join('\n'),'text/csv');
 };
 $('btnImprimir').onclick=()=>window.print();
@@ -720,6 +730,36 @@ document.querySelectorAll('.menu-item[data-acao]').forEach(btn=>{
 document.querySelectorAll('[data-atalho]').forEach(btn=>{
  btn.onclick=()=>{const alvo=$(btn.dataset.atalho);if(alvo)alvo.click();};});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharMenu();});
+function fmtMin1(v){return String(Math.round(v*10)/10).replace('.',',')+' min';}
+// Relatório do dia: dia, quantidade de paradas, km do percurso, duração
+// total, média de tempo e a duração de cada parada (real entre entregas).
+function relatorioDia(r,duracoes){
+ const entreguesEm=estado.paradas.filter(p=>p.entregueEm).map(p=>p.entregueEm);
+ const duracaoTotal=duracoes.reduce((s,x)=>s+x,0);
+ const media=duracoes.length?duracaoTotal/duracoes.length:null;
+ const linhas=estado.paradas.map((p,i)=>`<tr>
+   <td>${i+1}</td><td>${esc(p.enderecoBase||p.address)}</td>
+   <td>${p.packages||1}</td>
+   <td>${p.status==='entregue'?'✅':p.status==='falhou'?'✕':'⏳'}</td>
+   <td>${p.entregueEm?new Date(p.entregueEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</td>
+   <td>${p.duracaoMinReal!=null?fmtMin1(p.duracaoMinReal):(p.status==='entregue'?'1ª entrega':'—')}</td></tr>`).join('');
+ return `<div class="relatorio-dia">
+  <h3>🧾 Relatório do dia — ${esc(estado.data)}</h3>
+  <div class="relatorio-resumo">
+   <span>📅 Dia <strong>${esc(estado.data)}</strong></span>
+   <span>📦 Paradas <strong>${r.done}/${r.totalStops}</strong> (${r.pending} faltam)</span>
+   <span>🛣️ Km do percurso <strong>${RotaCore.fmtKm(r.totalKm)}</strong> (percorreu ${RotaCore.fmtKm(r.doneKm)} · falta ${RotaCore.fmtKm(r.remainingKm)}${estado.percorridoGpsKm?' · GPS '+RotaCore.fmtKm(estado.percorridoGpsKm):''})</span>
+   <span>⏱️ Duração total <strong>${duracoes.length?fmtMin1(duracaoTotal):'—'}</strong></span>
+   <span>📊 Média de tempo <strong>${media!=null?fmtMin1(media)+' por entrega':'—'}</strong></span>
+   ${entreguesEm.length>1?`<span>🕐 Da 1ª à última entrega <strong>${fmtMin1((Math.max(...entreguesEm)-Math.min(...entreguesEm))/60000)}</strong></span>`:''}
+  </div>
+  ${estado.paradas.length?`<div class="relatorio-tabela-caixa"><table class="relatorio-tabela">
+   <thead><tr><th>#</th><th>Parada</th><th>Pac.</th><th>✓</th><th>Entregue</th><th>Duração</th></tr></thead>
+   <tbody>${linhas}</tbody></table></div>
+   <p class="muted">Duração = da entrega do pacote anterior até clicar na entrega do atual.</p>`
+   :'<p class="muted">Nenhuma parada neste dia ainda.</p>'}
+ </div>`;
+}
 function renderDashboard(r){
  const caixa=$('dashboardCards');if(!caixa)return;
  const entregues=estado.paradas.filter(p=>p.status==='entregue').length;
@@ -746,6 +786,7 @@ function renderDashboard(r){
   `<p>🚚 <strong>${r.totalStops-coletas}</strong> entrega(s) · 🔙 <strong>${coletas}</strong> coleta(s) · 📦 <strong>${carregados}</strong> pacote(s)/parada(s) carregado(s)`+
   (semPonto?` · ⚠️ <strong>${semPonto}</strong> parada(s) sem ponto no mapa (use 🧭 Ações da rota → Localizar endereços sem ponto)`:' · ✅ todas as paradas com ponto no mapa')+`.</p>`+
   (duracoes.length?`<p>⏱️ <strong>Duração real entre entregas</strong> (da entrega anterior até clicar na atual): média de <strong>${String(Math.round(duracoes.reduce((s,x)=>s+x,0)/duracoes.length*10)/10).replace('.',',')} min</strong> em ${duracoes.length} entrega(s), total de <strong>${String(Math.round(duracoes.reduce((s,x)=>s+x,0)*10)/10).replace('.',',')} min</strong>.</p>`:'')+
+  relatorioDia(r,duracoes)+
   `<p>🗂️ Histórico e rotas salvas ficam em <strong>⚙️ Configurações</strong>, no menu ☰. Relatórios: resumo no WhatsApp, CSV e impressão nos botões abaixo.</p>`;
 }
 $('btnInicioImportar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota');

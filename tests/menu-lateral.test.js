@@ -90,3 +90,10 @@ teste('navegar joga no Google Maps e compartilha com o carro',()=>{
  const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
  assert(mapa.includes('fichaCompartilhar')&&mapa.includes('🧭 Maps'));
 });
+
+teste('relatorio do dia completo: dia, paradas, km, duracao total, media e cada parada',()=>{
+ for(const trecho of ['function relatorioDia','Relatório do dia','Quantidade de paradas',
+   'Km do percurso','Duracao total (min)','Media de tempo por entrega','Duração total','Média de tempo'])
+  assert(app.includes(trecho),trecho);
+ assert(css.includes('.relatorio-tabela{'));
+});

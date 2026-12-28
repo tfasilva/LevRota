@@ -17,6 +17,9 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   respeitando prioridade (alta → normal → baixa), contando a volta ao ponto de partida quando
   ligada e nunca pior que a ordem atual. Ao otimizar, mostra a economia de km/minutos e as
   voltas à mesma rua antes → depois. Parada sem ponto localizado fica no fim, sinalizada.
+- **Relatório do dia** (Dashboard, CSV e WhatsApp): **dia, quantidade de
+  paradas, km do percurso, duração total, média de tempo** e a **duração de
+  cada parada** em tabela.
 - **Duração real da entrega**: ao clicar em entregue, conta o tempo **da
   entrega do pacote anterior até clicar na entrega do atual** e reflete no
   relatório — card e detalhe no Dashboard, coluna no CSV, resumo no WhatsApp
