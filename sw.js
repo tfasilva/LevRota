@@ -1,5 +1,5 @@
-const CACHE='levrota-20261228-acesso-dias';
-const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-acesso-dias','js/firebase-config.js?v=20261228-levrota-acesso-dias','js/firebase-acesso.js?v=20261228-levrota-acesso-dias','js/rota-core.js?v=20261228-levrota-acesso-dias','js/mapa.js?v=20261228-levrota-acesso-dias','js/app.js?v=20261228-levrota-acesso-dias','manifest.webmanifest','icon.svg'];
+const CACHE='levrota-20261228-valores-texto';
+const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-valores-texto','js/firebase-config.js?v=20261228-levrota-valores-texto','js/firebase-acesso.js?v=20261228-levrota-valores-texto','js/rota-core.js?v=20261228-levrota-valores-texto','js/mapa.js?v=20261228-levrota-valores-texto','js/app.js?v=20261228-levrota-valores-texto','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 // Rede primeiro, sem cache HTTP: versao nova nunca mistura HTML novo com
