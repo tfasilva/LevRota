@@ -44,6 +44,12 @@
       'auth/operation-not-allowed': 'E-mail/senha ainda não ativado no Firebase: Authentication → método E-mail/senha → ativar.',
       'auth/network-request-failed': 'Sem internet para falar com o Firebase — tente de novo conectado.',
       'auth/too-many-requests': 'Muitas tentativas — aguarde um pouco e tente de novo.',
+      'auth/invalid-login-credentials': 'E-mail ou senha incorretos.',
+      'auth/user-disabled': 'Esta conta foi desativada no Firebase — fale com o administrador.',
+      'auth/unauthorized-domain': 'Domínio não autorizado no Firebase: Authentication → Configurações → Domínios autorizados → adicionar tfasilva.github.io.',
+      'auth/app-not-authorized': 'App não autorizado no Firebase — confira o app Web registrado no projeto.',
+      'auth/missing-password': 'Digite sua senha.',
+      'auth/missing-email': 'Digite seu e-mail.',
       'permission-denied': 'Firestore recusou: confira se as regras de firestore.rules foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
       'unavailable': 'Firestore indisponível agora — tente de novo conectado.'
     };

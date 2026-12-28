@@ -78,7 +78,9 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   rotas salvas), tema, instalar aplicativo e bloquear agora. Abrir um item
   mostra só aquela parte, com **← Início** para voltar.
 - **Acesso controlado pelo Firebase** (projeto `levrota-bfb21`):
-  Authentication com **e-mail/senha** (olho para mostrar, esqueci a senha) e
+  Authentication com **e-mail/senha** (olho para mostrar, esqueci a senha;
+  se algo der errado no login, o motivo aparece fixo no card e na
+  notificação por cima da tela de bloqueio) e
   perfil no Firestore, banco nomeado **`levbase`** (`usuarios/{uid}`; o
   LevRota abre esse banco pelo `databaseId` da configuração — sem o nome, o
   SDK abriria o banco `(default)`, onde as regras não estão). Cadastro novo nasce **aguardando
