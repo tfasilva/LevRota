@@ -2,6 +2,9 @@
 // SDK modular oficial via CDN, sem build — o LevRota segue no GitHub Pages.
 // Cadastro nasce aguardando liberação; só administrador liberado libera,
 // bloqueia e troca papel (regras em firestore.rules).
+// O banco do Firestore é o nomeado levbase (cfg.databaseId): sem passar o
+// nome, o SDK abriria o banco (default), que não é onde as regras foram
+// publicadas — por isso o nome vai explícito no getFirestore.
 (function () {
   'use strict';
   const cfg = window.LEVROTA_FIREBASE_CONFIG || {};
@@ -22,7 +25,7 @@
         const app = appMod.initializeApp(cfg);
         const auth = authMod.getAuth(app);
         await authMod.setPersistence(auth, authMod.browserLocalPersistence).catch(() => {});
-        const db = fsMod.getFirestore(app);
+        const db = fsMod.getFirestore(app, cfg.databaseId || '(default)');
         return { auth, db, authMod, fsMod };
       })();
     }
@@ -41,7 +44,7 @@
       'auth/operation-not-allowed': 'E-mail/senha ainda não ativado no Firebase: Authentication → método E-mail/senha → ativar.',
       'auth/network-request-failed': 'Sem internet para falar com o Firebase — tente de novo conectado.',
       'auth/too-many-requests': 'Muitas tentativas — aguarde um pouco e tente de novo.',
-      'permission-denied': 'Firestore recusou: confira se as regras de firestore.rules foram publicadas.',
+      'permission-denied': 'Firestore recusou: confira se as regras de firestore.rules foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
       'unavailable': 'Firestore indisponível agora — tente de novo conectado.'
     };
     if (mapa[codigo]) return mapa[codigo];

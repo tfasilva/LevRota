@@ -1,1 +1,1 @@
-{"firestore":{"rules":"firestore.rules"}}
+{"firestore":{"database":"levbase","rules":"firestore.rules"}}
