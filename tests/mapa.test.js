@@ -65,6 +65,14 @@ t('zoom destravado: pinca confirma ao soltar o primeiro dedo e nao volta',()=>{
   assert.ok(js.includes('movimentouMapa=true'),'movimento destrava a vista');
   assert.ok(js.includes('function enquadrarSeSemMovimento()'),'sem movimento enquadra a rota geral');
   assert.ok(js.includes('if(!movimentouMapa)enquadrar();else desenhar();'),'preserva vista mexida');});
+t('ficha do item ampla na tela, sem informacao espremida no mapa',()=>{
+  const fs=require('fs'),path=require('path');
+  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+  assert.ok(css.includes('.mapa-card{position:fixed;'),'folha na tela inteira');
+  assert.ok(css.includes('max-height:min(86dvh,760px)'),'altura ampla');
+  assert.ok(css.includes('.mapa-card .ficha-chip{white-space:normal'),'chip nao corta');
+  assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'),'navegar sem espremer');
+  assert.ok(css.includes('@media(max-width:640px)')&&css.includes('.mapa-card .ficha-nav-btns{grid-template-columns:1fr 1fr}'),'celular em 2 colunas');});
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
 

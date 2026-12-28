@@ -546,3 +546,30 @@ body.tem-rota .so-sem-rota{display:none!important}
 .historico-detalhe{margin-top:8px}
 .historico-detalhe ol{margin:8px 0 0;padding-left:22px;line-height:1.6}
 .parada.devolvido{opacity:.65}
+
+/* --- Ficha da parada ampla: ao tocar no item do mapa, a informação abre
+   em folha inferior da tela inteira, sem ficar espremida no mapa --- */
+.mapa-card{position:fixed;left:50%;right:auto;bottom:0;transform:translateX(-50%);
+ width:min(760px,100%);max-height:min(86dvh,760px);overflow-y:auto;z-index:130;
+ border:1px solid var(--borda);border-bottom:none;border-radius:26px 26px 0 0;
+ padding:12px 20px calc(18px + env(safe-area-inset-bottom));
+ box-shadow:0 -14px 44px rgba(0,0,0,.38);overscroll-behavior:contain}
+.mapa-card .ficha-end{font-size:1.55rem;line-height:1.22}
+.mapa-card .ficha-bairro{font-size:1rem;line-height:1.45}
+.mapa-card .ficha-chips{gap:8px;margin:14px 0}
+.mapa-card .ficha-chip{white-space:normal;overflow:visible;text-overflow:clip;
+ line-height:1.35;padding:8px 11px;overflow-wrap:anywhere}
+.mapa-card .ficha-linha{gap:16px;padding:16px 2px;line-height:1.4}
+.mapa-card .ficha-linha>span:first-child{min-width:0}
+.mapa-card .ficha-linha strong{overflow-wrap:anywhere}
+.mapa-card .ficha-nav{align-items:flex-start;flex-wrap:wrap}
+.mapa-card .ficha-nav-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ flex:1 1 100%;gap:8px}
+.mapa-card .ficha-nav-btns .btn{width:100%;min-height:52px;padding-inline:8px}
+.mapa-card .ficha-rodape{margin-top:18px;padding:10px 0 calc(2px + env(safe-area-inset-bottom))}
+@media(max-width:640px){
+ .mapa-card{max-height:88dvh;padding-inline:16px}
+ .mapa-card .ficha-end{font-size:1.38rem}
+ .mapa-card .ficha-nav-btns{grid-template-columns:1fr 1fr}
+ .mapa-card .ficha-segmento button{padding-inline:13px}
+}

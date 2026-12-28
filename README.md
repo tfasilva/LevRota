@@ -90,7 +90,8 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   o card **▶️ Próxima parada**, o **mapa embutido com a rota formada e
   otimizada**, em **janela mais alta** para os pins não ficarem apertados
   (o botão de **tela cheia fica dentro do card do mapa**; zoom/arrasto
-  **destravados** — sem movimentação, fica enquadrado na rota geral), e
+  **destravados** — sem movimentação, fica enquadrado na rota geral;
+  tocar num item abre a **ficha ampla** na tela, sem espremer), e
   embaixo os **cards na ordem otimizada: um card separado para cada
   pacote** (ordem do pacote e ID/código).
 - **🧺 Organização dos Sacos**: janela própria com **← Sair**. A separação
