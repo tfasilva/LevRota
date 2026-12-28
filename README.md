@@ -86,9 +86,12 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   continua neste aparelho/offline, separada por conta; no primeiro login, se
   só havia um usuário local, a rota dele acompanha a conta. Bloqueia após
   15 minutos sem uso ou pelo botão **🔒 Bloquear agora** (sai da conta).
-  Enquanto `apiKey`/`appId` de `js/firebase-config.js` estiverem vazios, vale
-  o controle local anterior (administrador com senha neste aparelho, hash
-  com sal PBKDF2, exportar/importar usuário) — nada quebra sem a configuração.
+  O app Web já está registrado no projeto e a configuração pública dele
+  (`apiKey`/`appId` e demais identificadores) já está implantada em
+  `js/firebase-config.js` — são identificadores públicos, a proteção fica
+  nas regras do Firestore e no Authentication. Se um dia a configuração
+  for removida, volta a valer o controle local anterior (administrador com
+  senha neste aparelho, hash com sal PBKDF2, exportar/importar usuário).
 - **Gerenciador de usuários**: com Firebase, o administrador vê quem está
   aguardando/liberado/bloqueado e libera, bloqueia ou troca o papel; sem
   Firebase, cria/edita/redefine senha/exclui/exporta/importa neste aparelho.
@@ -100,11 +103,10 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
    `southamerica-east1` se aparecer → ativar. Em **Regras**, colar o conteúdo
    de `firestore.rules` e publicar (ou `firebase deploy --only firestore:rules`
    com a CLI logada na conta dona do projeto).
-3. **Configurações do projeto → Seus apps → Web `</>`** → apelido `LevRota` →
-   registrar (sem Hosting) e colar `apiKey`/`appId` (e
-   `messagingSenderId`/`storageBucket` se aparecerem) em
-   `js/firebase-config.js`. São identificadores públicos; nunca colar senha,
-   chave privada ou conta de serviço.
+3. ~~Registrar o app Web e colar a configuração~~ — **já feito**: app Web
+   registrado no projeto e configuração pública implantada em
+   `js/firebase-config.js`. Nunca colar senha, chave privada ou conta de
+   serviço no código.
 4. **Authentication → Configurações → Domínios autorizados** → adicionar
    `tfasilva.github.io`.
 5. Abrir o LevRota, **Criar conta** com o e-mail do dono e, uma única vez no
