@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-erro-login">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-paradas-agrupadas">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -170,7 +170,7 @@
       <input id="importArquivo" type="file" accept=".csv,.txt,.tsv,.xlsx,.ods" hidden>
     </label>
     <small id="arquivoEscolhido" class="arquivo-escolhido" aria-live="polite"></small>
-    <p class="muted upload-ajuda">Ao abrir, você indica em qual coluna está cada informação — endereço, bairro, cidade, CEP, código do pacote, Stop, <strong>número da ordem do pacote (Sequence)</strong>, latitude/longitude. Colunas conhecidas já vêm pré-selecionadas e o mapeamento fica salvo para a próxima planilha do mesmo formato. Cada linha/pacote vira uma parada, inicialmente na ordem do pacote.</p>
+    <p class="muted upload-ajuda">Ao abrir, você indica em qual coluna está cada informação — endereço, bairro, cidade, CEP, código do pacote, Stop, <strong>número da ordem do pacote (Sequence)</strong>, latitude/longitude. Colunas conhecidas já vêm pré-selecionadas e o mapeamento fica salvo para a próxima planilha do mesmo formato. Mesmo endereço vira <strong>uma parada só com vários pacotes</strong> (a quantidade de paradas diminui), inicialmente na ordem do pacote.</p>
     <details id="importarDetalhes" class="colar-lista">
       <summary>📋 Colar a lista em vez de arquivo</summary>
       <label class="campo-rotulo">Lista de entregas
@@ -312,10 +312,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-erro-login"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-erro-login"></script>
-<script src="js/rota-core.js?v=20261228-levrota-erro-login"></script>
-<script src="js/mapa.js?v=20261228-levrota-erro-login"></script>
-<script src="js/app.js?v=20261228-levrota-erro-login"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-paradas-agrupadas"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-paradas-agrupadas"></script>
+<script src="js/rota-core.js?v=20261228-levrota-paradas-agrupadas"></script>
+<script src="js/mapa.js?v=20261228-levrota-paradas-agrupadas"></script>
+<script src="js/app.js?v=20261228-levrota-paradas-agrupadas"></script>
 </body>
 </html>

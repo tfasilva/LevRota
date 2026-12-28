@@ -1,7 +1,13 @@
 (function(root,factory){const api=factory();if(typeof module!=='undefined'&&module.exports)module.exports=api;root.RotaCore=api;})(typeof self!=='undefined'?self:this,function(){
 'use strict';
 const rad=d=>d*Math.PI/180;
-function haversineKm(a,b){if(!a||!b||!isFinite(a.lat)||!isFinite(b.lat))return null;const R=6371,dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));}
+// Ponto de verdade: número finito. lat/lng null NÃO é ponto — isFinite(null)
+// é true (null vira 0) e a partida sem localização virava a coordenada 0,0,
+// gerando milhares de km (print de 28/12: 8.272,5 km que faltam).
+function pontoValido(p){return !!p&&typeof p.lat==='number'&&typeof p.lng==='number'
+ &&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180
+ &&!(p.lat===0&&p.lng===0);}
+function haversineKm(a,b){if(!pontoValido(a)||!pontoValido(b))return null;const R=6371,dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));}
 function parseCoords(text){if(!text)return null;const s=String(text);let m=s.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/)||s.match(/^\s*(-?\d{1,3}[.,]\d+)\s*[,;]\s*(-?\d{1,3}[.,]\d+)\s*$/);if(!m)return null;const lat=parseFloat(m[1].replace(',','.')),lng=parseFloat(m[2].replace(',','.'));return Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;}
 function routeKm(points,roadFactor){let total=0,legs=[];for(let i=1;i<points.length;i++){const d=haversineKm(points[i-1],points[i]);const km=d==null?null:d*(roadFactor||1.3);legs.push(km);if(km!=null)total+=km;}return{total,legs};}
 // Rua e número da casa a partir do endereço: é o que permite enxergar
@@ -44,9 +50,9 @@ function clustersRua(stops){
 // sai de uma rua e depois volta para ela.
 function analisarOrdem(start,stops,opts){
  opts=opts||{};const road=opts.roadFactor||1.3;
- const geo=(stops||[]).filter(s=>isFinite(s.lat)&&isFinite(s.lng));
- const pts=[];if(start&&isFinite(start.lat))pts.push(start);pts.push(...geo);
- if(opts.returnToStart&&start&&isFinite(start.lat)&&geo.length)pts.push(start);
+ const geo=(stops||[]).filter(pontoValido);
+ const pts=[];if(pontoValido(start))pts.push(start);pts.push(...geo);
+ if(opts.returnToStart&&pontoValido(start)&&geo.length)pts.push(start);
  const{cluster}=clustersRua(geo);
  let revisitas=0;const vistas=new Set();let anterior=-1;
  geo.forEach((s,i)=>{const c=cluster[i];
@@ -55,9 +61,9 @@ function analisarOrdem(start,stops,opts){
 }
 function optimize(start,stops,opts){
  opts=opts||{};const road=opts.roadFactor||1.3;
- const geo=stops.filter(s=>isFinite(s.lat)&&isFinite(s.lng));
- const noGeo=stops.filter(s=>!(isFinite(s.lat)&&isFinite(s.lng)));
- if(!start||!isFinite(start.lat)||geo.length<2)return stops.slice();
+ const geo=stops.filter(pontoValido);
+ const noGeo=stops.filter(s=>!pontoValido(s));
+ if(!pontoValido(start)||geo.length<2)return stops.slice();
  // Matriz de distâncias uma vez só (km de rua estimados): busca rápida mesmo com 100+ paradas.
  const N=geo.length;
  const D=Array.from({length:N},()=>new Float64Array(N));
@@ -291,14 +297,15 @@ function optimize(start,stops,opts){
 }
 function summarize(start,stops,settings,now){
  settings=settings||{};const road=settings.roadFactor||1.3,speed=settings.speedKmh||28,stopMin=settings.stopMinutes??2;
- const pts=[];if(start&&isFinite(start.lat))pts.push(start);
- const geoStops=stops.filter(s=>isFinite(s.lat)&&isFinite(s.lng));
+ const startOk=pontoValido(start);
+ const pts=[];if(startOk)pts.push(start);
+ const geoStops=stops.filter(pontoValido);
  pts.push(...geoStops);
- if(settings.returnToStart&&start&&isFinite(start.lat)&&geoStops.length)pts.push(start);
+ if(settings.returnToStart&&startOk&&geoStops.length)pts.push(start);
  const {total,legs}=routeKm(pts,road);
  let doneKm=0,remainingKm=0;
  // legs[i] leads into geoStops[i] (when start present); last leg may be return.
- geoStops.forEach((s,i)=>{const leg=legs[start&&isFinite(start.lat)?i:i-1];if(leg==null)return;if(s.status==='entregue'||s.status==='falhou')doneKm+=leg;else remainingKm+=leg;});
+ geoStops.forEach((s,i)=>{const leg=legs[startOk?i:i-1];if(leg==null)return;if(s.status==='entregue'||s.status==='falhou')doneKm+=leg;else remainingKm+=leg;});
  if(settings.returnToStart&&legs.length>geoStops.length&&geoStops.every(s=>s.status!=='pendente'))doneKm+=legs[legs.length-1]||0;
  else if(settings.returnToStart&&legs.length>geoStops.length)remainingKm+=legs[legs.length-1]||0;
  const pending=stops.filter(s=>s.status==='pendente').length;
@@ -307,7 +314,54 @@ function summarize(start,stops,settings,now){
  const eta=new Date((now||Date.now())+remainMin*60000);
  return{totalKm:total,doneKm,remainingKm,pending,done:stops.length-pending,totalStops:stops.length,remainMin,eta,legs,
    packages:stops.reduce((a,s)=>a+(+s.packages||1),0),
-   packagesDone:stops.filter(s=>s.status==='entregue').reduce((a,s)=>a+(+s.packages||1),0)};
+   packagesDone:stops.filter(s=>s.status==='entregue').reduce((a,s)=>a+(+s.packages||1),0),
+   packagesPending:stops.filter(s=>s.status==='pendente').reduce((a,s)=>a+(+s.packages||1),0),
+   semPartida:!startOk};
+}
+
+// Mesmo endereço = UMA parada com vários pacotes (pedido dele em 28/12:
+// "quando tem mais de 1 pacote na mesma parada, tem que diminuir a parada").
+// Agrupa pelo endereço exato normalizado (+bairro/cidade/CEP quando há),
+// nunca pelo Stop do arquivo, que junta casas diferentes. Status/tipo
+// diferentes não se juntam (entregue não engole pendente do mesmo endereço).
+function chaveEndereco(p){
+ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const base=norm(p.enderecoBase||p.address);
+ if(base)return [base,norm(p.bairro),norm(p.cidade||p.city),norm(p.cep||p.zip)].join('|');
+ return pontoValido(p)?'geo:'+p.lat.toFixed(6)+','+p.lng.toFixed(6):'';
+}
+function agruparParadas(paradas){
+ const saida=[],porChave=new Map();
+ const unicos=(a,b)=>[...new Set([...(a||[]),...(b||[])].filter(v=>v!=null&&v!==''))];
+ const juntarTexto=(a,b)=>unicos(String(a||'').split(' · '),String(b||'').split(' · ')).join(' · ');
+ for(const original of paradas||[]){
+  const p=original;
+  const chave=chaveEndereco(p);
+  const chaveGrupo=chave?[p.status||'pendente',p.tipo||'entrega',chave].join('|'):'';
+  const existente=chaveGrupo?porChave.get(chaveGrupo):null;
+  if(!existente){saida.push(p);if(chaveGrupo)porChave.set(chaveGrupo,p);continue;}
+  const e=existente;
+  e.packages=(+e.packages||1)+(+p.packages||1);
+  e.codes=unicos(e.codes&&e.codes.length?e.codes:(e.code?[e.code]:[]),
+                 p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[]));
+  e.code=e.codes[0]||'';
+  const pedidoDe=x=>(x.pedidos&&x.pedidos.length)?x.pedidos
+    :[{code:x.code||'',sequence:x.ordemPacote??null,address:x.enderecoBase||x.address||'',
+       bairro:x.bairro||'',city:x.cidade||x.city||'',zip:x.cep||x.zip||'',lat:x.lat??null,lng:x.lng??null}];
+  e.pedidos=[...pedidoDe(e),...pedidoDe(p)];
+  e.sequencias=unicos(e.sequencias,p.sequencias).map(Number).sort((a,b)=>a-b);
+  const ordens=unicos([e.ordemPacote], [p.ordemPacote]).map(Number);
+  e.ordemPacote=ordens.length?Math.min(...ordens):null;
+  e.paradaOriginal=juntarTexto(e.paradaOriginal,p.paradaOriginal);
+  e.name=juntarTexto(e.name,p.name);e.phone=juntarTexto(e.phone,p.phone);
+  e.window=juntarTexto(e.window,p.window);e.note=juntarTexto(e.note,p.note);
+  e.rotaId=juntarTexto(e.rotaId,p.rotaId);
+  if(p.priority!=null)e.priority=Math.min(e.priority??1,p.priority);
+  e.carregado=!!(e.carregado&&p.carregado);
+  if(!pontoValido(e)&&pontoValido(p)){e.lat=p.lat;e.lng=p.lng;}
+ }
+ return saida;
 }
 function normCabecalho(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
 const ALIASES_IMPORTACAO={
@@ -369,10 +423,10 @@ function parseImportRows(rows,mapaManual){
  }
  if(!registros.length)return{paradas:[],pacotes:0,rotaId:''};
  // Ordem inicial pelo número da ordem do pacote (Sequence), como a lista
- // "não otimizada" do aplicativo: cada linha (pacote) é uma parada. O Stop
- // do arquivo pode juntar casas diferentes, então agrupar por ele marcaria
- // entregue em endereço errado. Otimizar muda a posição na rota, sem apagar
- // esse número do pacote.
+ // "não otimizada" do aplicativo. Mesmo endereço vira uma parada só com
+ // vários pacotes; o Stop do arquivo pode juntar casas diferentes, então
+ // agrupar por ele marcaria entregue em endereço errado. Otimizar muda a
+ // posição na rota, sem apagar o número de ordem de cada pacote.
  registros.sort((a,b)=>{
    const qa=a.sequence??a.ordemArquivo,qb=b.sequence??b.ordemArquivo;
    return qa-qb||a.ordemArquivo-b.ordemArquivo;});
@@ -386,7 +440,7 @@ function parseImportRows(rows,mapaManual){
      bairro:r.bairro,city:r.city,zip:r.zip,lat:r.lat,lng:r.lng}],
    paradaOriginal:r.stop,ordemPacote:r.sequence,sequencias:r.sequence!=null?[r.sequence]:[],
    rotaId:r.rotaId,window:r.window,note:r.note,lat:r.lat,lng:r.lng}));
- return{paradas,pacotes:registros.reduce((a,r)=>a+r.packages,0),
+ return{paradas:agruparParadas(paradas),pacotes:registros.reduce((a,r)=>a+r.packages,0),
    rotaId:[...new Set(registros.map(r=>r.rotaId).filter(Boolean))].join(', ')};
 }
 // Número(s) da ordem do pacote (Sequence). Lê também o formato já salvo no
@@ -468,7 +522,7 @@ function parseImport(text){
    const coords=parseCoords(address);
    out.push({name,address,phone,packages,code,codes:code?[code]:[],pedidos:[],paradaOriginal:'',ordemPacote:null,sequencias:[],rotaId:'',lat:coords?coords.lat:null,lng:coords?coords.lng:null});
  }
- return out;
+ return agruparParadas(out);
 }
 function fmtKm(km){if(km==null||!isFinite(km))return'—';return km<1?Math.round(km*1000)+' m':km.toFixed(km<10?2:1).replace('.',',')+' km';}
 function fmtMin(min){if(!isFinite(min))return'—';min=Math.round(min);if(min<60)return min+' min';return Math.floor(min/60)+'h'+String(min%60).padStart(2,'0');}
@@ -502,5 +556,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,pontoValido,agruparParadas,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });
