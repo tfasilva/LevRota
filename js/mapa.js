@@ -80,7 +80,7 @@
   // redesenhar blocos/pins a cada movimento; o redesenho é um só, ao soltar.
   let deslocamento={x:0,y:0}, escalaPinca=1, centroPinca=null, quadroPendente=false;
   const tilesCache=new Map();const pinsCache=new Map();const falhasTile=new Map();
-  let animacaoCamera=null,velocidade={x:0,y:0},ultimoMovimento=0,pincaInicio=null,transformPendente=false;
+  let animacaoCamera=null,velocidade={x:0,y:0},ultimoMovimento=0,pincaInicio=null,transformPendente=false,geracaoTransform=0;
   const ponteiros=new Map(); let arrastou=false, pincaAnterior=null, pincaAtiva=false;
 
   function pontosRota(){
@@ -160,6 +160,10 @@
     if(!centroValido(centro)){centro=null;movimentouMapa=false;enquadrar();return;}
     const r=caixa.getBoundingClientRect();
     if(r.width<10||r.height<10)return;
+    // Desenho novo nasce sem transform de gesto: transform pendente de
+    // arrasto/pinca anterior nao pode ficar sobre o desenho novo
+    // (print 28/12 17:35). Durante o gesto, quem move e o gesto.
+    if(!ponteiros.size&&!pincaAtiva)limparTransformacao();
     // Caixa cresceu/encolheu depois do enquadramento (barra do Chrome,
     // dvh, painel que abriu): desenhar com zoom/centro do tamanho antigo
     // deixava pins no topo e a linha esticada (print 28/12 17:29, "Nada").
@@ -484,16 +488,21 @@
   }
   function aplicarTransformacao(){
     if(transformPendente)return;transformPendente=true;
+    const geracao=geracaoTransform;
     requestAnimationFrame(()=>{transformPendente=false;
+      // Quadro agendado antes de soltar/limpar nao reaplica o gesto
+      // velho sobre o desenho novo.
+      if(geracao!==geracaoTransform)return;
       const t=centroPinca
         ?`translate3d(${deslocamento.x}px,${deslocamento.y}px,0) translate(${centroPinca.x}px,${centroPinca.y}px) scale(${escalaPinca}) translate(${-centroPinca.x}px,${-centroPinca.y}px)`
         :`translate3d(${deslocamento.x}px,${deslocamento.y}px,0)`;
-      ['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{const el=$(id);if(el)el.style.transform=t;});
+      const mundo=$('mapaMundo');if(mundo)mundo.style.transform=t;
     });
   }
   function limparTransformacao(){
+    geracaoTransform++;
     deslocamento={x:0,y:0};escalaPinca=1;centroPinca=null;
-    ['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{const el=$(id);if(el)el.style.transform='';});
+    const mundo=$('mapaMundo');if(mundo)mundo.style.transform='';
   }
   function fecharTelaCheia(){
     $('mapaPainel').classList.remove('tela-cheia');

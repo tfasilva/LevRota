@@ -233,5 +233,20 @@ t('linha casa com pins: caixa cresceu, reenquadra; primeira mudanca nao descarta
  assert.ok(js.includes('contentRect'),'ResizeObserver compara o tamanho real');
 });
 
+t('blocos linha e pins numa camada so: gesto nao dessincroniza (print 17:35)',()=>{
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+ const mundo=html.indexOf('id="mapaMundo"');
+ assert.ok(mundo>0&&mundo<html.indexOf('id="mapaTiles"')&&html.indexOf('id="mapaTiles"')<html.indexOf('id="mapaLinha"')&&html.indexOf('id="mapaLinha"')<html.indexOf('id="mapaPins"'),'tiles linha pins dentro do mundo');
+ assert.ok(css.includes('#mapaMundo{position:absolute;inset:0;transform-origin:0 0'),'origem da pinca no meio dos dedos');
+ assert.ok(!css.includes('.mapa-camada{contain:layout'),'sem contain nas camadas');
+ assert.ok(js.includes("const mundo=$('mapaMundo');if(mundo)mundo.style.transform=t;"),'gesto move o mundo inteiro');
+ assert.ok(!js.includes("['mapaTiles','mapaLinha','mapaPins']"),'sem transform separado por camada');
+ assert.ok(js.includes('geracao!==geracaoTransform'),'quadro velho nao reaplica gesto');
+ assert.ok(js.includes('if(!ponteiros.size&&!pincaAtiva)limparTransformacao();'),'desenho novo sem transform velho');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
