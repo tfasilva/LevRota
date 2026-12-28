@@ -141,8 +141,24 @@ t('mapa sem chave e sem espremer: ponto longe nao enquadra nem liga diagonal',()
  const fs=require('fs'),path=require('path');
  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
  assert.ok(!js.includes('basemaps.cartocdn.com'),'sem bloco que exige chave');
- for(const trecho of ['function mediana','pontosEnquadramento','partidaNaRota','0.35'])
+ for(const trecho of ['function mediana','pontosEnquadramento','partidaNaRota','mioloRota'])
   assert.ok(js.includes(trecho),trecho);
+});
+
+t('localizacao certa e mapa sem dessincronizar (print 28/12 17:13)',()=>{
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+ const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+ assert.ok(!js.includes('<=0.35'),'limite de grau fixo nao corta nada em rota de bairro');
+ assert.ok(js.includes('const limiteKm=Math.max(3,8*d50)'),'miolo por km real');
+ assert.ok(js.includes("svg.setAttribute('preserveAspectRatio','none')"),'linha sem escala do viewBox');
+ assert.ok(css.includes('#mapaLinha{pointer-events:none;z-index:10;width:100%;height:100%'),'linha 100% da caixa');
+ assert.ok(js.includes('new ResizeObserver'),'caixa mudou de tamanho reenquadra/redesenha');
+ assert.ok(js.includes('chaveRotaAtual'),'rota nova nao herda vista mexida');
+ assert.ok(app.includes('ambiguo')&&app.includes('cidadeEsperada')&&app.includes('cepEsperado'),'geocode confere cidade/CEP');
+ assert.ok(!app.includes('limit=1&countrycodes'),'nao aceita primeiro resultado no escuro');
+ assert.ok(app.includes('geocodificar(p.address,p)'),'contexto da parada na conferencia');
 });
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);

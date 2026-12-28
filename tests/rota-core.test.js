@@ -221,5 +221,57 @@ t('quantidade de pacotes de cada pedido preservada p/ card de cada pacote',()=>{
   assert.deepStrictEqual(r.paradas[0].pedidos.map(x=>[x.code,x.sequence,x.packages]),
     [['COD1',7,3],['COD2',8,1]]);
 });
+t('localizacao correta: trocado corrige, fora do Brasil vira sem ponto',()=>{
+  assert.deepStrictEqual(R.corrigirPonto(-20.44,-54.64),{lat:-20.44,lng:-54.64});
+  assert.deepStrictEqual(R.corrigirPonto(-54.64,-20.44),{lat:-20.44,lng:-54.64});
+  assert.strictEqual(R.corrigirPonto(40.71,-74.00),null);
+  assert.strictEqual(R.corrigirPonto(null,-54.64),null);
+  assert.deepStrictEqual(R.parseCoords('-54.6464, -20.4428'),{lat:-20.4428,lng:-54.6464});
+  const rows=[['Sequence','Destination Address','City','Latitude','Longitude'],
+    ['1','Rua A, 10','Cidade','-54.64','-20.44'],
+    ['2','Rua B, 20','Cidade','40.71','-74.00']];
+  const r=R.parseImportRows(rows);
+  assert.strictEqual(r.paradas[0].lat,-20.44);assert.strictEqual(r.paradas[0].lng,-54.64);
+  assert.strictEqual(r.paradas[1].lat,null);assert.strictEqual(r.paradas[1].lng,null);
+});
+t('mesmo endereco com pontos longe nao junta (lugar errado)',()=>{
+  const l=R.agruparParadas([
+    {address:'Rua A, 10',enderecoBase:'Rua A, 10',packages:1,status:'pendente',lat:-20.44,lng:-54.64},
+    {address:'Rua A, 10',enderecoBase:'Rua A, 10',packages:1,status:'pendente',lat:-20.50,lng:-54.70},
+    {address:'Rua A, 10',enderecoBase:'Rua A, 10',packages:1,status:'pendente',lat:-20.4401,lng:-54.6401}]);
+  assert.strictEqual(l.length,2);assert.strictEqual(l[0].packages,2);});
+
+t('rota aberta: inicio e fim distintos, sem voltar ao comeco',()=>{
+  const inicio={lat:-20.44,lng:-54.64};
+  const paradas=Array.from({length:12},(_,i)=>({id:String(i),address:'Rua '+(i+1)+', '+(i+1),
+    lat:-20.44,lng:-54.64-(i+1)*0.01,priority:1,status:'pendente',packages:1}));
+  const embaralhadas=[...paradas].reverse();
+  const o=R.optimize(inicio,embaralhadas,{roadFactor:1});
+  const analise=R.analisarOrdem(inicio,o,{roadFactor:1});
+  const comVolta=R.analisarOrdem(inicio,o,{roadFactor:1,returnToStart:true});
+  assert.strictEqual(o[o.length-1].id,'11','termina na parada mais longe, nao volta');
+  assert.ok(analise.km<13,'km da rota aberta '+analise.km);
+  assert.ok(comVolta.km>analise.km+10,'voltar custaria o dobro');
+  const r=R.summarize(inicio,o,{roadFactor:1,speedKmh:30,stopMinutes:2});
+  assert.ok(Math.abs(r.totalKm-analise.km)<0.01,'resumo sem trecho de volta');
+});
+
+t('janela de horario entra na otimizacao e parada nova entra no menor desvio',()=>{
+  assert.deepStrictEqual(R.janelaMinutos('08:00-12:00'),{inicio:480,fim:720});
+  assert.deepStrictEqual(R.janelaMinutos('ate 12h'),{inicio:null,fim:720});
+  assert.strictEqual(R.janelaMinutos(''),null);
+  const inicio={lat:-20.44,lng:-54.64};
+  const perto={id:'perto',address:'Rua A, 1',lat:-20.44,lng:-54.63,priority:1,status:'pendente',packages:1,window:'08:00-18:00'};
+  const longeUrgente={id:'longe',address:'Rua B, 1',lat:-20.44,lng:-54.66,priority:1,status:'pendente',packages:1,window:'ate 08:05'};
+  const oito=new Date();oito.setHours(8,0,0,0);
+  const o=R.optimize(inicio,[perto,longeUrgente],{roadFactor:1,inicioEm:oito.getTime(),velocidadeKmh:60,paradaMin:2});
+  assert.strictEqual(o[0].id,'longe','quem vence cedo vai primeiro');
+  const pendentes=[{id:'1',lat:-20.44,lng:-54.65,priority:1,status:'pendente'},
+                   {id:'2',lat:-20.44,lng:-54.67,priority:1,status:'pendente'}];
+  const nova={id:'nova',lat:-20.44,lng:-54.66,priority:1,status:'pendente'};
+  assert.deepStrictEqual(R.inserirMelhorPosicao(inicio,pendentes,nova,{}).map(p=>p.id),
+    ['1','nova','2'],'entra no meio, nao no fim');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);

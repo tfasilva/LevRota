@@ -50,7 +50,7 @@
   let filtroMapa='todas', selecionadaId=null, posicaoGps=null;
   // Sem movimentação do usuário, o mapa fica enquadrado na rota geral.
   // Arrastou/pinçou/zoom: destrava e preserva a vista dele (não volta sozinho).
-  let movimentouMapa=false;
+  let movimentouMapa=false, chaveRotaAtual='';
   // Fluidez: arrastar/pinçar só move as camadas por transform (GPU), sem
   // redesenhar blocos/pins a cada movimento; o redesenho é um só, ao soltar.
   let deslocamento={x:0,y:0}, escalaPinca=1, centroPinca=null, quadroPendente=false;
@@ -68,27 +68,37 @@
     const v=[...valores].sort((a,b)=>a-b),m=Math.floor(v.length/2);
     return v.length%2?v[m]:(v[m-1]+v[m])/2;
   }
+  // Miolo da rota por distancia real (km), nao por grau fixo: o limite
+  // antigo de 0,35 grau (~39 km) nunca cortava nada numa rota de bairro,
+  // entao um ponto longe espremia as paradas num canto (print 28/12).
+  function mioloRota(){
+    const paradas=(estado?estado.paradas:[]).filter(temPonto);
+    if(paradas.length<4)return{paradas,miolo:paradas,centroMiolo:null,limiteKm:Infinity};
+    const mLat=mediana(paradas.map(p=>p.lat)),mLng=mediana(paradas.map(p=>p.lng));
+    const distKm=p=>Math.hypot((p.lat-mLat)*111.32,(p.lng-mLng)*102);
+    const distancias=paradas.map(distKm).sort((a,b)=>a-b);
+    const d50=distancias[Math.floor(distancias.length/2)]||0;
+    const limiteKm=Math.max(3,8*d50);
+    const miolo=paradas.filter(p=>distKm(p)<=limiteKm);
+    return{paradas,miolo:miolo.length>=Math.ceil(paradas.length/2)?miolo:paradas,
+      centroMiolo:{lat:mLat,lng:mLng},limiteKm,distKm};
+  }
   function pontosEnquadramento(){
     // Enquadra as paradas da rota. A partida pode ficar longe (galpao) e
     // incluir ela espremia todas as paradas num canto, parecendo bug.
-    // Ponto solto muito longe do miolo (coordenada errada de uma parada)
-    // tambem nao espreme a rota: enquadra o miolo, o ponto continua no
+    // Ponto solto longe do miolo tambem nao espreme: continua no
     // mapa/lista e aparece ao arrastar/diminuir o zoom.
-    const paradas=(estado?estado.paradas:[]).filter(temPonto);
+    const {paradas,miolo}=mioloRota();
     if(!paradas.length)return pontosRota();
-    if(paradas.length<4)return paradas;
-    const mLat=mediana(paradas.map(p=>p.lat)),mLng=mediana(paradas.map(p=>p.lng));
-    const miolo=paradas.filter(p=>Math.abs(p.lat-mLat)<=0.35&&Math.abs(p.lng-mLng)<=0.35);
-    return miolo.length>=Math.ceil(paradas.length/2)?miolo:paradas;
+    return miolo;
   }
   function partidaNaRota(){
     // Linha so liga a partida se ela esta perto do miolo das paradas;
-    // partida longe/errada virava uma diagonal espremendo a rota.
+    // partida longe/errada virava uma diagonal atravessando o mapa.
     if(!estado||!temPonto(estado.partida))return false;
-    const paradas=(estado.paradas||[]).filter(temPonto);
-    if(!paradas.length)return true;
-    const mLat=mediana(paradas.map(p=>p.lat)),mLng=mediana(paradas.map(p=>p.lng));
-    return Math.abs(estado.partida.lat-mLat)<=0.35&&Math.abs(estado.partida.lng-mLng)<=0.35;
+    const {paradas,centroMiolo,limiteKm,distKm}=mioloRota();
+    if(!paradas.length||!centroMiolo)return true;
+    return distKm(estado.partida)<=Math.max(limiteKm,3);
   }
   function enquadrar(animar){
     const caixa=$('mapaCaixa');if(!caixa)return;
@@ -97,7 +107,7 @@
     // Painel escondido tem tamanho zero: enquadrar assim gravava zoom errado
     // e o mapa abria longe da rota. Só enquadra com a tela de verdade aberta.
     if(r.width<50||r.height<50)return;
-    const zoomAlvo=zoomParaCaber(pts,r.width,r.height);
+    const zoomAlvo=zoomParaCaber(pts,r.width,r.height,56);
     const ps=pts.map(p=>projetar(p.lat,p.lng,zoomAlvo));
     const cx=(Math.min(...ps.map(p=>p.x))+Math.max(...ps.map(p=>p.x)))/2;
     const cy=(Math.min(...ps.map(p=>p.y))+Math.max(...ps.map(p=>p.y)))/2;
@@ -164,7 +174,13 @@
     const idxProxima=sequencia.findIndex(x=>x.status==='pendente');
     const trecho=(de,ate)=>pts.slice(de,ate+1).map(t=>t.x.toFixed(1)+','+t.y.toFixed(1)).join(' ');
     const svg=$('mapaLinha');
+    // Linha presa aos pins: coordenadas em px da tela, sem escala do
+    // viewBox deslocando/esticando a linha quando a caixa muda de
+    // tamanho (barra do Chrome/dvh) — era a linha descendo para longe
+    // dos pins no print de 28/12.
     svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);
+    svg.setAttribute('preserveAspectRatio','none');
+    svg.setAttribute('width',r.width);svg.setAttribute('height',r.height);
     svg.innerHTML=sequencia.length>1
       ?`<polyline points="${linhaTudo}" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
         ${idxProxima>0?`<polyline points="${trecho(0,idxProxima)}" fill="none" stroke="#9aa0a6" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}
@@ -576,11 +592,21 @@
     });
     let redim=null;
     window.addEventListener('resize',()=>{clearTimeout(redim);redim=setTimeout(enquadrarSeSemMovimento,120);});
+    // A caixa muda de altura sem resize da janela (barra do Chrome,
+    // dvh, tela cheia): reenquadra/redesenha para pins, linha e blocos
+    // nunca ficarem dessincronizados.
+    if(typeof ResizeObserver!=='undefined'){
+      let primeira=true;
+      new ResizeObserver(()=>{if(primeira){primeira=false;return;}
+        clearTimeout(redim);redim=setTimeout(enquadrarSeSemMovimento,80);}).observe(caixa);
+    }
   }
   global.MapaRota={
     iniciar,
     atualizar(novoEstado){
       estado=novoEstado;
+      const chave=(estado.paradas||[]).map(p=>p.id).join(',');
+      if(chave!==chaveRotaAtual){chaveRotaAtual=chave;movimentouMapa=false;}
       const caixa=$('mapaCaixa'),r=caixa?caixa.getBoundingClientRect():null;
       const visivel=r&&r.width>=50&&r.height>=50;
       if(!visivel){atualizarLegenda();return;}

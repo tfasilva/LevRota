@@ -223,6 +223,17 @@ otimização, rastreamento ao vivo para uma central/equipe e notificações auto
 SMS/e-mail exigem aplicativo nativo/servidor pago. No LevRota o GPS é o Waze/Maps de cada
 parada (que já tem trânsito), e o aviso ao cliente sai pelo WhatsApp com um toque.
 
+## Conceito da rota
+
+Rota **aberta**: começa no ponto de partida e termina na última entrega, em pontos
+distintos — sem voltar ao começo. A otimização combina várias construções (vizinho mais
+perto, inserção mais barata e mais longe, trecho de rua em sentido único pelo número da
+casa e varredura por setor) e refina com busca local (2-opt, relocar parada e trecho de
+2–3 paradas, trocar pares) julgando o custo completo: km + voltar à mesma rua + inverter
+o sentido dos números + atrasar janela de horário. Prioridade alta vem primeiro. No meio
+do dia, reotimizar parte de onde o motorista está (GPS ou última entrega) e parada nova
+entra na posição de menor desvio. Os sacos seguem a ordem otimizada, por parada.
+
 ## Honestidade das estimativas
 
 Km e tempo são **estimativas**: distância em linha reta entre os pontos × fator de rua
@@ -230,8 +241,10 @@ Km e tempo são **estimativas**: distância em linha reta entre os pontos × fat
 considera trânsito — para isso o Waze/Maps de cada parada manda. O **km pelo GPS** é o
 percorrido real medido pelo aparelho enquanto o percurso está iniciado.
 Endereços são localizados pelo serviço gratuito OpenStreetMap/Nominatim (precisa de internet
-nessa etapa; o resto funciona offline). Confira sempre o ponto antes de sair: endereço
-ambíguo pode cair no lugar errado — a parada sinaliza quando não tem ponto.
+nessa etapa; o resto funciona offline) **com conferência** de rua/nome, número, cidade e CEP:
+resultado ambíguo ou divergente fica **sem ponto** (navega pelo endereço) em vez de chutar um
+lugar errado. Coordenada da planilha fora do Brasil não entra como ponto e latitude/longitude
+trocadas são corrigidas quando a troca cai no Brasil.
 
 ## Publicação
 

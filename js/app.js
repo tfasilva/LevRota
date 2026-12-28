@@ -7,6 +7,9 @@ function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},partid
  cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,navegador:'maps',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
+ // Rota aberta (28/12): inicio e fim em pontos distintos, sem voltar
+ // ao comeco — nem se um estado antigo tiver isso ligado.
+ m.cfg.voltar=false;
  if(typeof RotaCore!=='undefined'&&RotaCore.agruparParadas)m.paradas=RotaCore.agruparParadas(m.paradas);
  m.paradasPorSaco=e.paradasPorSaco||e.pacotesPorSaco||10;delete m.pacotesPorSaco;
  m.historico=e.historico||{};m.rotasSalvas=e.rotasSalvas||{};
@@ -120,16 +123,57 @@ function textoBuscaParada(p){return [p.address,p.name,p.paradaOriginal,p.rotaId,
  ...ordensPacoteParada(p).flatMap(n=>[String(n),'#'+n,'ordem do pacote '+n,'sequence '+n]),
  ...(p.pedidos||[]).flatMap(x=>[x.address,x.bairro,x.city,x.zip])].filter(Boolean).join(' ').toLowerCase();}
 
-async function geocodificar(endereco){
+const normTexto=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+// Localizacao correta (28/12): NAO aceita o primeiro resultado no escuro.
+// Confere rua/nome, numero (quando o resultado traz), cidade e CEP;
+// ambiguo ou divergente fica SEM ponto (navega pelo endereco) em vez de
+// mandar o motorista para o lugar errado.
+async function geocodificar(endereco,contexto){
   const coords=RotaCore.parseCoords(endereco);if(coords)return coords;
+  const ctx=contexto||{};
+  const cidadeEsperada=normTexto(ctx.cidade||ctx.city||(estado.cfg.cidade||'').split('-')[0]);
+  const cepEsperado=String(ctx.cep||ctx.zip||'').replace(/\D/g,'');
   const q=estado.cfg.cidade&&!endereco.toLowerCase().includes(estado.cfg.cidade.split('-')[0].trim().toLowerCase())
     ?endereco+', '+estado.cfg.cidade:endereco;
-  const url='https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q='+encodeURIComponent(q);
+  const url='https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&countrycodes=br&q='+encodeURIComponent(q);
   const r=await fetch(url,{headers:{'Accept-Language':'pt-BR'}});
   if(!r.ok)throw new Error('busca de endereço falhou ('+r.status+')');
   const j=await r.json();
-  if(!j.length)return null;
-  return{lat:parseFloat(j[0].lat),lng:parseFloat(j[0].lon)};
+  if(!Array.isArray(j)||!j.length)return null;
+  const semTipo=new Set(['rua','avenida','av','travessa','alameda','estrada','rodovia','praca','logradouro','de','da','do','das','dos','e']);
+  const partePrincipal=normTexto(String(endereco).split(',')[0]);
+  const tokensNome=partePrincipal.split(' ').filter(t=>t.length>2&&!semTipo.has(t)&&!/^\d+$/.test(t));
+  const numeroPedido=(String(endereco).match(/,\s*(\d{1,6})\b/)||[])[1]||'';
+  const candidatos=[];
+  for(const x of j){
+    const ponto=RotaCore.corrigirPonto(parseFloat(x.lat),parseFloat(x.lon));
+    if(!ponto)continue;
+    const det=x.address||{};
+    const cidadeResultado=normTexto(det.city||det.town||det.municipality||det.village||'');
+    if(cidadeEsperada&&cidadeResultado&&cidadeResultado!==cidadeEsperada
+       &&!cidadeResultado.includes(cidadeEsperada)&&!cidadeEsperada.includes(cidadeResultado))continue;
+    const cepResultado=String(det.postcode||'').replace(/\D/g,'');
+    if(cepEsperado.length>=5&&cepResultado.length>=5
+       &&cepResultado.slice(0,5)!==cepEsperado.slice(0,5))continue;
+    if(numeroPedido&&det.house_number&&String(det.house_number).replace(/\D/g,'')!==numeroPedido)continue;
+    const textoResultado=normTexto((det.road||'')+' '+(x.name||'')+' '+(x.display_name||''));
+    const tokensOk=tokensNome.filter(t=>textoResultado.split(' ').includes(t)).length;
+    if(tokensNome.length&&tokensOk<Math.ceil(tokensNome.length/2))continue;
+    let pontos=tokensOk*2;
+    if(cidadeEsperada&&cidadeResultado===cidadeEsperada)pontos+=3;
+    if(cepEsperado&&cepResultado===cepEsperado)pontos+=3;
+    if(numeroPedido&&det.house_number)pontos+=3;
+    if(det.road)pontos+=1;
+    candidatos.push({ponto,pontos});
+  }
+  if(!candidatos.length)return null;
+  candidatos.sort((a,b)=>b.pontos-a.pontos);
+  const melhor=candidatos[0];
+  // Empate entre lugares longe um do outro = ambiguo: nao chuta.
+  const rival=candidatos.find(c=>c!==melhor&&c.pontos>=melhor.pontos
+    &&RotaCore.haversineKm(c.ponto,melhor.ponto)>1);
+  if(rival)return null;
+  return melhor.ponto;
 }
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
 // Pesquisavel de endereco: ao digitar, busca e MOSTRA os resultados
@@ -147,7 +191,8 @@ async function buscarEnderecos(termo){
     const partes=String(x.display_name||'').split(',').map(s=>s.trim()).filter(Boolean);
     return{label:partes.slice(0,3).join(', ')||q,detalhe:partes.slice(3).join(', '),
       lat:parseFloat(x.lat),lng:parseFloat(x.lon)};})
-   .filter(x=>isFinite(x.lat)&&isFinite(x.lng));}
+   .map(x=>{const p=RotaCore.corrigirPonto(x.lat,x.lng);return p?{...x,lat:p.lat,lng:p.lng}:null;})
+   .filter(Boolean);}
 function ligarBuscaEndereco(inputId,resultadosId,aoEscolher){
   const input=$(inputId),caixa=$(resultadosId);if(!input||!caixa)return;
   let temporizador=null,sequencia=0,ultimos=[];
@@ -198,7 +243,7 @@ function definirPartida(label,lat,lng){
 
 function resumo(){
   return RotaCore.summarize(temPonto(estado.partida)?estado.partida:null,estado.paradas,
-    {roadFactor:estado.cfg.fator,speedKmh:estado.cfg.velocidade,stopMinutes:estado.cfg.paradaMin,returnToStart:estado.cfg.voltar});
+    {roadFactor:estado.cfg.fator,speedKmh:estado.cfg.velocidade,stopMinutes:estado.cfg.paradaMin,returnToStart:false});
 }
 function render(){
   document.body.classList.toggle('escuro',estado.tema==='escuro');
@@ -240,7 +285,7 @@ function render(){
    ?'✅ Partida localizada — a otimização e os km partem daqui. 📌 É a partida padrão deste usuário: fica até você trocar manualmente.'
    :'⚠️ Sem ponto de partida localizado: digite e toque num resultado da busca, ou use 🎯 Meu GPS.';
   $('cfgVelocidade').value=estado.cfg.velocidade;$('cfgParada').value=estado.cfg.paradaMin;
-  $('cfgFator').value=estado.cfg.fator;$('cfgVoltar').checked=!!estado.cfg.voltar;$('cfgCidade').value=estado.cfg.cidade||'';
+  $('cfgFator').value=estado.cfg.fator;$('cfgCidade').value=estado.cfg.cidade||'';
   $('cfgNavegador').value=estado.cfg.navegador||'maps';$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
   $('cfgPausa').value=estado.cfg.pausaMin||0;$('cfgPausaApos').value=estado.cfg.pausaApos||0;$('cfgCombustivel').value=estado.cfg.combustivel||'';$('cfgConsumo').value=estado.cfg.consumo||10;
   $('inicioEstado').innerHTML=r.totalStops
@@ -527,11 +572,19 @@ async function adicionarParadas(lista,origem,resumoImportacao){
   const novas=lista.filter(p=>p.address).map(novaParada);
   if(!novas.length){toast('Nada para adicionar — confira o endereço/lista.');return;}
   const paradasAntes=estado.paradas.length;
-  estado.paradas.push(...novas);
+  if(origem==='manual'&&novas.length===1&&temPonto(novas[0])
+     &&estado.paradas.some(p=>p.status==='pendente'&&temPonto(p))){
+    // Parada nova no meio do dia: entra na posicao de menor desvio.
+    const feitas=estado.paradas.filter(p=>p.status!=='pendente');
+    const pendentes=estado.paradas.filter(p=>p.status==='pendente');
+    const inicio=(ultimoPonto&&temPonto(ultimoPonto))?ultimoPonto:estado.partida;
+    estado.paradas=feitas.concat(RotaCore.inserirMelhorPosicao(inicio,pendentes,novas[0],
+      {roadFactor:estado.cfg.fator}));
+  }else estado.paradas.push(...novas);
   if(RotaCore.agruparParadas)estado.paradas=RotaCore.agruparParadas(estado.paradas);
   const paradasEntraram=estado.paradas.length-paradasAntes;
   const importacao=origem!=='manual';
-  if(!importacao)estado.otimizadaEm=null;
+  if(!importacao&&paradasAntes===0)estado.otimizadaEm=null;
   render();
   const pacotes=resumoImportacao?.pacotes??novas.reduce((a,p)=>a+(+p.packages||1),0);
   const totalPacotes=estado.paradas.reduce((a,p)=>a+(+p.packages||1),0);
@@ -557,10 +610,12 @@ async function localizarSemPonto(alvo){
   if(!lista.length){if(!alvo)toast('Todas as paradas já têm ponto no mapa. ✅');return;}
   let ok=0;
   for(const p of lista){
-    try{const c=await geocodificar(p.address);if(c){p.lat=c.lat;p.lng=c.lng;ok++;}}catch(_){}
+    try{const c=await geocodificar(p.address,p);if(c){p.lat=c.lat;p.lng=c.lng;ok++;}}catch(_){}
     render();await espera(1100); // respeita o limite do serviço gratuito de endereços
   }
-  toast(ok?`🗺️ ${ok} endereço(s) localizado(s).`:'Não consegui localizar — confira o endereço/cidade padrão em ⚙️.');
+  const semPonto=lista.length-ok;
+  toast(ok?`🗺️ ${ok} endereço(s) localizado(s) com conferência.${semPonto?' '+semPonto+' sem ponto certo (não chutei — navega pelo endereço).':''}`
+    :'Não localizei com certeza — confira o endereço/cidade padrão em ⚙️. Sem ponto certo, não chutei.');
   if(ok&&estado.aguardandoOtimizacao){
     estado.aguardandoOtimizacao=false;
     const stats=otimizarRota();
@@ -590,7 +645,7 @@ $('btnPartida').onclick=async()=>{
   try{const c=await geocodificar(label);
     if(c){definirPartida(label,c.lat,c.lng);
       toast('✅ Partida localizada e salva como padrão deste usuário.');}
-    else toast('Não localizei esse endereço — toque num resultado da busca ou confira e tente de novo.');
+    else toast('Não localizei esse endereço com certeza — toque num resultado da busca para confirmar o lugar certo.');
   }catch(err){toast('Erro ao localizar: '+err.message);}
 };
 $('btnGps').onclick=()=>{
@@ -632,10 +687,17 @@ $('btnRastrear').onclick=()=>{
 // na lista, sacos na ordem nova). Retorna as estatísticas ou null.
 function otimizarRota(){
   const pendentes=estado.paradas.filter(p=>p.status==='pendente');
-  const partidaEfetiva=temPonto(estado.partida)?estado.partida:pendentes.find(temPonto);
-  if(!partidaEfetiva||pendentes.length<2)return null;
   const feitas=estado.paradas.filter(p=>p.status!=='pendente');
-  const resumoOpts={roadFactor:estado.cfg.fator,returnToStart:temPonto(estado.partida)&&estado.cfg.voltar};
+  // No meio do dia, reotimiza de onde ele ESTA (GPS ligado ou ultima
+  // entrega), nao do galpao: rota aberta, inicio e fim distintos,
+  // sem voltar para tras desnecessariamente.
+  const ultimaFeita=[...feitas].filter(temPonto)
+    .sort((a,b)=>(b.entregueEm||0)-(a.entregueEm||0))[0];
+  const partidaEfetiva=(ultimoPonto&&temPonto(ultimoPonto))?ultimoPonto
+    :(ultimaFeita||(temPonto(estado.partida)?estado.partida:pendentes.find(temPonto)));
+  if(!partidaEfetiva||pendentes.length<2)return null;
+  const resumoOpts={roadFactor:estado.cfg.fator,returnToStart:false,
+    inicioEm:Date.now(),velocidadeKmh:estado.cfg.velocidade,paradaMin:estado.cfg.paradaMin};
   const antes=RotaCore.analisarOrdem(partidaEfetiva,pendentes,resumoOpts);
   const ordenadas=RotaCore.optimize(partidaEfetiva,pendentes,resumoOpts);
   const depois=RotaCore.analisarOrdem(partidaEfetiva,ordenadas,resumoOpts);
@@ -754,7 +816,7 @@ $('btnSalvarCfg').onclick=()=>{
   estado.cfg={velocidade:Math.min(90,Math.max(5,+$('cfgVelocidade').value||28)),
     paradaMin:Math.min(60,Math.max(0,+$('cfgParada').value||0)),
     fator:Math.min(1.6,Math.max(1,+$('cfgFator').value||1.3)),
-    voltar:$('cfgVoltar').checked,cidade:$('cfgCidade').value.trim(),pausaMin:+$('cfgPausa').value||0,pausaApos:+$('cfgPausaApos').value||0,combustivel:+$('cfgCombustivel').value||0,consumo:+$('cfgConsumo').value||10,navegador:$('cfgNavegador').value,evitarPedagio:$('cfgEvitarPedagio').checked,evitarBalsa:$('cfgEvitarBalsa').checked,vibrar:$('cfgVibrar').checked,telaLigada:$('cfgTelaLigada').checked};
+    voltar:false,cidade:$('cfgCidade').value.trim(),pausaMin:+$('cfgPausa').value||0,pausaApos:+$('cfgPausaApos').value||0,combustivel:+$('cfgCombustivel').value||0,consumo:+$('cfgConsumo').value||10,navegador:$('cfgNavegador').value,evitarPedagio:$('cfgEvitarPedagio').checked,evitarBalsa:$('cfgEvitarBalsa').checked,vibrar:$('cfgVibrar').checked,telaLigada:$('cfgTelaLigada').checked};
   aplicarTelaLigada();
   render();toast('⚙️ Ajustes salvos — km e tempo recalculados.');
 };
@@ -793,11 +855,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-mapa-sem-chave')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-mapa-sem-chave');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-localizacao-certa')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-localizacao-certa');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-sem-chave',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-localizacao-certa',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
