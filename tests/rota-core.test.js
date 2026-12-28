@@ -256,5 +256,22 @@ t('rota aberta: inicio e fim distintos, sem voltar ao comeco',()=>{
   assert.ok(Math.abs(r.totalKm-analise.km)<0.01,'resumo sem trecho de volta');
 });
 
+t('janela de horario entra na otimizacao e parada nova entra no menor desvio',()=>{
+  assert.deepStrictEqual(R.janelaMinutos('08:00-12:00'),{inicio:480,fim:720});
+  assert.deepStrictEqual(R.janelaMinutos('ate 12h'),{inicio:null,fim:720});
+  assert.strictEqual(R.janelaMinutos(''),null);
+  const inicio={lat:-20.44,lng:-54.64};
+  const perto={id:'perto',address:'Rua A, 1',lat:-20.44,lng:-54.63,priority:1,status:'pendente',packages:1,window:'08:00-18:00'};
+  const longeUrgente={id:'longe',address:'Rua B, 1',lat:-20.44,lng:-54.66,priority:1,status:'pendente',packages:1,window:'ate 08:05'};
+  const oito=new Date();oito.setHours(8,0,0,0);
+  const o=R.optimize(inicio,[perto,longeUrgente],{roadFactor:1,inicioEm:oito.getTime(),velocidadeKmh:60,paradaMin:2});
+  assert.strictEqual(o[0].id,'longe','quem vence cedo vai primeiro');
+  const pendentes=[{id:'1',lat:-20.44,lng:-54.65,priority:1,status:'pendente'},
+                   {id:'2',lat:-20.44,lng:-54.67,priority:1,status:'pendente'}];
+  const nova={id:'nova',lat:-20.44,lng:-54.66,priority:1,status:'pendente'};
+  assert.deepStrictEqual(R.inserirMelhorPosicao(inicio,pendentes,nova,{}).map(p=>p.id),
+    ['1','nova','2'],'entra no meio, nao no fim');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);

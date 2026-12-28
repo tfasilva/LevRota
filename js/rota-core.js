@@ -19,6 +19,17 @@ function corrigirPonto(lat,lng){
  if(noBrasil(lng,lat))return{lat:lng,lng:lat};
  return null;}
 function parseCoords(text){if(!text)return null;const s=String(text);let m=s.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/)||s.match(/^\s*(-?\d{1,3}[.,]\d+)\s*[,;]\s*(-?\d{1,3}[.,]\d+)\s*$/);if(!m)return null;const lat=parseFloat(m[1].replace(',','.')),lng=parseFloat(m[2].replace(',','.'));return corrigirPonto(lat,lng);}
+// Janela de horario da parada ("08:00-12:00", "8h as 12h", "ate 12:00").
+// Sem janela legivel, null: a otimizacao nao inventa horario.
+function janelaMinutos(window){
+ const s=String(window||'').toLowerCase();if(!s.trim())return null;
+ const tempos=[...s.matchAll(/(\d{1,2})(?::|h)(\d{2})?/g)]
+   .map(m=>{const h=+m[1],min=+(m[2]||0);return h<=23&&min<=59?h*60+min:null;})
+   .filter(v=>v!=null);
+ if(!tempos.length)return null;
+ if(/at[eé]|antes/.test(s)&&tempos.length===1)return{inicio:null,fim:tempos[0]};
+ if(tempos.length>=2)return{inicio:Math.min(tempos[0],tempos[1]),fim:Math.max(tempos[0],tempos[1])};
+ return{inicio:tempos[0],fim:null};}
 function routeKm(points,roadFactor){let total=0,legs=[];for(let i=1;i<points.length;i++){const d=haversineKm(points[i-1],points[i]);const km=d==null?null:d*(roadFactor||1.3);legs.push(km);if(km!=null)total+=km;}return{total,legs};}
 // Rua e número da casa a partir do endereço: é o que permite enxergar
 // "voltei para a mesma rua" — distância sozinha não enxerga isso.
@@ -82,12 +93,21 @@ function optimize(start,stops,opts){
  // RNG com semente fixa: mesmo resultado a cada toque, sem depender de sorte.
  let seed=123456789;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
  const exactLimit=opts.exactLimit??12;
- const deadline=Date.now()+(opts.timeBudgetMs??(N<30?250:(N<=160?2500:3500)));
+ const deadline=Date.now()+(opts.timeBudgetMs??(N<30?250:(N<=160?1500:2500))); // medido na rota real: mesma qualidade, ~40% mais rapido
  // Inteligência de rua: voltar a um trecho de rua já entregue e inverter o
  // sentido dos números custam tempo (manobra, procura, vai-e-volta) mesmo
  // quando o km em linha reta parece curto. Entram no custo como km
  // equivalentes, então a busca troca um pouco de km por não voltar.
- const{infos,cluster}=clustersRua(geo);
+ const{infos,cluster:clusterBruto}=clustersRua(geo);
+ // Ids compactos de trecho + carimbo de visita: penalidade sem alocar
+ // Set a cada candidato (a busca avalia milhares de ordens no celular).
+ const mapaCluster=new Map();const cluster=clusterBruto.map(c=>{
+   if(!mapaCluster.has(c))mapaCluster.set(c,mapaCluster.size);return mapaCluster.get(c);});
+ const vistoTrecho=new Int32Array(mapaCluster.size);let geracaoTrecho=0;
+ const janelas=geo.map(s=>janelaMinutos(s.window));
+ const temJanela=janelas.some(Boolean);
+ const inicioMin=opts.inicioEm?(()=>{const d=new Date(opts.inicioEm);return d.getHours()*60+d.getMinutes();})():null;
+ const velocidadeKmh=opts.velocidadeKmh||28,paradaMin=opts.paradaMin??2;
  const pesoRevisita=opts.streetRevisitKm??0.15;
  const pesoInversao=opts.streetReversalKm??0.08;
 
@@ -98,20 +118,34 @@ function optimize(start,stops,opts){
    if(exitD)c+=exitD[seq[seq.length-1]];
    return c;
  }
- function penalidades(seq){
-   let pen=0;const vistas=new Set();let anterior=-1;
+ function penalidades(seq,entryD){
+   let pen=0;geracaoTrecho++;let anterior=-1;
    for(let pos=0;pos<seq.length;pos++){
      const c=cluster[seq[pos]];
-     if(c!==anterior){if(vistas.has(c))pen+=pesoRevisita;vistas.add(c);anterior=c;}
+     if(c!==anterior){if(vistoTrecho[c]===geracaoTrecho)pen+=pesoRevisita;vistoTrecho[c]=geracaoTrecho;anterior=c;}
      if(pos>=2&&cluster[seq[pos-2]]===c&&cluster[seq[pos-1]]===c){
        const a=infos[seq[pos-2]].numero,b=infos[seq[pos-1]].numero,d=infos[seq[pos]].numero;
        if(a!=null&&b!=null&&d!=null&&(b-a)*(d-b)<0&&Math.abs(b-a)>=5&&Math.abs(d-b)>=5)
          pen+=pesoInversao;
      }
    }
+   // Janela de horario: atrasar custa caro, esperar um pouco custa
+   // pouco — a ordem respeita o horario sem cruzar a cidade a toa.
+   if(temJanela&&inicioMin!=null&&entryD&&seq.length){
+     let tempo=inicioMin+entryD[seq[0]]/velocidadeKmh*60;
+     for(let pos=0;pos<seq.length;pos++){
+       const j=janelas[seq[pos]];
+       if(j){
+         if(j.fim!=null&&tempo>j.fim)pen+=(tempo-j.fim)*1.5; // perder a janela = voltar depois
+         if(j.inicio!=null&&tempo<j.inicio){pen+=(j.inicio-tempo)*0.02;tempo=j.inicio;}
+       }
+       tempo+=paradaMin;
+       if(pos<seq.length-1)tempo+=D[seq[pos]][seq[pos+1]]/velocidadeKmh*60;
+     }
+   }
    return pen;
  }
- function cost(seq,entryD,exitD){return costKm(seq,entryD,exitD)+penalidades(seq);}
+ function cost(seq,entryD,exitD){return costKm(seq,entryD,exitD)+penalidades(seq,entryD);}
  // Exato (Held-Karp) para grupo pequeno: melhor ordem garantida.
  function exactSolve(idxs,entryD,exitD){
    const n=idxs.length,size=1<<n;
@@ -138,16 +172,21 @@ function optimize(start,stops,opts){
      for(const i of rest)if(D[cur][i]<bd){bd=D[cur][i];nx=i;}cur=nx;}
    return seq;
  }
- function cheapestInsertion(idxs,entryD,exitD){
+ function cheapestInsertion(idxs,entryD,exitD,longe){
    const rest=new Set(idxs);let first=null,bd=Infinity;
    for(const i of rest)if(entryD[i]<bd){bd=entryD[i];first=i;}
    const seq=[first];rest.delete(first);
-   while(rest.size){let bi=null,bpos=0,bc=Infinity;
-     for(const i of rest)for(let pos=0;pos<=seq.length;pos++){
-       const prev=pos===0?null:seq[pos-1],next=pos<seq.length?seq[pos]:null;
-       const add=(prev==null?entryD[i]:D[prev][i])+(next==null?(exitD?exitD[i]:0):D[i][next])
-         -(prev==null?(next==null?0:entryD[next]):(next==null?(exitD?exitD[prev]:0):D[prev][next]));
-       if(add<bc){bc=add;bi=i;bpos=pos;}}
+   while(rest.size){let bi=null,bpos=0,bc=longe?-Infinity:Infinity;
+     for(const i of rest){
+       let melhorPos=0,melhorAdd=Infinity;
+       for(let pos=0;pos<=seq.length;pos++){
+         const prev=pos===0?null:seq[pos-1],next=pos<seq.length?seq[pos]:null;
+         const add=(prev==null?entryD[i]:D[prev][i])+(next==null?(exitD?exitD[i]:0):D[i][next])
+           -(prev==null?(next==null?0:entryD[next]):(next==null?(exitD?exitD[prev]:0):D[prev][next]));
+         if(add<melhorAdd){melhorAdd=add;melhorPos=pos;}}
+       // Mais barata entra primeiro; mais longe entra primeiro na outra
+       // construcao (semeia os extremos e evita cruzar a area no fim).
+       if(longe?melhorAdd>bc:melhorAdd<bc){bc=melhorAdd;bi=i;bpos=melhorPos;}}
      seq.splice(bpos,0,bi);rest.delete(bi);}
    return seq;
  }
@@ -179,6 +218,15 @@ function optimize(start,stops,opts){
        const c=cost(cand,entryD,exitD);
        if(c+1e-9<atual){seq.splice(0,n,...cand);atual=c;improved=true;}
      }
+     // Or-opt: mover 2-3 paradas vizinhas juntas (mesma rua/quadra)
+     // para outro ponto da rota, sem desfazer o trecho.
+     for(const tam of [2,3])for(let i=0;i+tam<=n;i++)
+       for(let pos=Math.max(0,i-janela);pos<Math.min(n-tam+1,i+janela+1);pos++){
+         if(pos===i)continue;
+         const cand=seq.slice();const trecho=cand.splice(i,tam);cand.splice(pos,0,...trecho);
+         const c=cost(cand,entryD,exitD);
+         if(c+1e-9<atual){seq.splice(0,n,...cand);atual=c;improved=true;}
+       }
    }
    return seq;
  }
@@ -246,11 +294,14 @@ function optimize(start,stops,opts){
      // Grupo pequeno: exato de km disputando com a ordem por rua pelo custo
      // completo (sem rua identificada, o exato continua sendo o melhor).
      const exato=exactSolve(idxs,entryD,exitD);
-     return cost(porRua,entryD,exitD)+1e-9<cost(exato,entryD,exitD)?porRua:exato;
+     const base=cost(porRua,entryD,exitD)+1e-9<cost(exato,entryD,exitD)?porRua:exato;
+     // O exato e de km; janela de horario/rua entram no custo completo,
+     // entao a busca local confere a ordem pelo custo inteiro.
+     return localSearch(base,entryD,exitD);
    }
    const candidates=[nnSolve(idxs,entryD),porRua,
      sweepSolve(idxs,entryPt,1),sweepSolve(idxs,entryPt,-1)];
-   if(idxs.length<=160)candidates.push(cheapestInsertion(idxs,entryD,exitD));
+   if(idxs.length<=160)candidates.push(cheapestInsertion(idxs,entryD,exitD),cheapestInsertion(idxs,entryD,exitD,true));
    // NN começando pela parada mais longe da entrada (outra forma de varrer a área)
    let far=idxs[0];for(const i of idxs)if(entryD[i]>entryD[far])far=i;
    candidates.push(nnSolve(idxs,entryD,far));
@@ -305,6 +356,27 @@ function optimize(start,stops,opts){
  }
  return solved.flat().map(i=>geo[i]).concat(noGeo);
 }
+// Parada nova no meio do dia entra na posicao de menor desvio da rota
+// ja otimizada (respeitando a prioridade), nao no fim da lista.
+function inserirMelhorPosicao(inicio,pendentes,nova,opts){
+ opts=opts||{};const road=opts.roadFactor||1.3;
+ const lista=(pendentes||[]).slice();
+ if(!pontoValido(nova)||!lista.some(pontoValido)){lista.push(nova);return lista;}
+ let melhorPos=lista.length,melhorCusto=Infinity;
+ for(let pos=0;pos<=lista.length;pos++){
+   const antes=pos>0?lista[pos-1]:inicio,depois=pos<lista.length?lista[pos]:null;
+   let custo=0;
+   if(pontoValido(antes))custo+=haversineKm(antes,nova)*road;
+   if(depois&&pontoValido(depois)){
+     custo+=haversineKm(nova,depois)*road;
+     if(pontoValido(antes))custo-=haversineKm(antes,depois)*road;
+   }
+   const prioNova=nova.priority??1;
+   if(pos>0&&(lista[pos-1].priority??1)>prioNova)custo+=1000;
+   if(depois&&(depois.priority??1)<prioNova)custo+=1000;
+   if(custo<melhorCusto){melhorCusto=custo;melhorPos=pos;}
+ }
+ lista.splice(melhorPos,0,nova);return lista;}
 function summarize(start,stops,settings,now){
  settings=settings||{};const road=settings.roadFactor||1.3,speed=settings.speedKmh||28,stopMin=settings.stopMinutes??2;
  const startOk=pontoValido(start);
@@ -606,5 +678,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,pontoValido,corrigirPonto,agruparParadas,organizarSacos,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,pontoValido,corrigirPonto,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });

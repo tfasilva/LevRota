@@ -572,11 +572,19 @@ async function adicionarParadas(lista,origem,resumoImportacao){
   const novas=lista.filter(p=>p.address).map(novaParada);
   if(!novas.length){toast('Nada para adicionar — confira o endereço/lista.');return;}
   const paradasAntes=estado.paradas.length;
-  estado.paradas.push(...novas);
+  if(origem==='manual'&&novas.length===1&&temPonto(novas[0])
+     &&estado.paradas.some(p=>p.status==='pendente'&&temPonto(p))){
+    // Parada nova no meio do dia: entra na posicao de menor desvio.
+    const feitas=estado.paradas.filter(p=>p.status!=='pendente');
+    const pendentes=estado.paradas.filter(p=>p.status==='pendente');
+    const inicio=(ultimoPonto&&temPonto(ultimoPonto))?ultimoPonto:estado.partida;
+    estado.paradas=feitas.concat(RotaCore.inserirMelhorPosicao(inicio,pendentes,novas[0],
+      {roadFactor:estado.cfg.fator}));
+  }else estado.paradas.push(...novas);
   if(RotaCore.agruparParadas)estado.paradas=RotaCore.agruparParadas(estado.paradas);
   const paradasEntraram=estado.paradas.length-paradasAntes;
   const importacao=origem!=='manual';
-  if(!importacao)estado.otimizadaEm=null;
+  if(!importacao&&paradasAntes===0)estado.otimizadaEm=null;
   render();
   const pacotes=resumoImportacao?.pacotes??novas.reduce((a,p)=>a+(+p.packages||1),0);
   const totalPacotes=estado.paradas.reduce((a,p)=>a+(+p.packages||1),0);
@@ -679,10 +687,17 @@ $('btnRastrear').onclick=()=>{
 // na lista, sacos na ordem nova). Retorna as estatísticas ou null.
 function otimizarRota(){
   const pendentes=estado.paradas.filter(p=>p.status==='pendente');
-  const partidaEfetiva=temPonto(estado.partida)?estado.partida:pendentes.find(temPonto);
-  if(!partidaEfetiva||pendentes.length<2)return null;
   const feitas=estado.paradas.filter(p=>p.status!=='pendente');
-  const resumoOpts={roadFactor:estado.cfg.fator,returnToStart:false};
+  // No meio do dia, reotimiza de onde ele ESTA (GPS ligado ou ultima
+  // entrega), nao do galpao: rota aberta, inicio e fim distintos,
+  // sem voltar para tras desnecessariamente.
+  const ultimaFeita=[...feitas].filter(temPonto)
+    .sort((a,b)=>(b.entregueEm||0)-(a.entregueEm||0))[0];
+  const partidaEfetiva=(ultimoPonto&&temPonto(ultimoPonto))?ultimoPonto
+    :(ultimaFeita||(temPonto(estado.partida)?estado.partida:pendentes.find(temPonto)));
+  if(!partidaEfetiva||pendentes.length<2)return null;
+  const resumoOpts={roadFactor:estado.cfg.fator,returnToStart:false,
+    inicioEm:Date.now(),velocidadeKmh:estado.cfg.velocidade,paradaMin:estado.cfg.paradaMin};
   const antes=RotaCore.analisarOrdem(partidaEfetiva,pendentes,resumoOpts);
   const ordenadas=RotaCore.optimize(partidaEfetiva,pendentes,resumoOpts);
   const depois=RotaCore.analisarOrdem(partidaEfetiva,ordenadas,resumoOpts);
