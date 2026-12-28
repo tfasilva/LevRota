@@ -3,11 +3,12 @@ const $=id=>document.getElementById(id);
 const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
-function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},paradas:[],percorridoGpsKm:0,pacotesPorSaco:10,otimizadaEm:null,
+function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,viradaPerguntadaEm:null,
  cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,navegador:'maps',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
  if(typeof RotaCore!=='undefined'&&RotaCore.agruparParadas)m.paradas=RotaCore.agruparParadas(m.paradas);
+ m.paradasPorSaco=e.paradasPorSaco||e.pacotesPorSaco||10;delete m.pacotesPorSaco;
  m.historico=e.historico||{};m.rotasSalvas=e.rotasSalvas||{};return m;}
 function novoIdUsuario(){return 'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function carregarUsuarios(){
@@ -76,6 +77,8 @@ function pacotesDaParada(p){
  while(expandidos.length<total)expandidos.push({code:'',sequence:null});
  return expandidos.map((pacote,j)=>({...pacote,indice:j+1,total:expandidos.length}));
 }
+function rotuloStatus(p){return p.status==='entregue'?'✅ Entregue':p.status==='falhou'?'✕ Não entregue':p.status==='devolvido'?'🏭 Devolvido Galpão':'⏳ Pendente';}
+function classeStatus(p){return p.status==='entregue'?'ok':(p.status==='falhou'||p.status==='devolvido')?'erro':'pend';}
 function cardsPacotes(p,posicaoRota){
  const pacotes=pacotesDaParada(p);
  const grupo=pacotes.length>1
@@ -84,7 +87,7 @@ function cardsPacotes(p,posicaoRota){
   <article class="pacote-card">
     <header><span class="pacote-card-icone" aria-hidden="true">📦</span>
       <strong>Pacote ${pacote.indice} de ${pacote.total}</strong>
-      <span class="selo ${p.status==='entregue'?'ok':p.status==='falhou'?'erro':'pend'}">${p.status==='entregue'?'✅ Entregue':p.status==='falhou'?'✕ Não entregue':'⏳ Pendente'}</span></header>
+      <span class="selo ${classeStatus(p)}">${rotuloStatus(p)}</span></header>
     <dl>
       <div><dt>Ordem do pacote</dt><dd>${pacote.sequence!=null?'#'+pacote.sequence:'—'}</dd></div>
       <div><dt>ID / código</dt><dd>${pacote.code?esc(pacote.code):'Sem código na lista'}</dd></div>
@@ -140,11 +143,6 @@ function render(){
     ['⏱️ Tempo estimado total',RotaCore.fmtMin(tempoTotalMin),
      r.pending?'chegada '+r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'rota concluída']
   ].map(([t,v,sub])=>`<div class="card"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
-  const sacosResumo=temRota?RotaCore.organizarSacos(estado.paradas,estado.pacotesPorSaco||10):[];
-  const orgBotao=$('organizacaoResumoBotao');
-  if(orgBotao)orgBotao.textContent=temRota
-    ?sacosResumo.length+' saco(s) de até '+(estado.pacotesPorSaco||10)+' pacotes · '+r.packages+' pacotes na ordem da rota'
-    :'Separar em sacos na ordem da rota';
   const rotuloOrdem=estado.otimizadaEm?'✨ ordem otimizada':'ordem atual — toque em Otimizar';
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
     if(el){el.textContent=rotuloOrdem;el.className='selo '+(estado.otimizadaEm?'ok':'pend');}});
@@ -228,7 +226,9 @@ function renderProxima(r){
   const i=estado.paradas.findIndex(p=>p.status==='pendente');
   if(i<0){
     caixa.innerHTML=estado.paradas.length
-      ?'<div class="proxima-feita">🎉 <strong>Rota concluída!</strong><span>Todas as paradas foram tratadas. Bom descanso.</span></div>'
+      ?`<div class="proxima-feita">🎉 <strong>Rota concluída!</strong><span>Todas as paradas foram tratadas. Ao encerrar, ela vai para os relatórios e a página inicial fica livre para uma nova importação.</span>
+        <span class="proxima-acoes"><button class="btn" data-proxima="relatorio">📊 Ver relatório</button>
+        <button class="btn primario" data-proxima="concluir">✅ Encerrar rota e liberar nova importação</button></span></div>`
       :'<div class="proxima-feita">🧭 <strong>Nenhuma rota ainda</strong><span>Importe a lista do dia para a próxima parada aparecer aqui.</span></div>';
     return;
   }
@@ -260,6 +260,8 @@ function renderProxima(r){
 }
 $('proximaParada').addEventListener('click',e=>{
   const btn=e.target.closest('[data-proxima]');if(!btn)return;
+  if(btn.dataset.proxima==='relatorio'){abrirVista('dashboard','📊 Dashboard e relatórios');return;}
+  if(btn.dataset.proxima==='concluir'){arquivarRotaAtual('concluida');return;}
   const p=estado.paradas.find(x=>x.id===btn.dataset.id);if(!p)return;
   if(btn.dataset.proxima==='compartilhar'){compartilharDestino(p);return;}
   if(btn.dataset.proxima==='mapa'){
@@ -298,7 +300,7 @@ function renderLista(r){
     if(estado.cfg.pausaMin&&estado.cfg.pausaApos&&pendentesVistas===estado.cfg.pausaApos)relogio+=estado.cfg.pausaMin*60000;
     if(temPonto(p))anterior=p;});
   const sacoPorId={};
-  RotaCore.organizarSacos(estado.paradas,estado.pacotesPorSaco||10)
+  RotaCore.organizarSacos(estado.paradas,estado.paradasPorSaco||10)
     .forEach(saco=>saco.itens.forEach(item=>{sacoPorId[item.parada.id]=saco.numero;}));
   const geoIdxPorId={};let geoConta=0;
   estado.paradas.forEach(p=>{if(temPonto(p))geoIdxPorId[p.id]=geoConta++;});
@@ -311,7 +313,7 @@ function renderLista(r){
     const gi=geoIdxPorId[p.id];
     const leg=(r.legs&&gi!=null)?(temPonto(estado.partida)?r.legs[gi]:(gi>0?r.legs[gi-1]:null)):null;
     const legRotulo=gi===0&&temPonto(estado.partida)?'da partida':'da anterior';
-    const selo=p.status==='entregue'?'<span class="selo ok">✅ Entregue</span>':p.status==='falhou'?'<span class="selo erro">✕ Não entregue</span>':'<span class="selo pend">⏳ Pendente</span>';
+    const selo='<span class="selo '+classeStatus(p)+'">'+rotuloStatus(p)+'</span>';
     const prio=['🔴 Alta','🟡 Normal','🟢 Baixa'][p.priority??1];
     const li=document.createElement('li');li.className='parada '+p.status;li.dataset.paradaId=p.id;li.title='Toque para ver no mapa';
     const links=linksParada(p);
@@ -345,11 +347,72 @@ function renderLista(r){
   $('listaVazia').style.display=visiveis?'none':'block';
   if(estado.paradas.length&&!visiveis)$('listaVazia').textContent='Nenhuma parada neste filtro/busca.';
 }
-function renderHistorico(){
-  const dias=Object.entries(estado.historico||{}).sort().reverse().slice(0,14);
-  $('historico').innerHTML=dias.length?'<h3>📅 Dias anteriores</h3>'+dias.map(([d,h])=>
-    `<p class="muted">${esc(d)} — ${h.entregues}/${h.total} entregues · ${RotaCore.fmtKm(h.km)} · GPS ${RotaCore.fmtKm(h.gpsKm||0)}</p>`).join(''):'';
+function htmlHistorico(){
+  const dias=Object.entries(estado.historico||{}).reverse().slice(0,30);
+  if(!dias.length)return'';
+  return '<h3>📅 Relatórios de rotas anteriores</h3>'+dias.map(([d,h])=>{
+    const detalhe=(h.paradas&&h.paradas.length)
+      ?`<details class="historico-detalhe"><summary>Ver paradas (${h.paradas.length})</summary><ol>${h.paradas.map((x,i)=>
+        `<li>${i+1}. ${esc(x.enderecoBase||x.address)} — ${rotuloStatus(x)} · 📦 ${x.packages||1} pacote(s)${x.doneAt?' · '+esc(x.doneAt):''}</li>`).join('')}</ol></details>`:'';
+    return `<div class="historico-rota"><p><strong>${esc(h.data||d)}</strong> — ${h.entregues}/${h.total} entregues`
+      +(h.naoEntregues?` · ${h.naoEntregues} não entregues`:'')
+      +(h.devolvidos?` · 🏭 ${h.devolvidos} devolvidos ao galpão`:'')
+      +` · ${RotaCore.fmtKm(h.km)} · GPS ${RotaCore.fmtKm(h.gpsKm||0)}</p>${detalhe}</div>`;}).join('');
 }
+function renderHistorico(){const el=$('historico');if(el)el.innerHTML=htmlHistorico();}
+// Arquiva a rota atual nos relatórios (histórico detalhado) e libera a
+// página inicial para uma nova importação.
+function arquivarRotaAtual(motivo){
+  if(!estado.paradas.length){estado.data=hoje();render();abrirVista('inicio');return;}
+  const r=resumo();
+  const chave=estado.historico[estado.data]
+    ?estado.data+' '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+    :estado.data;
+  estado.historico[chave]={data:estado.data,total:r.totalStops,
+    entregues:estado.paradas.filter(x=>x.status==='entregue').length,
+    naoEntregues:estado.paradas.filter(x=>x.status==='falhou').length,
+    devolvidos:estado.paradas.filter(x=>x.status==='devolvido').length,
+    pacotes:r.packages,km:r.totalKm,gpsKm:estado.percorridoGpsKm||0,
+    motivo:motivo||'encerrada',encerradaEm:new Date().toISOString(),
+    paradas:estado.paradas.map(x=>{const copia={...x};delete copia.foto;return copia;})};
+  estado.data=hoje();estado.paradas=[];estado.percorridoGpsKm=0;estado.otimizadaEm=null;
+  estado.viradaPerguntadaEm=null;
+  render();abrirVista('inicio');
+  toast(motivo==='devolvidos-galpao'
+    ?'🏭 Não entregues fechados como Devolvidos Galpão. Rota nos relatórios — página inicial livre para nova importação.'
+    :'✅ Rota guardada nos relatórios — página inicial livre para uma nova importação.');
+}
+// Virada do dia ao entrar no app: rota anterior concluída vai sozinha
+// para os relatórios; se começou e não terminou, pergunta se continua
+// ou devolve os não entregues ao galpão.
+function dataAnterior(dataTexto){
+  const m=String(dataTexto||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)return false;
+  const d=new Date(+m[3],+m[2]-1,+m[1]);const h=new Date();h.setHours(0,0,0,0);
+  return d<h;
+}
+function verificarViradaDia(){
+  if(document.body.classList.contains('bloqueado'))return;
+  if(!estado.paradas.length||!dataAnterior(estado.data))return;
+  const pendentes=estado.paradas.filter(x=>x.status==='pendente');
+  if(!pendentes.length){arquivarRotaAtual('concluida');return;}
+  if(estado.viradaPerguntadaEm===hoje())return;
+  const pacotesPendentes=pendentes.reduce((a,x)=>a+(+x.packages||1),0);
+  $('viradaDiaTexto').innerHTML=`A rota de <strong>${esc(estado.data)}</strong> começou e não terminou: faltam <strong>${pendentes.length} parada(s)</strong> (${pacotesPendentes} pacote(s)).<br><br>`
+    +'Continuar mantém todo o fluxo dela. Devolver fecha os não entregues como <strong>Devolvidos Galpão</strong>, guarda a rota nos relatórios e volta à página inicial para inserir uma nova rota.';
+  $('viradaDia').classList.remove('oculto');
+}
+$('btnContinuarRotaAnterior').onclick=()=>{
+  estado.viradaPerguntadaEm=hoje();
+  $('viradaDia').classList.add('oculto');render();abrirVista('inicio');
+  toast('▶️ Continuando a rota anterior — fluxo mantido.');
+};
+$('btnDevolverGalpao').onclick=()=>{
+  const hora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  estado.paradas.forEach(x=>{if(x.status==='pendente'){
+    x.status='devolvido';x.doneAt='Devolvido Galpão '+hora;}});
+  $('viradaDia').classList.add('oculto');
+  arquivarRotaAtual('devolvidos-galpao');
+};
 
 function alertaJanela(p,eta){if(!eta||!p.window)return'';const m=String(p.window).match(/(\d{1,2})[:h](\d{2})?/);if(!m)return'';
   const limite=new Date(eta);limite.setHours(+m[1],+(m[2]||0),0,0);
@@ -514,7 +577,7 @@ $('btnCompartilhar').onclick=()=>{
     `🧾 Relatório: ${r.done}/${r.totalStops} paradas · km do percurso ${RotaCore.fmtKm(r.totalKm)}`+
     (estado.paradas.some(p=>p.duracaoMinReal!=null)
       ?` · duração total ${fmtMin1(estado.paradas.filter(p=>p.duracaoMinReal!=null).reduce((s,p)=>s+p.duracaoMinReal,0))} · média ${fmtMin1(estado.paradas.filter(p=>p.duracaoMinReal!=null).reduce((s,p)=>s+p.duracaoMinReal,0)/estado.paradas.filter(p=>p.duracaoMinReal!=null).length)} por entrega`:''),
-    ...estado.paradas.map((p,i)=>`${p.status==='entregue'?'✅':p.status==='falhou'?'✕':'⏳'} ${i+1}. ${p.address}${rotuloOrdemPacote(p)?' · 📦 '+rotuloOrdemPacote(p):''}${p.duracaoMinReal!=null?' · ⏱️ '+fmtMin1(p.duracaoMinReal):''}`)];
+    ...estado.paradas.map((p,i)=>`${p.status==='entregue'?'✅':p.status==='falhou'?'✕':p.status==='devolvido'?'🏭':'⏳'} ${i+1}. ${p.address}${rotuloOrdemPacote(p)?' · 📦 '+rotuloOrdemPacote(p):''}${p.duracaoMinReal!=null?' · ⏱️ '+fmtMin1(p.duracaoMinReal):''}`)];
   window.open('https://wa.me/?text='+encodeURIComponent(linhas.join('\n')),'_blank');
 };
 
@@ -593,7 +656,7 @@ $('btnExportarCsv').onclick=()=>{
   const r=resumo();
   let geoCsv=0;estado.paradas.forEach((p,i)=>{const gi=temPonto(p)?geoCsv++:null;
     const leg=(r.legs&&gi!=null)?(temPonto(estado.partida)?r.legs[gi]:(gi>0?r.legs[gi-1]:null)):null;
-    linhas.push([i+1,ordensPacoteParada(p).join(' | '),p.paradaOriginal||'',p.rotaId||'',p.address,p.name||'',p.phone||'',p.packages||1,['Alta','Normal','Baixa'][p.priority??1],p.window||'',codigosParada(p).join(' | '),p.status,leg==null?'':leg.toFixed(2).replace('.',','),p.entregueEm?new Date(p.entregueEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'',p.duracaoMinReal!=null?String(p.duracaoMinReal).replace('.',','):''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));});
+    linhas.push([i+1,ordensPacoteParada(p).join(' | '),p.paradaOriginal||'',p.rotaId||'',p.address,p.name||'',p.phone||'',p.packages||1,['Alta','Normal','Baixa'][p.priority??1],p.window||'',codigosParada(p).join(' | '),rotuloStatus(p),leg==null?'':leg.toFixed(2).replace('.',','),p.entregueEm?new Date(p.entregueEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'',p.duracaoMinReal!=null?String(p.duracaoMinReal).replace('.',','):''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));});
   const durCsv=estado.paradas.filter(p=>p.duracaoMinReal!=null).map(p=>p.duracaoMinReal);
   linhas.push('','"Resumo do dia"');
   linhas.push('"Dia";"'+estado.data+'"');
@@ -605,16 +668,14 @@ $('btnExportarCsv').onclick=()=>{
 };
 $('btnImprimir').onclick=()=>window.print();
 $('btnNovoDia').onclick=()=>{
-  if(!confirm('Encerrar o dia? O resumo vai para o histórico e a lista limpa para o próximo dia.'))return;
-  const r=resumo();
-  estado.historico[estado.data]={total:r.totalStops,entregues:estado.paradas.filter(p=>p.status==='entregue').length,km:r.totalKm,gpsKm:estado.percorridoGpsKm||0};
-  estado.data=hoje();estado.paradas=[];estado.percorridoGpsKm=0;estado.otimizadaEm=null;render();toast('🌅 Dia encerrado e guardado no histórico. Boa rota!');
+  if(!confirm('Encerrar o dia? A rota vai para os relatórios e a página inicial fica livre para uma nova importação.'))return;
+  arquivarRotaAtual('encerrada');
 };
 
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-sacos-fechados').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-inicio-dia').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -816,7 +877,10 @@ document.querySelectorAll('.menu-item[data-vista]').forEach(btn=>{
  btn.onclick=()=>abrirVista(btn.dataset.vista,btn.dataset.titulo);});
 document.querySelectorAll('.menu-item[data-acao]').forEach(btn=>{
  btn.onclick=()=>{fecharMenu();
-  if(btn.dataset.acao==='mapa')$('btnMostrarMapa').click();
+  if(btn.dataset.acao==='mapa'){abrirVista('inicio');
+    setTimeout(()=>$('btnMapaTelaCheia').click(),80);}
+  if(btn.dataset.acao==='editar-rota')$('btnInicioImportar').click();
+  if(btn.dataset.acao==='adicionar-manual')$('btnInicioAdicionar').click();
   if(btn.dataset.acao==='bloquear')$('btnBloquearAgora').click();};});
 document.querySelectorAll('[data-atalho]').forEach(btn=>{
  btn.onclick=()=>{const alvo=$(btn.dataset.atalho);if(alvo)alvo.click();};});
@@ -831,7 +895,7 @@ function relatorioDia(r,duracoes){
  const linhas=estado.paradas.map((p,i)=>`<tr>
    <td>${i+1}</td><td>${esc(p.enderecoBase||p.address)}</td>
    <td>${p.packages||1}</td>
-   <td>${p.status==='entregue'?'✅':p.status==='falhou'?'✕':'⏳'}</td>
+   <td>${p.status==='entregue'?'✅':p.status==='falhou'?'✕':p.status==='devolvido'?'🏭':'⏳'}</td>
    <td>${p.entregueEm?new Date(p.entregueEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</td>
    <td>${p.duracaoMinReal!=null?fmtMin1(p.duracaoMinReal):(p.status==='entregue'?'1ª entrega':'—')}</td></tr>`).join('');
  return `<div class="relatorio-dia">
@@ -855,6 +919,7 @@ function renderDashboard(r){
  const caixa=$('dashboardCards');if(!caixa)return;
  const entregues=estado.paradas.filter(p=>p.status==='entregue').length;
  const falhou=estado.paradas.filter(p=>p.status==='falhou').length;
+ const devolvidos=estado.paradas.filter(p=>p.status==='devolvido').length;
  const coletas=estado.paradas.filter(p=>p.tipo==='coleta').length;
  const duracoes=estado.paradas.filter(p=>p.duracaoMinReal!=null).map(p=>p.duracaoMinReal);
  const carregados=estado.paradas.filter(p=>p.carregado).length;
@@ -862,7 +927,7 @@ function renderDashboard(r){
  const custo=estado.cfg.combustivel&&estado.cfg.consumo?'R$ '+(r.totalKm/estado.cfg.consumo*estado.cfg.combustivel).toFixed(2).replace('.',','):'—';
  caixa.innerHTML=[
   ['📦 Paradas',r.done+' / '+r.totalStops],['⏳ Faltam',r.pending],
-  ['✅ Entregues',entregues],['✕ Não entregues',falhou],
+  ['✅ Entregues',entregues],['✕ Não entregues',falhou],['🏭 Devolvidos Galpão',devolvidos],
   ['🛣️ Km total (est.)',RotaCore.fmtKm(r.totalKm)],
   ['✅ Já percorreu (est.)',RotaCore.fmtKm(r.doneKm)],
   ['🎯 Km que falta',RotaCore.fmtKm(r.remainingKm)],
@@ -878,16 +943,17 @@ function renderDashboard(r){
   (semPonto?` · ⚠️ <strong>${semPonto}</strong> parada(s) sem ponto no mapa (use 🧭 Ações da rota → Localizar endereços sem ponto)`:' · ✅ todas as paradas com ponto no mapa')+`.</p>`+
   (duracoes.length?`<p>⏱️ <strong>Duração real entre entregas</strong> (da entrega anterior até clicar na atual): média de <strong>${String(Math.round(duracoes.reduce((s,x)=>s+x,0)/duracoes.length*10)/10).replace('.',',')} min</strong> em ${duracoes.length} entrega(s), total de <strong>${String(Math.round(duracoes.reduce((s,x)=>s+x,0)*10)/10).replace('.',',')} min</strong>.</p>`:'')+
   relatorioDia(r,duracoes)+
-  `<p>🗂️ Histórico e rotas salvas ficam em <strong>⚙️ Configurações</strong>, no menu ☰. Relatórios: resumo no WhatsApp, CSV e impressão nos botões abaixo.</p>`;
+  `<p>🗂️ Rotas salvas ficam em <strong>⚙️ Configurações</strong>, no menu ☰. Relatórios: resumo no WhatsApp, CSV e impressão nos botões abaixo.</p>`+
+  htmlHistorico();
 }
 // --- Organização dos pacotes em sacos (janela própria, com Sair) ---
 let filtroOrganizacao='todos';
 const sacosAbertos=new Set(); // sacos nascem fechados; + abre o detalhe
 function renderOrganizacao(){
  const caixa=$('listaSacos');if(!caixa)return;
- const porSaco=Math.max(1,Math.min(100,+estado.pacotesPorSaco||10));
- estado.pacotesPorSaco=porSaco;
- const seletor=$('separacaoSacos'),campo=$('pacotesPorSaco');
+ const porSaco=Math.max(1,Math.min(100,+estado.paradasPorSaco||10));
+ estado.paradasPorSaco=porSaco;
+ const seletor=$('separacaoSacos'),campo=$('paradasPorSaco');
  if(seletor&&[...seletor.options].some(o=>+o.value===porSaco))seletor.value=String(porSaco);
  if(campo&&document.activeElement!==campo)campo.value=porSaco;
  const sacos=RotaCore.organizarSacos(estado.paradas,porSaco);
@@ -896,7 +962,7 @@ function renderOrganizacao(){
  const carregados=pendentes.filter(x=>x.carregado).length;
  const sacosVariados=sacos.filter(s=>s.ordensVariadas).length;
  $('organizacaoResumo').innerHTML=estado.paradas.length
-  ?`🧺 <strong>${sacos.length} saco(s)</strong> de até <strong>${porSaco} pacotes</strong> · <strong>${totalPacotes} pacotes</strong> em <strong>${estado.paradas.length} paradas</strong>`
+  ?`🧺 <strong>${sacos.length} saco(s)</strong> de até <strong>${porSaco} paradas</strong> · <strong>${estado.paradas.length} paradas</strong> · <strong>${totalPacotes} pacotes</strong>`
    +` · ✅ carregados <strong>${carregados}/${pendentes.length}</strong> paradas pendentes`
    +(estado.otimizadaEm?' · ✨ ordem otimizada':' · ⚠️ ordem atual — otimize antes de separar')
    +(sacosVariados?`<br>⚠️ <strong>${sacosVariados} saco(s) com ordens do pacote variadas</strong> — confira a ordem e o ID de cada pacote antes de fechar o saco, para não colocar pacote em saco errado.`:'')
@@ -925,7 +991,7 @@ function renderOrganizacao(){
       <span class="num">${item.posicao}</span>
       <span class="saco-item-texto"><strong>${esc(x.enderecoBase||x.address)}</strong>
        <small>${esc([x.bairro,x.cidade].filter(Boolean).join(' - '))}${x.name?' · 👤 '+esc(x.name):''}</small>
-       <small>📦 ${item.pacotes} pacote(s) nesta parada${x.status==='entregue'?' · ✅ Entregue':x.status==='falhou'?' · ✕ Não entregue':''}</small>
+       <small>📦 ${item.pacotes} pacote(s) nesta parada${x.status!=='pendente'?' · '+rotuloStatus(x):''}</small>
        <span class="saco-pacotes">${pacotesDaParada(x).map(pacote=>
          `<span class="saco-pacote-card"><strong>📦 Pacote ${pacote.indice} de ${pacote.total}</strong>`
          +`<small>Ordem do pacote: ${pacote.sequence!=null?'#'+pacote.sequence:'—'} · ID: ${pacote.code?esc(pacote.code):'sem código na lista'}</small></span>`).join('')}</span></span>
@@ -936,7 +1002,7 @@ function renderOrganizacao(){
   </article>`;}).join('')||'<p class="muted">Nenhum pacote neste filtro.</p>';
 }
 function abrirOrganizacao(){
- if(!estado.paradas.length){toast('Importe a lista do dia primeiro para organizar os pacotes.');return;}
+ if(!estado.paradas.length){toast('Importe a lista do dia primeiro para organizar os sacos.');return;}
  sacosAbertos.clear(); // toda abertura: sacos fechados, + detalha
  renderOrganizacao();
  $('organizacaoPacotes').classList.remove('oculto');
@@ -951,10 +1017,10 @@ function fecharOrganizacao(){
 $('btnOrganizacao').onclick=abrirOrganizacao;
 $('btnSairOrganizacao').onclick=fecharOrganizacao;
 $('btnSairOrganizacaoFim').onclick=fecharOrganizacao;
-$('separacaoSacos').onchange=e=>{estado.pacotesPorSaco=+e.target.value||10;sacosAbertos.clear();render();};
-$('pacotesPorSaco').onchange=e=>{
+$('separacaoSacos').onchange=e=>{estado.paradasPorSaco=+e.target.value||10;sacosAbertos.clear();render();};
+$('paradasPorSaco').onchange=e=>{
  const v=Math.max(1,Math.min(100,Math.floor(+e.target.value)||10));
- estado.pacotesPorSaco=v;sacosAbertos.clear();render();toast('🧺 Separação: de '+v+' em '+v+' pacotes por saco.');};
+ estado.paradasPorSaco=v;sacosAbertos.clear();render();toast('🧺 Separação: de '+v+' em '+v+' paradas por saco.');};
 $('filtroOrganizacao').addEventListener('click',e=>{
  const btn=e.target.closest('[data-filtro-organizacao]');if(!btn)return;
  filtroOrganizacao=btn.dataset.filtroOrganizacao;
@@ -971,6 +1037,14 @@ $('listaSacos').addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('organizacaoPacotes').classList.contains('oculto'))fecharOrganizacao();});
 
+// Informações da rota de hoje nascem fechadas; + expande, − recolhe.
+$('btnAlternarRotaHoje').onclick=()=>{
+ const detalhes=$('rotaHojeDetalhes'),abrir=detalhes.hidden;
+ detalhes.hidden=!abrir;
+ const btn=$('btnAlternarRotaHoje');
+ btn.textContent=abrir?'−':'+';btn.setAttribute('aria-expanded',String(abrir));
+ btn.setAttribute('aria-label',(abrir?'Recolher':'Expandir')+' informações da rota de hoje');
+};
 $('btnInicioImportar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota');
  setTimeout(()=>$('zonaUpload').scrollIntoView({behavior:'smooth',block:'center'}),80);};
 $('btnInicioAdicionar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota');
@@ -978,13 +1052,10 @@ $('btnInicioAdicionar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota'
   $('fEndereco').focus();},120);};
 $('btnInicioAjustes').onclick=()=>{$('ajustesDetalhes').open=true;abrirVista('ajustes','⚙️ Configurações');};
 $('btnNovaRota').onclick=()=>{
- if(!estado.paradas.length){abrirVista('adicionar','➕ Adicionar paradas');setTimeout(()=>$('fEndereco').focus(),450);return;}
- if(!confirm('Começar uma nova rota? A rota atual vai para o histórico deste usuário e a lista limpa.'))return;
- const r=resumo();
- estado.historico[estado.data]={total:r.totalStops,entregues:estado.paradas.filter(p=>p.status==='entregue').length,km:r.totalKm,gpsKm:estado.percorridoGpsKm||0};
- estado.data=hoje();estado.paradas=[];estado.percorridoGpsKm=0;estado.otimizadaEm=null;render();
- abrirVista('adicionar','➕ Adicionar paradas');setTimeout(()=>$('fEndereco').focus(),450);
- toast('➕ Nova rota pronta — adicione ou importe as paradas.');
+ fecharMenu();
+ if(!estado.paradas.length){abrirVista('inicio');return;}
+ if(!confirm('Começar uma nova rota? A rota atual vai para os relatórios e a página inicial fica livre para uma nova importação.'))return;
+ arquivarRotaAtual('encerrada');
 };
 function papelTexto(papel){return papel==='admin'?'🛠️ Administrador':'🚚 Motorista';}
 function renderUsuarios(){
@@ -1219,7 +1290,8 @@ function sessaoValida(){
   return !!(s&&s.usuarioId===bancoUsuarios.atualId&&s.expira>Date.now()&&usuarioAtual().pinHash);}catch(_){return false;}}
 function abrirSessao(){sessionStorage.setItem(CHAVE_SESSAO,
  JSON.stringify({usuarioId:bancoUsuarios.atualId,expira:Date.now()+12*60*60*1000}));
- document.body.classList.remove('bloqueado');reiniciarInatividade();}
+ document.body.classList.remove('bloqueado');reiniciarInatividade();
+ setTimeout(verificarViradaDia,60);}
 function esconderSenhas(){document.querySelectorAll('[data-olho-senha]').forEach(btn=>{
   const campo=$(btn.dataset.olhoSenha);if(campo)campo.type='password';
   btn.textContent='👁️';btn.setAttribute('aria-pressed','false');

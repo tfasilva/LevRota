@@ -408,7 +408,6 @@
     $('btnMapaZoomMenos').onclick=()=>aplicarZoom(zoom-1);
     $('btnMapaEnquadrar').onclick=enquadrar;
     $('btnMapaTelaCheia').onclick=abrirTelaCheia;
-    $('btnMostrarMapa').onclick=abrirTelaCheia;
     $('btnMapaVoltar').onclick=fecharTelaCheia;
     $('btnMapaInfo').onclick=()=>$('mapaAjuda').classList.toggle('oculto');
     $('btnMapaGps').onclick=()=>{

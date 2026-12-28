@@ -518,3 +518,25 @@ body.escuro .pacote-card-icone{background:#17324a}
 .saco-pacote-card strong{display:block}
 .saco-pacote-card small{color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:640px){.pacote-cards{grid-template-columns:1fr}}
+
+/* --- Inicial limpa (28/12): rota de hoje fechada, importar/manual só
+   antes da rota, sacos por parada e virada do dia --- */
+body.tem-rota .so-sem-rota{display:none!important}
+.rota-hoje-alternar{flex:none;width:52px;height:52px;padding:0;font-size:1.7rem;line-height:1;border-radius:14px}
+.rota-hoje-detalhes{margin-top:10px}
+.rota-hoje-detalhes .inicio-estado{margin:0 0 10px;line-height:1.5}
+.inicio-organizacao .organizacao-btn,.inicio-organizacao .organizacao-secundario{
+ justify-content:center;text-align:center;font-size:1.05rem;font-weight:900}
+.virada-dia{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.55);
+ display:grid;place-items:center;padding:18px}
+.virada-dia.oculto{display:none}
+.virada-dia-card{background:var(--card);color:var(--texto);border:1px solid var(--borda);
+ border-radius:20px;box-shadow:var(--sombra);padding:22px;max-width:520px;width:100%;
+ display:grid;gap:12px}
+.virada-dia-card h2{margin:0}
+.virada-dia-card p{margin:0;line-height:1.55}
+.historico-rota{border:1px solid var(--borda);border-radius:14px;padding:12px 14px;margin-top:10px;background:var(--card)}
+.historico-rota p{margin:0;line-height:1.5}
+.historico-detalhe{margin-top:8px}
+.historico-detalhe ol{margin:8px 0 0;padding-left:22px;line-height:1.6}
+.parada.devolvido{opacity:.65}
