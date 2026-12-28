@@ -166,6 +166,7 @@
 
   let estado=null, centro=null, zoom=14, jaEnquadrou=false;
   let filtroMapa='todas', selecionadaId=null, posicaoGps=null;
+  let fichaExpandida=false, fichaAbertaId=null;
   // Sem movimentação do usuário, o mapa fica enquadrado na rota geral.
   // Arrastou/pinçou/zoom: destrava e preserva a vista dele (não volta sozinho).
   let movimentouMapa=false, chaveRotaAtual='';
@@ -517,11 +518,39 @@
   function avisarApp(){document.dispatchEvent(new CustomEvent('levrota:atualizar'));}
   // Ficha da parada em folha inferior, limpa e prática: endereço grande,
   // o essencial em chips e linhas, e confirmar em um toque no rodapé.
+  function fecharFicha(){
+    const card=$('mapaCard');
+    selecionadaId=null;fichaAbertaId=null;fichaExpandida=false;
+    const seloProxima=$('mapaProxima');
+    if(seloProxima)seloProxima.classList.toggle('oculto',!proximaPendente());
+    if(card.classList.contains('oculto')){desenhar();return;}
+    // Desce e some, fluido (botao setinha para baixo / puxar para baixo).
+    card.classList.remove('expandida','meia');card.classList.add('fechando');
+    card.style.transform='';
+    setTimeout(()=>{if(!fichaAbertaId){card.classList.add('oculto');
+      card.classList.remove('fechando');}},300);
+    desenhar();
+  }
   function mostrarCard(p){
-    selecionadaId=p?p.id:null;
     const card=$('mapaCard'),seloProxima=$('mapaProxima');
-    if(seloProxima)seloProxima.classList.toggle('oculto',!!p||!proximaPendente());
-    if(!p){card.classList.add('oculto');desenhar();return;}
+    if(!p){fecharFicha();return;}
+    const mesmaFicha=fichaAbertaId===p.id&&!card.classList.contains('oculto');
+    selecionadaId=p.id;fichaAbertaId=p.id;
+    if(!mesmaFicha)fichaExpandida=false;
+    if(seloProxima)seloProxima.classList.add('oculto');
+    // Mapa alinhado no topo da pagina e balao na metade de cima, com a
+    // folha abrindo por cima ate a borda de baixo.
+    const painel=$('mapaPainel');
+    if(painel&&!painel.classList.contains('tela-cheia'))
+      painel.scrollIntoView({behavior:'smooth',block:'start'});
+    if(centro&&temPonto(p)){
+      const caixa=$('mapaCaixa'),r=caixa.getBoundingClientRect();
+      if(r.height>80){
+        const pp=projetar(p.lat,p.lng,zoom);
+        movimentouMapa=true;
+        animarCamera(zoom,desprojetar(pp.x,pp.y+r.height*0.2,zoom),380);
+      }
+    }
     const i=estado.paradas.findIndex(x=>x.id===p.id);
     const cfg=estado.cfg||{};
     const destino=encodeURIComponent((typeof RotaCore!=='undefined'&&RotaCore.enderecoBusca)?RotaCore.enderecoBusca(p,cfg.cidade):(p.address||p.lat+','+p.lng));
@@ -529,8 +558,9 @@
     const ordens=(typeof RotaCore!=='undefined'&&RotaCore.ordensPacote)?RotaCore.ordensPacote(p):[];
     const lado=ladoParada(p);
     card.innerHTML=`
-      <div class="ficha-alca" aria-hidden="true"></div>
-      <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Fechar">✕</button>
+      <div class="ficha-puxar" id="fichaPuxar" role="button" aria-label="Puxar para ver mais detalhes ou ocultar"><div class="ficha-alca" aria-hidden="true"></div></div>
+      <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Ocultar">⌄</button>
+      <div class="ficha-conteudo">
       <strong class="ficha-end">${esc(p.enderecoBase||p.address)}</strong>
       ${(p.bairro||p.cidade||p.cep)?`<span class="ficha-bairro">${esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))}</span>`:''}
       <div class="ficha-chips">
@@ -581,8 +611,13 @@
         ${p.status==='pendente'
           ?'<button class="btn primario ficha-confirmar" id="fichaConfirmar">✅ Confirmar entrega</button>'
           :'<button class="btn primario ficha-confirmar" id="fichaReabrir">↩️ Reabrir parada</button>'}
+      </div>
       </div>`;
-    card.classList.remove('oculto');
+    card.classList.remove('oculto','fechando');
+    card.classList.toggle('expandida',fichaExpandida);
+    card.classList.toggle('meia',!fichaExpandida);
+    card.style.transform='';
+    ligarArrastoFicha(card);
     const atualizar=()=>{avisarApp();mostrarCard(estado.paradas.find(x=>x.id===p.id));};
     $('mapaCardFechar').onclick=()=>mostrarCard(null);
     card.querySelectorAll('.ficha-aba').forEach(aba=>aba.onclick=()=>{
@@ -659,6 +694,36 @@
       }
     });
     return melhor&&melhor.lado!=='sobre'?melhor.lado:null;
+  }
+  // Folha por cima do mapa: abre pela metade, puxar para cima expande
+  // (detalhes de baixo), puxar para baixo volta a metade ou oculta.
+  function ligarArrastoFicha(card){
+    const puxar=$('fichaPuxar');if(!puxar)return;
+    let inicioY=null,inicioTrans=0,ultimoY=0,ultimoT=0,vel=0;
+    const base=()=>fichaExpandida?0:card.offsetHeight*0.48;
+    puxar.onpointerdown=e=>{
+      inicioY=ultimoY=e.clientY;ultimoT=performance.now();vel=0;
+      inicioTrans=base();card.classList.add('arrastando');
+      try{puxar.setPointerCapture(e.pointerId);}catch(_){}
+    };
+    puxar.onpointermove=e=>{
+      if(inicioY==null)return;
+      const agora=performance.now(),dt=Math.max(1,agora-ultimoT);
+      vel=vel*.6+((e.clientY-ultimoY)/dt)*.4;ultimoY=e.clientY;ultimoT=agora;
+      const trans=Math.max(0,Math.min(card.offsetHeight,inicioTrans+e.clientY-inicioY));
+      card.style.transform=`translate(-50%,${trans}px)`;
+    };
+    const soltar=e=>{
+      if(inicioY==null)return;
+      const trans=Math.max(0,Math.min(card.offsetHeight,inicioTrans+e.clientY-inicioY));
+      inicioY=null;card.classList.remove('arrastando');card.style.transform='';
+      const h=card.offsetHeight;
+      if(trans>h*0.72||(vel>0.9&&trans>h*0.3)){fecharFicha();return;}
+      fichaExpandida=trans<h*0.24||vel<-0.5;
+      card.classList.toggle('expandida',fichaExpandida);
+      card.classList.toggle('meia',!fichaExpandida);
+    };
+    puxar.onpointerup=soltar;puxar.onpointercancel=soltar;
   }
   function proximaPendente(){
     return estado?estado.paradas.find(p=>p.status==='pendente'&&temPonto(p)):null;

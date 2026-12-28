@@ -329,5 +329,23 @@ t('balao do lado da rua onde o numero bate: esquerdo ou direito',()=>{
  assert.ok(js.includes('function ladoParada(p)'),'lado pela geometria das ruas');
 });
 
+t('clicar no balao: mapa no topo e folha pela metade que puxa p/ cima/baixo',()=>{
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+ assert.ok(js.includes("painel.scrollIntoView({behavior:'smooth',block:'start'})"),'mapa alinhado no topo da pagina');
+ assert.ok(js.includes('aria-label="Ocultar">⌄</button>'),'botao setinha para baixo, nao X');
+ assert.ok(!js.includes('aria-label="Fechar">✕</button>'),'sem X na ficha');
+ assert.ok(js.includes('function ligarArrastoFicha(card)'),'puxar a folha');
+ assert.ok(js.includes("card.classList.toggle('meia',!fichaExpandida)"),'abre pela metade');
+ assert.ok(js.includes('fichaExpandida=trans<h*0.24'),'puxar para cima expande os detalhes');
+ assert.ok(js.includes('trans>h*0.72'),'puxar para baixo oculta');
+ assert.ok(js.includes('function fecharFicha()')&&js.includes("'fechando'"),'desce e some fluido');
+ assert.ok(css.includes('.mapa-card.meia{transform:translate(-50%,48%)}'),'metade ate a borda de baixo');
+ assert.ok(css.includes('.mapa-card.expandida{transform:translate(-50%,0)}'),'expandida inteira');
+ assert.ok(css.includes('.ficha-puxar{')&&css.includes('touch-action:none'),'alca de arrastar');
+ assert.ok(css.includes('transition:transform .3s'),'movimento fluido');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
