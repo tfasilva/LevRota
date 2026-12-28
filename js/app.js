@@ -106,17 +106,16 @@ function cardsPacotes(p,posicaoRota){
  const pacotes=pacotesDaParada(p);
  const grupo=pacotes.length>1
   ?`<p class="pacote-grupo-cab">📦 ${pacotes.length} pacotes nesta parada — um card para cada pacote</p>`:'';
+ // Card enxuto (28/12): ordem, ID e saco numa faixa so, sem repetir
+ // no cabecalho da parada. Rotulos completos ficam no title/aria.
  return grupo+'<div class="pacote-cards">'+pacotes.map(pacote=>`
-  <article class="pacote-card">
-    <header><span class="pacote-card-icone" aria-hidden="true">📦</span>
-      <strong>Pacote ${pacote.indice} de ${pacote.total}</strong>
-      <span class="selo ${classeStatus(p)}">${rotuloStatus(p)}</span></header>
-    <dl>
-      <div><dt>Ordem do pacote</dt><dd>${pacote.sequence!=null?'#'+pacote.sequence:'—'}</dd></div>
-      <div><dt>ID / código</dt><dd>${pacote.code?esc(pacote.code):'Sem código na lista'}</dd></div>
-      <div><dt>Parada na rota</dt><dd>${posicaoRota}ª parada</dd></div>
-      <div><dt>Saco</dt><dd>${p._sacoNumero?'🧺 Saco '+p._sacoNumero:'—'}</dd></div>
-    </dl>
+  <article class="pacote-card" aria-label="Pacote ${pacote.indice} de ${pacote.total}, Ordem do pacote ${pacote.sequence!=null?'#'+pacote.sequence:'sem ordem'}, ID / código ${pacote.code?esc(pacote.code):'Sem código na lista'}">
+    <span class="pacote-card-icone" aria-hidden="true">📦</span>
+    <span class="pacote-card-corpo">
+      <strong>${pacote.sequence!=null?'Ordem #'+pacote.sequence:'Sem ordem'}${pacote.total>1?' · Pacote '+pacote.indice+' de '+pacote.total:''}</strong>
+      <small title="ID / código">${pacote.code?esc(pacote.code):'Sem código na lista'}</small>
+    </span>
+    ${p._sacoNumero?`<span class="selo saco">🧺 Saco ${p._sacoNumero}</span>`:''}
   </article>`).join('')+'</div>';
 }
 function textoBuscaParada(p){return [p.address,p.name,p.paradaOriginal,p.rotaId,...codigosParada(p),
@@ -254,7 +253,7 @@ function render(){
   $('usuarioNome').textContent=nomeTopo;const menuNome=$('menuUsuarioNome');if(menuNome)menuNome.textContent=nomeTopo;
   const menuAss=$('menuAssinatura');
   if(menuAss)menuAss.textContent=perfilFirebase?textoAssinatura(perfilFirebase)+' · sem limite de paradas'
-   :'Mensalidade R$ 29,90 · sem limite de paradas';
+   :'Sem limite de paradas';
   $('usuarioAvatar').textContent=iniciais(nomeTopo);
   const r=resumo();
   const semPonto=estado.paradas.filter(p=>!temPonto(p)).length;
@@ -454,28 +453,35 @@ function renderLista(r){
     const links=linksParada(p);
     li.innerHTML=`<div class="cab"><div class="num" title="Posição na rota">${i+1}</div><div>
       <div class="end">${esc(p.enderecoBase||p.address)}</div>${(p.bairro||p.cidade||p.cep)?'<div class="meta">'+esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))+'</div>':''}
-      <div class="meta">${selo} <span class="selo saco">🧺 Saco ${sacoPorId[p.id]||'—'}</span> ${p.name?'· 👤 '+esc(p.name):''} · 📦 ${p.packages||1} pacote${(p.packages||1)>1?'s':''} · ${prio}
-      ${p.tipo==='coleta'?'· 🔙 Coleta':'· 📦 Entrega'}${p.carregado?' · ✅ Carregado':''}${p.window?'· 🕐 '+esc(p.window):''}${etaPorId[p.id]?'· 🏁 Chegada est. '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${alertaJanela(p,etaPorId[p.id])}${p.paradaOriginal?'· 📍 Stop '+esc(p.paradaOriginal):''}${rotuloOrdemPacote(p)?'· 📦 '+esc(rotuloOrdemPacote(p)):''}${codigosParada(p).length?'<br>🏷️ '+codigosParada(p).map(esc).join(' · '):''}
-      ${leg!=null?'· 🚗 '+RotaCore.fmtKm(leg)+' '+legRotulo:''}
-      ${!temPonto(p)?'<br>⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.':''}
-      ${p.note?'<br>📝 '+esc(p.note):''}${p.doneAt?'<br>🕐 '+esc(p.doneAt)+(textoDuracaoReal(p)?' · '+textoDuracaoReal(p):''):''}${p.recebedor?'<br>✍️ Recebido por: '+esc(p.recebedor):''}${p.motivoFalha?'<br>⚠️ Motivo: '+esc(p.motivoFalha):''}${p.foto?'<br><img src="'+p.foto+'" alt="Comprovante" style="max-width:160px;border-radius:10px">':''}</div></div></div>
+      <div class="parada-chips">${selo}${p.tipo==='coleta'?'<span class="selo coleta">🔙 Coleta</span>':''}${p.carregado?'<span class="selo ok">✅ Carregado</span>':''}${p.name?'<span class="parada-chip">👤 '+esc(p.name)+'</span>':''}${etaPorId[p.id]?'<span class="parada-chip">🏁 '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span>':''}${alertaJanela(p,etaPorId[p.id])}${p.window?'<span class="parada-chip">🕐 '+esc(p.window)+'</span>':''}${leg!=null?'<span class="parada-chip">🚗 '+RotaCore.fmtKm(leg)+' '+legRotulo+'</span>':''}${p.paradaOriginal?'<span class="parada-chip">📍 Stop '+esc(p.paradaOriginal)+'</span>':''}${(p.priority??1)!==1?'<span class="parada-chip">'+prio+'</span>':''}</div>
+      ${!temPonto(p)?'<p class="parada-aviso">⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.</p>':''}
+      ${p.note?'<p class="parada-obs">📝 '+esc(p.note)+'</p>':''}${p.doneAt?'<p class="parada-obs">🕐 '+esc(p.doneAt)+(textoDuracaoReal(p)?' · '+textoDuracaoReal(p):'')+'</p>':''}${p.recebedor?'<p class="parada-obs">✍️ Recebido por: '+esc(p.recebedor)+'</p>':''}${p.motivoFalha?'<p class="parada-obs">⚠️ Motivo: '+esc(p.motivoFalha)+'</p>':''}${p.foto?'<img class="parada-foto" src="'+p.foto+'" alt="Comprovante">':''}</div></div>
       ${cardsPacotes({...p,_sacoNumero:sacoPorId[p.id]},i+1)}
       <div class="acoes">
+        <div class="acoes-principais">
         ${estado.cfg.navegador==='maps'
-          ?`<a class="btn primario" target="_blank" rel="noopener" href="${links.maps}">🗺️ Maps</a><a class="btn" target="_blank" rel="noopener" href="${links.waze}">🧭 Waze</a>`
-          :`<a class="btn primario" target="_blank" rel="noopener" href="${links.waze}">🧭 Waze</a><a class="btn" target="_blank" rel="noopener" href="${links.maps}">🗺️ Maps</a>`}
-        ${p.phone?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}">💬 WhatsApp</a>`:''}
+          ?`<a class="btn primario" target="_blank" rel="noopener" href="${links.maps}">🧭 Navegar · Maps</a>`
+          :`<a class="btn primario" target="_blank" rel="noopener" href="${links.waze}">🧭 Navegar · Waze</a>`}
         ${p.status==='pendente'
-          ?`<button class="btn feito" data-acao="entregue" data-id="${p.id}">✅ Entreguei</button>
-            <button class="btn" data-acao="falhou" data-id="${p.id}">✕ Não deu</button>`
+          ?`<button class="btn feito" data-acao="entregue" data-id="${p.id}">✅ Entreguei</button>`
           :`<button class="btn" data-acao="reabrir" data-id="${p.id}">↩️ Reabrir</button>`}
-        ${p.phone&&p.status==='pendente'?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}?text=${encodeURIComponent('Olá! Estou a caminho da sua entrega'+(etaPorId[p.id]?' — chegada estimada às '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'.')}">📣 Avisar cliente</a>`:''}
-        <button class="btn" data-acao="carregado" data-id="${p.id}">${p.carregado?'✅ Carregado':'🚚 Marcar carregado'}</button>
-        <label class="btn">📸 Foto comprovante<input type="file" accept="image/*" capture="environment" hidden data-foto="${p.id}"></label>
-        <button class="btn" data-acao="proxima" data-id="${p.id}">⏭️ Ser a próxima</button>
-        <button class="btn mini" data-acao="subir" data-id="${p.id}" title="Subir">⬆️</button>
-        <button class="btn mini" data-acao="descer" data-id="${p.id}" title="Descer">⬇️</button>
-        <button class="btn mini" data-acao="excluir" data-id="${p.id}" title="Excluir">🗑️</button>
+        </div>
+        <div class="acoes-secundarias">
+        ${estado.cfg.navegador==='maps'
+          ?`<a class="btn" target="_blank" rel="noopener" href="${links.waze}">Waze</a>`
+          :`<a class="btn" target="_blank" rel="noopener" href="${links.maps}">Maps</a>`}
+        ${p.status==='pendente'?`<button class="btn nao-deu" data-acao="falhou" data-id="${p.id}">✕ Não deu</button>`:''}
+        <button class="btn" data-acao="carregado" data-id="${p.id}">${p.carregado?'✅ Carregado':'🚚 Carregar'}</button>
+        <label class="btn">📸 Foto<input type="file" accept="image/*" capture="environment" hidden data-foto="${p.id}"></label>
+        ${p.phone?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}">💬 WhatsApp</a>`:''}
+        ${p.phone&&p.status==='pendente'?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}?text=${encodeURIComponent('Olá! Estou a caminho da sua entrega'+(etaPorId[p.id]?' — chegada estimada às '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'.')}">📣 Avisar</a>`:''}
+        <button class="btn" data-acao="proxima" data-id="${p.id}">⏭️ Próxima</button>
+        <span class="acoes-mini">
+        <button class="btn mini" data-acao="subir" data-id="${p.id}" title="Subir" aria-label="Subir parada">⬆️</button>
+        <button class="btn mini" data-acao="descer" data-id="${p.id}" title="Descer" aria-label="Descer parada">⬇️</button>
+        <button class="btn mini" data-acao="excluir" data-id="${p.id}" title="Excluir" aria-label="Excluir parada">🗑️</button>
+        </span>
+        </div>
       </div>`;
     ol.appendChild(li);
   });
@@ -792,6 +798,9 @@ $('btnCompartilhar').onclick=()=>{
   window.open('https://wa.me/?text='+encodeURIComponent(linhas.join('\n')),'_blank');
 };
 
+const btnValores=$('btnValores');
+if(btnValores)btnValores.onclick=()=>{const pv=$('painelValores');const abrir=pv.classList.contains('oculto');
+ pv.classList.toggle('oculto',!abrir);btnValores.setAttribute('aria-expanded',String(abrir));};
 $('listaParadas').onclick=e=>{
   const btn=e.target.closest('[data-acao]');
   if(!btn){
@@ -890,11 +899,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-mapa-canvas-ruas')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-mapa-canvas-ruas');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-cards-limpos')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-cards-limpos');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-canvas-ruas',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-cards-limpos',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1308,15 +1317,15 @@ function dataBR(d){return d?d.toLocaleDateString('pt-BR'):'—';}
 function textoAssinatura(u){
  const info=LevRotaFirebase.assinaturaInfo(u);
  if(info.situacao==='isento')return '🛠️ Administrador · isento de mensalidade';
- if(info.situacao==='aguardando')return '⏳ Aguardando liberação · mensalidade R$ 29,90/mês';
- if(info.situacao==='sem-vencimento')return '💳 Liberado · sem vencimento definido (R$ 29,90/mês)';
+ if(info.situacao==='aguardando')return '⏳ Aguardando liberação';
+ if(info.situacao==='sem-vencimento')return '💳 Liberado · sem vencimento definido';
  if(info.situacao==='vencida')return '💳 Mensalidade vencida em '+dataBR(info.ate)+' · R$ 29,90/mês';
- return '💳 Assinatura ativa até '+dataBR(info.ate)+' ('+info.diasRestantes+' dia(s)) · R$ 29,90/mês';}
+ return '💳 Assinatura ativa até '+dataBR(info.ate)+' ('+info.diasRestantes+' dia(s))';}
 function renderUsuariosFirebase(caixa){
  const admin=perfilFirebase&&perfilFirebase.papel==='administrador'&&perfilFirebase.liberado;
  $('usuariosExplicacao').textContent=admin
-  ?'Mensalidade de R$ 29,90/mês por motorista (administrador isento). Cadastro novo nasce aguardando liberação: ao receber o pagamento (Pix manual), toque em Liberar +30 dias; renovar antes de vencer soma a partir do vencimento. Mensalidade vencida não entra. Bloquear corta o acesso de longe. Cada usuário tem limite de logins simultâneos (padrão 1; aumente em 🔢 Limite de logins se ele comprar mais acessos) — passar do limite derruba o login mais antigo. A rota de cada um continua neste aparelho.'
-    :'Acesso pelo Firebase com e-mail e senha. Mensalidade de R$ 29,90/mês, renovada pelo administrador ao receber o pagamento; vencida, o acesso não abre. Limite de logins simultâneos definido pelo administrador (padrão 1 aparelho por vez). A sua rota continua neste aparelho.';
+  ?'Cadastro novo nasce aguardando liberação: ao receber o pagamento (Pix manual), toque em Liberar +30 dias; renovar antes de vencer soma a partir do vencimento. Mensalidade vencida não entra. Bloquear corta o acesso de longe. Cada usuário tem limite de logins simultâneos (padrão 1; aumente em 🔢 Limite de logins se ele comprar mais acessos) — passar do limite derruba o login mais antigo. A rota de cada um continua neste aparelho.'
+    :'Acesso pelo Firebase com e-mail e senha. Assinatura renovada pelo administrador ao receber o pagamento; vencida, o acesso não abre. Limite de logins simultâneos definido pelo administrador (padrão 1 aparelho por vez). A sua rota continua neste aparelho.';
  $('novoUsuarioDetalhes').classList.add('oculto');
  $('btnExportarUsuario').classList.add('oculto');
  const rotuloImportar=document.querySelector('label:has(#importarUsuarioArquivo)');
@@ -1340,9 +1349,12 @@ function renderUsuariosFirebase(caixa){
  $('usuariosCards').innerHTML=[
   ['👥 Usuários',usuariosFirebase.length],['⏳ Aguardando',aguardando],
   ['💳 Assinaturas ativas',pagantes],['💳 Vencidas',vencidas],
-  ['💰 Receita mensal','R$ '+(pagantes*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',')],
   ['🛠️ Administradores',usuariosFirebase.filter(u=>u.papel==='administrador').length]
  ].map(([titulo,valor])=>`<div class="card"><span>${titulo}</span><b>${valor}</b></div>`).join('');
+ const pv=$('painelValores');
+ if(pv)pv.innerHTML='<p><strong>💳 Mensalidade:</strong> R$ '+LevRotaFirebase.precoMensalidade.toFixed(2).replace('.',',')+'/mês por motorista (administrador isento)</p>'
+  +'<p><strong>💰 Receita mensal:</strong> R$ '+(pagantes*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',')+' · '+pagantes+' assinatura(s) ativa(s)</p>'
+  +'<p class="muted">Valor informado no cadastro; ao receber o pagamento (Pix manual), libere ou renove +30 dias no card do usuário.</p>';
  const buscaU=($('buscaUsuario').value||'').trim().toLowerCase();
  const visiveis=usuariosFirebase
   .filter(u=>filtroUsuariosFirebase==='todos'
@@ -1641,7 +1653,7 @@ function prepararBloqueio(){
    ?'Sua mensalidade venceu em '+dataBR(infoAss.ate)+'. Renove com o administrador (R$ 29,90/mês) para voltar a usar o LevRota.'
    :aguardando?'Conta criada. Aguardando o administrador liberar o seu acesso após o pagamento da mensalidade (R$ 29,90/mês).'
    :modoCadastroFirebase?'Crie sua conta. Mensalidade de R$ 29,90/mês, sem limite de paradas. Ela nasce aguardando liberação do administrador após o pagamento.'
-   :'Entre com seu e-mail e senha para usar. Mensalidade de R$ 29,90/mês, sem limite de paradas.';
+   :'Entre com seu e-mail e senha para usar. Sem limite de paradas.';
   $('btnDesbloquear').textContent=vencida?'💳 Mensalidade vencida'
    :aguardando?'⏳ Aguardando liberação'
    :modoCadastroFirebase?'📝 Criar conta':'🔓 Entrar';
@@ -1650,7 +1662,7 @@ function prepararBloqueio(){
   $('btnAlternarCadastro').textContent=modoCadastroFirebase?'Já tenho conta':'Criar conta';
   $('btnRecuperarSenha').classList.toggle('oculto',travado||modoCadastroFirebase);
   $('btnSairFirebase').classList.toggle('oculto',!travado);
-  $('bloqueioAviso').textContent='Acesso controlado pelo Firebase ('+LevRotaFirebase.projeto+'). Mensalidade de R$ 29,90/mês; só entra quem o administrador liberar e estiver em dia.';
+  $('bloqueioAviso').textContent='Acesso controlado pelo Firebase ('+LevRotaFirebase.projeto+'). Só entra quem o administrador liberar e estiver em dia.';
   return;
  }
  const semSenha=bancoUsuarios.usuarios.filter(u=>!u.pinHash);

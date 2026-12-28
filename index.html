@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-mapa-canvas-ruas">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-cards-limpos">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -114,7 +114,7 @@
 <aside id="menuLateral" class="menu-lateral" aria-label="Menu lateral do LevRota" aria-hidden="true">
   <div class="menu-cab">
     <span class="logo inicio-avatar" aria-hidden="true">🧭</span>
-    <span class="menu-cab-texto"><strong id="menuUsuarioNome">LevRota</strong><small id="menuAssinatura">Mensalidade R$ 29,90 · sem limite de paradas</small></span>
+    <span class="menu-cab-texto"><strong id="menuUsuarioNome">LevRota</strong><small id="menuAssinatura">Sem limite de paradas</small></span>
     <button id="btnFecharMenu" class="icone" aria-label="Fechar menu lateral">✕</button>
   </div>
   <nav class="menu-itens" aria-label="Detalhes e configurações">
@@ -129,7 +129,7 @@
     <p class="menu-grupo">Relatórios</p>
     <button class="menu-item" data-vista="dashboard" data-titulo="📊 Dashboard e relatórios">📊 <span><strong>Dashboard e relatórios</strong><small>Km, tempo, chegada e exportar</small></span><em class="menu-badge" data-badge="entregues"></em></button>
     <p class="menu-grupo">Conta e ajustes</p>
-    <button class="menu-item" data-vista="usuarios" data-titulo="👥 Usuários">👥 <span><strong>Gerenciador de usuários</strong><small>Mensalidade R$ 29,90, liberar e bloquear</small></span></button>
+    <button class="menu-item" data-vista="usuarios" data-titulo="👥 Usuários">👥 <span><strong>Gerenciador de usuários</strong><small>Liberar, bloquear e assinaturas</small></span></button>
     <button class="menu-item" id="btnInicioAjustes">⚙️ <span><strong>Configurações</strong><small>Estimativa, histórico e backup</small></span></button>
     <button class="menu-item" id="btnTema" title="Tema claro/escuro" aria-label="Alternar tema claro e escuro">🌙 <span>Tema escuro</span></button>
     <button class="menu-item oculto" id="btnInstalar" title="Instalar aplicativo" aria-label="Instalar aplicativo">⬇️ <span><strong>Instalar aplicativo</strong><small>Na tela inicial do celular</small></span></button>
@@ -164,6 +164,8 @@
   <p class="muted" id="usuariosExplicacao">Cada usuário tem rota, ajustes, histórico e rotas salvas separados neste aparelho. Para compartilhar com outra pessoa, exporte o usuário e importe no aparelho dela. Senha obrigatória para entrar. Só administrador cria, edita, exclui, exporta e importa usuários; motorista só usa a própria rota e troca a própria senha.</p>
   <div id="usuariosAdmin" class="usuarios-admin oculto">
     <div class="cards usuarios-cards" id="usuariosCards"></div>
+    <div class="linha"><button id="btnValores" class="btn valores-btn" aria-expanded="false" aria-controls="painelValores" aria-label="Valores" title="Valores">💰</button></div>
+    <div id="painelValores" class="painel-valores oculto"></div>
     <div class="linha usuarios-busca">
       <input id="buscaUsuario" type="search" placeholder="🔎 Buscar por nome ou e-mail">
       <button id="btnAtualizarUsuarios" class="btn">↻ Atualizar</button>
@@ -386,10 +388,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-mapa-canvas-ruas"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-mapa-canvas-ruas"></script>
-<script src="js/rota-core.js?v=20261228-levrota-mapa-canvas-ruas"></script>
-<script src="js/mapa.js?v=20261228-levrota-mapa-canvas-ruas"></script>
-<script src="js/app.js?v=20261228-levrota-mapa-canvas-ruas"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-cards-limpos"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-cards-limpos"></script>
+<script src="js/rota-core.js?v=20261228-levrota-cards-limpos"></script>
+<script src="js/mapa.js?v=20261228-levrota-cards-limpos"></script>
+<script src="js/app.js?v=20261228-levrota-cards-limpos"></script>
 </body>
 </html>
