@@ -868,11 +868,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-teste-pago')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-teste-pago');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-baloes-padrao')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-baloes-padrao');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-teste-pago',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-baloes-padrao',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();

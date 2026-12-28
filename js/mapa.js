@@ -154,9 +154,22 @@
     if((p.x-q.x)*nx+(p.y-q.y)*ny<0){nx=-nx;ny=-ny;}
     return {q,dist,nx,ny};
   }
+  // Padrao unico do balao (28/12 18:24, "ainda esta sem padrao"): o
+  // ponto fica na rua (projecao na rota), a ligacao tem SEMPRE o mesmo
+  // comprimento e sai perpendicular a rua, para o lado onde o numero
+  // bate; a ponta do balao fica sempre a essa mesma distancia do ponto
+  // da rua. Antes a ponta ia ate o ponto exato do endereco e a ligacao
+  // mudava de tamanho a cada parada (uma encostada, outra longe, dentro
+  // do quarteirao) — sem padrao nenhum.
+  function posicaoBalaoPadrao(t,perto,comprimento){
+    const comp=comprimento||16;
+    if(!perto)return {pontoRua:{x:t.x,y:t.y},ponta:{x:t.x,y:t.y-comp}};
+    return {pontoRua:perto.q,
+      ponta:{x:perto.q.x+perto.nx*comp,y:perto.q.y+perto.ny*comp}};
+  }
   const api={projetar,desprojetar,zoomParaCaber,interpolarCamera,centroValido,
     pontoTela,dividirTrechos,assinaturaPontos,urlRotaOsrm,pernasDaRespostaOsrm,
-    margemDesenho,blocoPai,ladoDaRua,pertoDoSegmento};
+    margemDesenho,blocoPai,ladoDaRua,pertoDoSegmento,posicaoBalaoPadrao};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   global.MapaRotaCore=api;
 
@@ -469,10 +482,11 @@
     });
     const seqPorParada={};
     sequencia.forEach((x,idx)=>{if(x.i>=0)seqPorParada[x.i]=idx;});
-    // Padrao unico de TODOS os baloes (18:14): ponto exato + linha
-    // ligando a rua ao ponto, em todos — nao so em alguns. A ponta do
-    // balao fica exatamente no ponto do endereco (lado certo da rua);
-    // a linha sai do ponto da rua (projecao na rota) ate esse ponto.
+    // Padrao unico de TODOS os baloes (18:14 e 18:24): ponto na rua +
+    // ligacao do mesmo comprimento, perpendicular, para o lado onde o
+    // numero bate + balao sempre a mesma distancia do ponto da rua.
+    // Nenhum balao longe, nenhum encostado: todos iguais.
+    const comprimentoLigacao=16*escalaPin;
     const itensBalao=[];
     ordemDesenho.forEach(({p,i})=>{
       const chavePonto=p.lat.toFixed(6)+','+p.lng.toFixed(6);
@@ -492,35 +506,31 @@
       }
       const grupo=porPonto[chavePonto]||[];
       const extras=grupo.filter(v=>v.status==='pendente').length-1;
-      itensBalao.push({p,i,t,perto,rotulo:p.status==='entregue'?'✓'
+      const posicao=posicaoBalaoPadrao(t,perto,comprimentoLigacao);
+      itensBalao.push({p,i,t,posicao,rotulo:p.status==='entregue'?'✓'
         :p.status==='falhou'?'✕'
         :(extras>0&&p.id!==selecionadaId?'+'+extras:String(i+1))});
     });
-    // 1) linhas ligando rua -> ponto, todas no mesmo padrao (longe da
-    // rua, tracejada para nao parecer caminho de rua).
-    itensBalao.forEach(({t,perto})=>{
-      if(!perto)return;
-      ctx.beginPath();ctx.moveTo(perto.q.x,perto.q.y);ctx.lineTo(t.x,t.y);
-      ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3.4;
-      ctx.setLineDash(perto.dist>=70?[4,4]:[]);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(perto.q.x,perto.q.y);ctx.lineTo(t.x,t.y);
+    // 1) ligacoes rua -> balao, todas iguais: mesmo comprimento, mesmo
+    // traco, sem tracejado so em algumas.
+    itensBalao.forEach(({posicao})=>{
+      const {pontoRua,ponta}=posicao;
+      ctx.beginPath();ctx.moveTo(pontoRua.x,pontoRua.y);ctx.lineTo(ponta.x,ponta.y);
+      ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3.4;ctx.stroke();
+      ctx.beginPath();ctx.moveTo(pontoRua.x,pontoRua.y);ctx.lineTo(ponta.x,ponta.y);
       ctx.strokeStyle='rgba(60,64,67,.75)';ctx.lineWidth=1.6;ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.beginPath();ctx.arc(perto.q.x,perto.q.y,2.6,0,Math.PI*2);
-      ctx.fillStyle='#3c4043';ctx.fill();
-      ctx.lineWidth=1.4;ctx.strokeStyle='#fff';ctx.stroke();
     });
-    // 2) baloes, ponta no ponto exato.
-    itensBalao.forEach(({p,t,rotulo})=>{
+    // 2) baloes, ponta sempre a mesma distancia do ponto da rua.
+    itensBalao.forEach(({p,posicao,rotulo})=>{
       const cor=p.status==='entregue'?'#9aa7a0':p.status==='falhou'?'#c62828':'#0b6e4f';
       const anel=p.id===selecionadaId?'rgba(242,169,0,.55)'
         :(proxima&&p.id===proxima.id&&p.status==='pendente'?'rgba(26,115,232,.30)':null);
-      desenharPin(t.x,t.y,cor,rotulo,anel);
-      pinsNaTela.push({id:p.id,x:t.x,y:t.y-19*escalaPin});
+      desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel);
+      pinsNaTela.push({id:p.id,x:posicao.ponta.x,y:posicao.ponta.y-19*escalaPin});
     });
-    // 3) ponto exato por cima da ponta, em TODOS os baloes.
-    itensBalao.forEach(({t})=>{
-      ctx.beginPath();ctx.arc(t.x,t.y,3.4,0,Math.PI*2);
+    // 3) ponto na rua por cima da ligacao, em TODOS os baloes, igual.
+    itensBalao.forEach(({posicao})=>{
+      ctx.beginPath();ctx.arc(posicao.pontoRua.x,posicao.pontoRua.y,3.4,0,Math.PI*2);
       ctx.fillStyle='#fff';ctx.fill();
       ctx.lineWidth=1.8;ctx.strokeStyle='#3c4043';ctx.stroke();
     });

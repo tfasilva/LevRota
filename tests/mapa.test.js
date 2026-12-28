@@ -78,7 +78,7 @@ t('tocar no item do mapa abre a informacao dele, sem clique roubado',()=>{
  const mapa=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
  // Pin desenhado no canvas: toque vale pela posicao desenhada mais perto,
  // arrastar nao abre ficha e controle/ficha recebem o clique normalmente.
- assert.ok(mapa.includes('pinsNaTela.push({id:p.id,x:t.x,y:t.y-19*escalaPin})'),'posicao do pin guardada no desenho');
+ assert.ok(mapa.includes('pinsNaTela.push({id:p.id,x:posicao.ponta.x,y:posicao.ponta.y-19*escalaPin})'),'posicao do pin guardada no desenho');
  assert.ok(mapa.includes("caixa.addEventListener('click',e=>{"));
  assert.ok(mapa.includes('melhorDist>44'),'pin denso: o mais perto vence');
  assert.ok(mapa.includes('if(arrastou)return;'),'arrastar nao abre ficha');
@@ -108,7 +108,7 @@ t('mapa modelo anterior + base estilo Google Maps, zoom fluido',()=>{
  // manuseio fluido continua: inercia, pinca com arrasto, camera suave
  for(const trecho of ['animarCamera','animarZoom','velocidade.x*.65','pincaInicio.meio',
    'tilesCache.size>384',"ctx.drawImage(img",
-   'desenharPin(t.x,t.y,cor,rotulo,anel)'])
+   'desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel)'])
   assert.ok(js.includes(trecho),trecho);
  // modelo anterior: sem balao de grupo nem escala, cada parada com seu pin
  for(const fora of ['agruparPins','data-grupo','atualizarEscala','basemaps.cartocdn.com'])
@@ -245,7 +245,7 @@ t('superficie unica: blocos linha e pins no mesmo canvas (print 17:44)',()=>{
  assert.ok(css.includes('#mapaCanvas{position:absolute;display:block'),'canvas cobre a caixa e o entorno');
  assert.ok(js.includes("const canvas=$('mapaCanvas');if(canvas)canvas.style.transform=t;"),'gesto move o canvas inteiro');
  assert.ok(js.includes('ctx.drawImage(img'),'blocos desenhados no canvas');
- assert.ok(js.includes('desenharPin(t.x,t.y,cor,rotulo,anel)'),'pins desenhados no canvas');
+ assert.ok(js.includes('desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel)'),'pins desenhados no canvas');
  assert.ok(js.includes('geracao!==geracaoTransform'),'quadro velho nao reaplica gesto');
  assert.ok(js.includes('if(!ponteiros.size&&!pincaAtiva)limparTransformacao();'),'desenho novo sem transform velho');
  // Pin e vertice da linha nascem do mesmo pontoTela: encaixe por construcao.
@@ -323,15 +323,25 @@ t('balao do lado da rua onde o numero bate: esquerdo ou direito',()=>{
  assert.ok(perto.ny>0,'perpendicular aponta para o lado do endereco');
  const fs=require('fs'),path=require('path');
  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
- assert.ok(js.includes('desenharPin(t.x,t.y,cor,rotulo,anel)'),'ponta do balao exatamente no ponto do endereco');
- assert.ok(!js.includes('afastar'),'sem afastamento artificial que empurrava o balao p/ dentro do lote');
- assert.ok(js.includes('ctx.moveTo(perto.q.x,perto.q.y);ctx.lineTo(t.x,t.y)'),'ligacao da rua ate a ponta mostra o lado');
+ // Padrao unico (18:24): ligacao sempre do mesmo comprimento, para o
+ // lado do endereco — endereco encostado ou longe da rua, o balao fica
+ // sempre a mesma distancia do ponto da rua.
+ const pertoLonge=M.pertoDoSegmento({x:50,y:300},{x:0,y:0},{x:100,y:0});
+ const posPerto=M.posicaoBalaoPadrao({x:50,y:30},perto,16);
+ const posLonge=M.posicaoBalaoPadrao({x:50,y:300},pertoLonge,16);
+ const comp=pos=>Math.hypot(pos.ponta.x-pos.pontoRua.x,pos.ponta.y-pos.pontoRua.y);
+ assert.strictEqual(comp(posPerto),16);
+ assert.strictEqual(comp(posLonge),16,'ligacao nao cresce com a distancia do endereco');
+ assert.deepStrictEqual(posLonge.ponta,{x:50,y:16},'balao sempre a mesma distancia, p/ o lado do numero');
+ const pertoOutroLado=M.pertoDoSegmento({x:50,y:-80},{x:0,y:0},{x:100,y:0});
+ assert.deepStrictEqual(M.posicaoBalaoPadrao({x:50,y:-80},pertoOutroLado,16).ponta,{x:50,y:-16},'outro lado da rua inverte o balao');
+ assert.ok(js.includes('desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel)'),'ponta sempre a mesma distancia do ponto da rua');
+ assert.ok(js.includes('const comprimentoLigacao=16*escalaPin'),'comprimento unico da ligacao em todos');
  assert.ok(js.includes('Padrao unico de TODOS os baloes'),'ponto e linha em todos, padrao profissional');
  assert.ok(js.includes('itensBalao.forEach'),'linhas, baloes e pontos em passadas padronizadas');
- assert.ok(!js.includes('perto.dist>4&&perto.dist<70'),'sem balao sem ponto/linha por faixa de distancia');
- assert.ok(js.includes('ctx.arc(t.x,t.y,3.4'),'ponto exato por cima da ponta em todos');
- assert.ok(js.includes("ctx.setLineDash(perto.dist>=70?[4,4]:[])"),'ligacao longa tracejada, nao finge caminho');
- assert.ok(js.includes('pinsNaTela.push({id:p.id,x:t.x,y:t.y-19*escalaPin})'),'toque no centro exato do balao desenhado');
+ assert.ok(!js.includes('setLineDash'),'sem tracejado so em alguns: traco igual em todos');
+ assert.ok(js.includes('ctx.arc(posicao.pontoRua.x,posicao.pontoRua.y,3.4'),'ponto na rua igual em todos');
+ assert.ok(js.includes('pinsNaTela.push({id:p.id,x:posicao.ponta.x'),'toque no centro exato do balao desenhado');
  assert.ok(js.includes('representantePorPonto'),'mesmo ponto exato = um balao so, sem empilhar');
  assert.ok(js.includes('prioridadeDesenho'),'selecionada/proxima desenhadas por cima');
  assert.ok(js.includes('const escalaPin=zoom>=15?1'),'balao menor na vista geral, cheio de perto');
