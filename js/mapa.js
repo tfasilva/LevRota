@@ -11,8 +11,11 @@
    ou sem resposta, cai para a ligação direta e tenta de novo depois.
    Modelo dele: pins em gota numerados, filtros acima do mapa, controles
    separados, base clara estilo Google Maps (blocos OpenStreetMap sem
-   chave, atribuição visível), ✓ cinza entregue, ✕ vermelha não
-   entregue, arrastar/pinça/roda, tela cheia, GPS e ficha ao tocar. */
+   chave, atribuição visível), balão numerado que fica VERDE quando
+   entrega e VERMELHO quando não entrega (pendente amarelo, como ele
+   definiu), arrastar/pinça/roda, tela cheia, GPS e ficha ao tocar.
+   Ao marcar na ficha, avança para a próxima pendente e dispara a
+   notificação interativa (Desfazer) — vídeo analisado em 28/12 18:57. */
 (function(global){
   const TILE=256, ZOOM_MIN=3, ZOOM_MAX=19;
   // --- projeção Web Mercator (funções puras, testáveis) ---
@@ -175,9 +178,23 @@
   function pontoSobBalao(ponto,centros,raio){
     return centros.some(c=>Math.hypot(ponto.x-c.x,ponto.y-c.y)<raio);
   }
+  // Cor do balao pela situacao (28/12 18:57, video dele): entregue
+  // VERDE, nao entregue VERMELHO, pendente AMARELO (regra dele das
+  // 16:28). Antes era invertido na raiz: pendente verde e entregue
+  // cinza — o balao nao dizia o que ja foi feito. O numero continua
+  // no balao em todos os estados, como no video.
+  function corBalao(status){
+    return status==='entregue'?'#1b8a4b'
+      :(status==='falhou'||status==='devolvido')?'#c62828':'#f2a900';
+  }
+  function corTextoBalao(status){
+    return (status==='entregue'||status==='falhou'||status==='devolvido')
+      ?'#fff':'#3d2e00';
+  }
   const api={projetar,desprojetar,zoomParaCaber,interpolarCamera,centroValido,
     pontoTela,dividirTrechos,assinaturaPontos,urlRotaOsrm,pernasDaRespostaOsrm,
-    margemDesenho,blocoPai,ladoDaRua,pertoDoSegmento,posicaoBalaoPadrao,pontoSobBalao};
+    margemDesenho,blocoPai,ladoDaRua,pertoDoSegmento,posicaoBalaoPadrao,pontoSobBalao,
+    corBalao,corTextoBalao};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   global.MapaRotaCore=api;
 
@@ -396,7 +413,9 @@
       const img=pedirBloco(zoomTile,txNorm,ty);
       const dx=tx*tamTile-x0,dy=ty*tamTile-y0;
       if(img.complete&&img.naturalWidth){
-        ctx.drawImage(img,dx,dy,tamTile,tamTile);continue;
+        // +1px de sobreposicao: posicao fracionaria do bloco abria
+        // costura entre blocos vizinhos, cortando a rua (print 19:01).
+        ctx.drawImage(img,dx,dy,tamTile+1,tamTile+1);continue;
       }
       // Bloco ainda carregando: desenha o pedaco do bloco pai (zoom
       // menor) ja em cache — rua borrada por um instante, nunca buraco
@@ -405,7 +424,7 @@
         const pai=blocoPai(txNorm,ty,nivel);
         const imgPai=pedirBloco(zoomTile-nivel,pai.tx,pai.ty);
         if(imgPai.complete&&imgPai.naturalWidth){
-          ctx.drawImage(imgPai,pai.sx,pai.sy,pai.sub,pai.sub,dx,dy,tamTile,tamTile);
+          ctx.drawImage(imgPai,pai.sx,pai.sy,pai.sub,pai.sub,dx,dy,tamTile+1,tamTile+1);
           break;
         }
       }
@@ -447,7 +466,7 @@
     // Balao menor na vista geral (80 paradas nao viram um bolo) e
     // tamanho cheio de perto; a PONTA fica sempre no ponto exato.
     const escalaPin=zoom>=15?1:zoom>=14?0.9:0.8;
-    const desenharPin=(x,y,cor,rotulo,anel)=>{
+    const desenharPin=(x,y,cor,rotulo,anel,corTexto)=>{
       const e=escalaPin,cy=y-19*e;
       if(anel){ctx.beginPath();ctx.arc(x,cy,21*e,0,Math.PI*2);
         ctx.fillStyle=anel;ctx.fill();}
@@ -459,7 +478,7 @@
       ctx.closePath();
       ctx.fillStyle=cor;ctx.fill();
       ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();
-      ctx.fillStyle='#fff';ctx.font='800 '+(12*e)+'px system-ui,sans-serif';
+      ctx.fillStyle=corTexto||'#fff';ctx.font='800 '+(12*e)+'px system-ui,sans-serif';
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText(rotulo,x,cy);
       return {x,y:cy};
@@ -516,9 +535,10 @@
       const grupo=porPonto[chavePonto]||[];
       const extras=grupo.filter(v=>v.status==='pendente').length-1;
       const posicao=posicaoBalaoPadrao(t,perto,comprimentoLigacao);
-      itensBalao.push({p,i,t,posicao,rotulo:p.status==='entregue'?'✓'
-        :p.status==='falhou'?'✕'
-        :(extras>0&&p.id!==selecionadaId?'+'+extras:String(i+1))});
+      // Numero sempre no balao (video): a cor diz a situacao.
+      itensBalao.push({p,i,t,posicao,
+        rotulo:(extras>0&&p.status==='pendente'&&p.id!==selecionadaId)
+          ?'+'+extras:String(i+1)});
     });
     // 1) ligacoes rua -> balao, todas iguais: mesmo comprimento, mesmo
     // traco, sem tracejado so em algumas.
@@ -532,10 +552,10 @@
     // 2) baloes, ponta sempre a mesma distancia do ponto da rua.
     itensBalao.forEach(item=>{
       const {p,posicao,rotulo}=item;
-      const cor=p.status==='entregue'?'#9aa7a0':p.status==='falhou'?'#c62828':'#0b6e4f';
+      const cor=corBalao(p.status);
       const anel=p.id===selecionadaId?'rgba(242,169,0,.55)'
         :(proxima&&p.id===proxima.id&&p.status==='pendente'?'rgba(26,115,232,.30)':null);
-      item.centro=desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel);
+      item.centro=desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel,corTextoBalao(p.status));
       pinsNaTela.push({id:p.id,x:item.centro.x,y:item.centro.y});
     });
     // 3) ponto na rua por cima da ligacao, em todos os baloes, igual —
@@ -624,7 +644,7 @@
       ${(p.bairro||p.cidade||p.cep)?`<span class="ficha-bairro">${esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))}</span>`:''}
       <div class="ficha-chips">
         <span class="ficha-chip destaque">● ${i+1}/${estado.paradas.length}</span>
-        <span class="ficha-chip">${p.status==='entregue'?'✅ Entregue':p.status==='falhou'?'✕ Não entregue':'⏳ Pendente'}</span>
+        <span class="ficha-chip ficha-situacao ${p.status}">${p.status==='entregue'?'✅ Entregue':p.status==='falhou'?'✕ Não entregue':'⏳ Pendente'}</span>
         ${lado?`<span class="ficha-chip">${lado==='esquerdo'?'⬅️ Lado esquerdo da rua':'➡️ Lado direito da rua'}</span>`:''}
         ${p.window?`<span class="ficha-chip">🕐 ${esc(p.window)}</span>`:''}
         ${ordens.length?`<span class="ficha-chip">📦 Ordem do pacote ${ordens.map(n=>'#'+n).join(', ')}</span>`:''}
@@ -683,6 +703,10 @@
           title="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9.5 15.5 5 5M14.5 15.5l-5 5"/></svg></button>
       </div>
       </div>`;
+    // Titulo da ficha nao nasce cortado (print 19:01): conteudo sempre
+    // do topo ao abrir ou trocar de parada, sem rolagem herdada.
+    const conteudo=card.querySelector('.ficha-conteudo');
+    if(conteudo)conteudo.scrollTop=0;
     card.classList.remove('oculto','fechando');
     card.classList.toggle('expandida',fichaExpandida);
     card.classList.toggle('meia',!fichaExpandida);
@@ -710,10 +734,27 @@
       estado.paradas.splice(j<0?estado.paradas.length:j,0,p);
       atualizar();
     };
-    const reabrirFicha=()=>{p.status='pendente';p.doneAt='';p.entregueEm=null;p.duracaoMinReal=null;p.recebedor='';p.motivoFalha='';atualizar();};
+    const fotoParada=()=>({status:p.status,doneAt:p.doneAt,entregueEm:p.entregueEm,
+      duracaoMinReal:p.duracaoMinReal,recebedor:p.recebedor,motivoFalha:p.motivoFalha});
+    // Notificacao interativa (video 18:57): "Parada N: entregue/nao
+    // entregue" com Desfazer, disparada para o app mostrar por cima.
+    const notificar=(anterior)=>document.dispatchEvent(new CustomEvent(
+      'levrota:notificacao-parada',{detail:{id:p.id,anterior}}));
+    const reabrirFicha=()=>{const anterior=fotoParada();
+      p.status='pendente';p.doneAt='';p.entregueEm=null;p.duracaoMinReal=null;
+      p.recebedor='';p.motivoFalha='';atualizar();notificar(anterior);};
+    // Marcou entregue/nao entregue: balao muda de cor, a folha avanca
+    // para a proxima pendente (como no video) e a notificacao aparece.
+    const concluirFicha=(anterior)=>{
+      avisarApp();
+      const proxima=estado.paradas.find(x=>x.status==='pendente');
+      if(proxima)mostrarCard(proxima);else mostrarCard(null);
+      notificar(anterior);
+    };
     const confirmar=$('fichaConfirmar');
     if(confirmar)confirmar.onclick=()=>{
       if(p.status==='entregue'){reabrirFicha();return;}
+      const anterior=fotoParada();
       if(cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);
       p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';
       const agora=Date.now();
@@ -722,15 +763,16 @@
       p.duracaoMinReal=anteriores.length?Math.round((agora-Math.max(...anteriores))/6000)/10:null;
       p.status='entregue';p.motivoFalha='';
       p.doneAt='Entregue '+new Date(agora).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-      atualizar();
+      concluirFicha(anterior);
     };
     const naoEntregue=$('fichaNaoEntregue');
     if(naoEntregue)naoEntregue.onclick=()=>{
       if(p.status==='falhou'){reabrirFicha();return;}
+      const anterior=fotoParada();
       p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';
       p.status='falhou';p.entregueEm=null;p.duracaoMinReal=null;p.recebedor='';
       p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-      atualizar();
+      concluirFicha(anterior);
     };
     $('mapaCardLista').onclick=()=>{
       fecharTelaCheia();

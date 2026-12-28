@@ -284,3 +284,13 @@ teste('tela inicial facilitada: essencial sem abrir o +, proxima abre a ficha',(
  for(const t of ['.inicio-resumo-rapido{','.inicio-passo-rapido{'])
   assert(css.includes(t),t);
 });
+
+teste('botao otimizar liberado enquanto houver otimizacao, bloqueia sem mais (19:00)',()=>{
+ for(const t of ['function assinaturaOtimizacao()','function atualizarBotaoOtimizar()',
+   'otimizacaoEsgotadaAssinatura=melhorou?null:assinaturaOtimizacao()',
+   "'✨ Rota já otimizada'",'botao.disabled=!!(semOtimizacao||esgotada)',
+   'atualizarBotaoOtimizar();'])
+  assert(app.includes(t),t);
+ assert(!app.includes('finally{botao.disabled=false'),'render decide o bloqueio, nao o finally');
+ assert(css.includes('.btn:disabled{'),'bloqueado visivel, nao so travado');
+});

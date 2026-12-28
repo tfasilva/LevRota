@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
-function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,viradaPerguntadaEm:null,
+function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
  cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,gpsPadrao:'maps',gpsPadraoEscolhido:false,evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
@@ -82,7 +82,47 @@ function iniciais(nome){return String(nome||'U').trim().split(/\s+/).slice(0,2).
 function nomeValido(nome,email){const n=String(nome||'').trim();
  return n&&!n.includes('@')&&n.toLowerCase()!==String(email||'').trim().toLowerCase()?n:'';}
 function nomeExibicao(nome,email,reserva){return nomeValido(nome,email)||nomeValido(reserva,email)||'Motorista';}
-function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('oculto');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.add('oculto'),3400);}
+// Notificacao interativa (video analisado em 28/12 18:57): pilula que
+// sobe com a situacao colorida (verde entregue, vermelho nao entregue)
+// e botao Desfazer de verdade; tocar no texto leva a parada. Sem opcoes,
+// continua o aviso simples de sempre.
+function toast(msg,opcoes){
+ const t=$('toast');const o=opcoes||{};
+ t.className='toast'+(o.tipo?' '+o.tipo:'');
+ t.innerHTML='';
+ const texto=document.createElement(o.aoTocar?'button':'span');
+ texto.className='toast-texto';texto.textContent=msg;
+ if(o.aoTocar){texto.type='button';texto.title='Ver a parada';
+  texto.onclick=()=>{t.classList.add('oculto');o.aoTocar();};}
+ t.appendChild(texto);
+ if(o.acaoRotulo&&o.acao){
+  const btn=document.createElement('button');
+  btn.type='button';btn.className='toast-acao';btn.textContent=o.acaoRotulo;
+  btn.onclick=()=>{clearTimeout(t._h);t.classList.add('oculto');o.acao();};
+  t.appendChild(btn);}
+ t.classList.remove('oculto');
+ clearTimeout(t._h);
+ t._h=setTimeout(()=>t.classList.add('oculto'),o.acao?6000:3400);
+}
+function fotoParada(p){return{status:p.status,doneAt:p.doneAt,entregueEm:p.entregueEm,
+ duracaoMinReal:p.duracaoMinReal,recebedor:p.recebedor,motivoFalha:p.motivoFalha};}
+function restaurarParada(p,foto){Object.assign(p,foto);}
+// "Parada N: entregue/nao entregue/reaberta" + Desfazer restaurando o
+// estado anterior exato (situacao, horario, duracao, recebedor, motivo).
+function notificarParada(p,anterior,voltarParaFicha){
+ const n=estado.paradas.indexOf(p)+1;
+ const rotulo=p.status==='entregue'?'✅ Parada '+n+': entregue'
+  :p.status==='falhou'?'✕ Parada '+n+': não entregue'
+  :'↩ Parada '+n+': reaberta';
+ toast(rotulo,{tipo:p.status==='entregue'?'entregue':p.status==='falhou'?'falhou':'',
+  acaoRotulo:'Desfazer',
+  acao:()=>{restaurarParada(p,anterior);render();
+   if(voltarParaFicha&&window.MapaRota)MapaRota.selecionar(p.id);
+   toast('↩ Desfeito — parada '+n+' voltou como estava.');},
+  aoTocar:()=>{if(window.MapaRota&&temPonto(p)){MapaRota.abrirTelaCheia();MapaRota.selecionar(p.id);}
+   else{const el=document.querySelector('[data-parada-id="'+p.id+'"]');
+    if(el)el.scrollIntoView({behavior:'smooth',block:'center'});}}});
+}
 // Erro no login: motivo fixo no card (não some sozinho) + toast por cima do bloqueio.
 function erroLogin(msg){const e=$('bloqueioErro');if(e){e.textContent=msg;e.classList.remove('oculto');}toast(msg);}
 function limparErroLogin(){const e=$('bloqueioErro');if(e){e.textContent='';e.classList.add('oculto');}}
@@ -290,6 +330,7 @@ function render(){
   const rotuloOrdem=estado.otimizadaEm?'✨ ordem otimizada':'ordem atual — toque em Otimizar';
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
     if(el){el.textContent=rotuloOrdem;el.className='selo '+(estado.otimizadaEm?'ok':'pend');}});
+  atualizarBotaoOtimizar();
   $('barraProgresso').style.width=(r.totalStops?Math.round(r.done/r.totalStops*100):0)+'%';
   // Tela inicial facilitada: o essencial do dia aparece sem abrir o + —
   // quantas faltam, chegada estimada e km que falta, numa linha só.
@@ -416,19 +457,27 @@ $('proximaParada').addEventListener('click',e=>{
     return;
   }
   if(btn.dataset.proxima==='entregue'){
+    const anterior=fotoParada(p);
     if(estado.cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);
     p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';
     registrarEntrega(p);
-    render();toast('✅ Entregue — próxima parada já está na frente.');return;
+    render();notificarParada(p,anterior);return;
   }
   if(btn.dataset.proxima==='falhou'){
+    const anterior=fotoParada(p);
     p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';
     p.status='falhou';p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-    render();toast('✕ Marcada como não entregue — próxima já está na frente.');
+    render();notificarParada(p,anterior);
   }
 });
 // A ficha da parada no mapa avisa quando muda algo: salva e recalcula aqui.
 document.addEventListener('levrota:atualizar',()=>render());
+// Marcacao feita na ficha do mapa: mesma notificacao interativa, e o
+// Desfazer volta para a ficha da parada restaurada.
+document.addEventListener('levrota:notificacao-parada',e=>{
+ const p=estado.paradas.find(x=>x.id===(e.detail||{}).id);
+ if(p)notificarParada(p,e.detail.anterior,true);
+});
 document.addEventListener('levrota:localizar',()=>{
   if(window.MapaRota&&MapaRota.fecharTelaCheia)MapaRota.fecharTelaCheia();
   abrirVista('adicionar','➕ Adicionar paradas');$('btnLocalizarPacote').click();
@@ -730,6 +779,32 @@ $('btnRastrear').onclick=()=>{
   $('btnRastrear').textContent='⏸️ Pausar percurso';
 };
 
+// Botao Otimizar (28/12 19:00): "enquanto tiver otimizacao o botao
+// fica liberado, quando nao tiver mais ele bloqueia". A assinatura
+// guarda o cenario em que otimizar nao achou mais melhoria (pendentes,
+// pontos e partida); qualquer mudanca nesse cenario — entregar, nao
+// entregar, adicionar, excluir, reordenar, trocar a partida — muda a
+// assinatura e o botao libera sozinho, sem ficar travado para sempre.
+function assinaturaOtimizacao(){
+ const pendentes=estado.paradas.filter(p=>p.status==='pendente');
+ const ponto=p=>temPonto(p)?p.lat.toFixed(5)+','+p.lng.toFixed(5):'sem-ponto';
+ return [temPonto(estado.partida)?ponto(estado.partida):'sem-partida',
+  estado.cfg.fator,...pendentes.map(p=>p.id+'@'+ponto(p))].join('|');
+}
+function atualizarBotaoOtimizar(){
+ const botao=$('btnOtimizar');if(!botao)return;
+ const pendentes=estado.paradas.filter(p=>p.status==='pendente');
+ const semOtimizacao=pendentes.length<2
+  ||(!pendentes.some(temPonto)&&!temPonto(estado.partida));
+ const esgotada=!semOtimizacao&&estado.otimizacaoEsgotadaAssinatura
+  &&estado.otimizacaoEsgotadaAssinatura===assinaturaOtimizacao();
+ botao.disabled=!!(semOtimizacao||esgotada);
+ botao.textContent=esgotada?'✨ Rota já otimizada':'✨ Otimizar rota';
+ botao.title=esgotada?'Não há mais otimização para esta rota — muda algo (entregar, adicionar, reordenar) e o botão libera'
+  :semOtimizacao?'Precisa de pelo menos 2 paradas pendentes com ponto para otimizar'
+  :'Otimizar a ordem das paradas pendentes';
+ botao.setAttribute('aria-disabled',String(botao.disabled));
+}
 // Otimiza as pendentes e marca a ordem como otimizada (selo no mapa e
 // na lista, sacos na ordem nova). Retorna as estatísticas ou null.
 function otimizarRota(){
@@ -748,9 +823,15 @@ function otimizarRota(){
   const antes=RotaCore.analisarOrdem(partidaEfetiva,pendentes,resumoOpts);
   const ordenadas=RotaCore.optimize(partidaEfetiva,pendentes,resumoOpts);
   const depois=RotaCore.analisarOrdem(partidaEfetiva,ordenadas,resumoOpts);
+  const ordemMudou=ordenadas.some((p,i)=>pendentes[i]&&p.id!==pendentes[i].id);
+  const melhorou=ordemMudou||antes.km-depois.km>0.01
+    ||depois.revisitasRua<antes.revisitasRua;
   estado.paradas=feitas.concat(ordenadas);
   estado.otimizadaEm=Date.now();
-  return{antes,depois};
+  // Melhorou: botao continua liberado para tentar mais. Nao achou
+  // mais nada: bloqueia neste cenario (assinatura acima).
+  estado.otimizacaoEsgotadaAssinatura=melhorou?null:assinaturaOtimizacao();
+  return{antes,depois,melhorou};
 }
 function textoOtimizacao(stats){
   const economiaKm=stats.antes.km-stats.depois.km;
@@ -775,7 +856,7 @@ $('btnOtimizar').onclick=()=>{
     try{const stats=otimizarRota();render();
       if(stats)toast(textoOtimizacao(stats));
       if(window.MapaRota)requestAnimationFrame(()=>MapaRota.enquadrar());
-    }finally{botao.disabled=false;botao.innerHTML=textoBotao;render();}
+    }finally{botao.innerHTML=textoBotao;render();}
   },30);
 };
 $('btnGeocodificar').onclick=()=>localizarSemPonto();
@@ -820,18 +901,25 @@ $('listaParadas').onclick=e=>{
   }
   const i=estado.paradas.findIndex(p=>p.id===btn.dataset.id);if(i<0)return;
   const p=estado.paradas[i],acao=btn.dataset.acao;
+  const anterior=fotoParada(p);let notificar=false,excluida=null;
   if(acao==='proxima'){estado.otimizadaEm=null;estado.paradas.splice(i,1);const j=estado.paradas.findIndex(x=>x.status==='pendente');estado.paradas.splice(j<0?estado.paradas.length:j,0,p);toast('⏭️ Parada colocada como próxima.');}
-  else if(acao==='entregue'){
+  else if(acao==='entregue'){notificar=true;
     if(p.status==='entregue')reabrirParada(p);
     else{if(estado.cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';registrarEntrega(p);}}
-  else if(acao==='falhou'){
+  else if(acao==='falhou'){notificar=true;
     if(p.status==='falhou')reabrirParada(p);
     else{p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';p.status=acao;p.entregueEm=null;p.duracaoMinReal=null;p.recebedor='';p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}}
-  else if(acao==='reabrir')reabrirParada(p);
-  else if(acao==='excluir'){if(!confirm('Excluir esta parada?'))return;estado.paradas.splice(i,1);}
+  else if(acao==='reabrir'){notificar=true;reabrirParada(p);}
+  else if(acao==='excluir'){if(!confirm('Excluir esta parada?'))return;
+    excluida={parada:p,posicao:i};estado.paradas.splice(i,1);}
   else if(acao==='subir'&&i>0){estado.otimizadaEm=null;[estado.paradas[i-1],estado.paradas[i]]=[estado.paradas[i],estado.paradas[i-1]];}
   else if(acao==='descer'&&i<estado.paradas.length-1){estado.otimizadaEm=null;[estado.paradas[i+1],estado.paradas[i]]=[estado.paradas[i],estado.paradas[i+1]];}
   render();
+  if(notificar)notificarParada(p,anterior);
+  if(excluida)toast('🗑️ Parada '+(excluida.posicao+1)+' excluída',{tipo:'falhou',
+   acaoRotulo:'Desfazer',
+   acao:()=>{estado.paradas.splice(Math.min(excluida.posicao,estado.paradas.length),0,excluida.parada);
+    render();toast('↩ Desfeito — parada restaurada.');}});
 };
 $('filtro').onchange=render;$('busca').oninput=render;
 $('btnTema').onclick=()=>{estado.tema=estado.tema==='escuro'?'claro':'escuro';render();};
@@ -915,11 +1003,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-card-pratico')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-card-pratico');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-baloes-notificacao')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-baloes-notificacao');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-card-pratico',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-baloes-notificacao',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
