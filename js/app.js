@@ -253,7 +253,7 @@ function render(){
   $('usuarioNome').textContent=nomeTopo;const menuNome=$('menuUsuarioNome');if(menuNome)menuNome.textContent=nomeTopo;
   const menuAss=$('menuAssinatura');
   if(menuAss)menuAss.textContent=perfilFirebase?textoAssinatura(perfilFirebase)+' · sem limite de paradas'
-   :'Mensalidade R$ 29,90 · sem limite de paradas';
+   :'Sem limite de paradas';
   $('usuarioAvatar').textContent=iniciais(nomeTopo);
   const r=resumo();
   const semPonto=estado.paradas.filter(p=>!temPonto(p)).length;
@@ -798,6 +798,9 @@ $('btnCompartilhar').onclick=()=>{
   window.open('https://wa.me/?text='+encodeURIComponent(linhas.join('\n')),'_blank');
 };
 
+const btnValores=$('btnValores');
+if(btnValores)btnValores.onclick=()=>{const pv=$('painelValores');const abrir=pv.classList.contains('oculto');
+ pv.classList.toggle('oculto',!abrir);btnValores.setAttribute('aria-expanded',String(abrir));};
 $('listaParadas').onclick=e=>{
   const btn=e.target.closest('[data-acao]');
   if(!btn){
@@ -1314,15 +1317,15 @@ function dataBR(d){return d?d.toLocaleDateString('pt-BR'):'—';}
 function textoAssinatura(u){
  const info=LevRotaFirebase.assinaturaInfo(u);
  if(info.situacao==='isento')return '🛠️ Administrador · isento de mensalidade';
- if(info.situacao==='aguardando')return '⏳ Aguardando liberação · mensalidade R$ 29,90/mês';
- if(info.situacao==='sem-vencimento')return '💳 Liberado · sem vencimento definido (R$ 29,90/mês)';
+ if(info.situacao==='aguardando')return '⏳ Aguardando liberação';
+ if(info.situacao==='sem-vencimento')return '💳 Liberado · sem vencimento definido';
  if(info.situacao==='vencida')return '💳 Mensalidade vencida em '+dataBR(info.ate)+' · R$ 29,90/mês';
- return '💳 Assinatura ativa até '+dataBR(info.ate)+' ('+info.diasRestantes+' dia(s)) · R$ 29,90/mês';}
+ return '💳 Assinatura ativa até '+dataBR(info.ate)+' ('+info.diasRestantes+' dia(s))';}
 function renderUsuariosFirebase(caixa){
  const admin=perfilFirebase&&perfilFirebase.papel==='administrador'&&perfilFirebase.liberado;
  $('usuariosExplicacao').textContent=admin
-  ?'Mensalidade de R$ 29,90/mês por motorista (administrador isento). Cadastro novo nasce aguardando liberação: ao receber o pagamento (Pix manual), toque em Liberar +30 dias; renovar antes de vencer soma a partir do vencimento. Mensalidade vencida não entra. Bloquear corta o acesso de longe. Cada usuário tem limite de logins simultâneos (padrão 1; aumente em 🔢 Limite de logins se ele comprar mais acessos) — passar do limite derruba o login mais antigo. A rota de cada um continua neste aparelho.'
-    :'Acesso pelo Firebase com e-mail e senha. Mensalidade de R$ 29,90/mês, renovada pelo administrador ao receber o pagamento; vencida, o acesso não abre. Limite de logins simultâneos definido pelo administrador (padrão 1 aparelho por vez). A sua rota continua neste aparelho.';
+  ?'Cadastro novo nasce aguardando liberação: ao receber o pagamento (Pix manual), toque em Liberar +30 dias; renovar antes de vencer soma a partir do vencimento. Mensalidade vencida não entra. Bloquear corta o acesso de longe. Cada usuário tem limite de logins simultâneos (padrão 1; aumente em 🔢 Limite de logins se ele comprar mais acessos) — passar do limite derruba o login mais antigo. A rota de cada um continua neste aparelho.'
+    :'Acesso pelo Firebase com e-mail e senha. Assinatura renovada pelo administrador ao receber o pagamento; vencida, o acesso não abre. Limite de logins simultâneos definido pelo administrador (padrão 1 aparelho por vez). A sua rota continua neste aparelho.';
  $('novoUsuarioDetalhes').classList.add('oculto');
  $('btnExportarUsuario').classList.add('oculto');
  const rotuloImportar=document.querySelector('label:has(#importarUsuarioArquivo)');
@@ -1346,9 +1349,12 @@ function renderUsuariosFirebase(caixa){
  $('usuariosCards').innerHTML=[
   ['👥 Usuários',usuariosFirebase.length],['⏳ Aguardando',aguardando],
   ['💳 Assinaturas ativas',pagantes],['💳 Vencidas',vencidas],
-  ['💰 Receita mensal','R$ '+(pagantes*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',')],
   ['🛠️ Administradores',usuariosFirebase.filter(u=>u.papel==='administrador').length]
  ].map(([titulo,valor])=>`<div class="card"><span>${titulo}</span><b>${valor}</b></div>`).join('');
+ const pv=$('painelValores');
+ if(pv)pv.innerHTML='<p><strong>💳 Mensalidade:</strong> R$ '+LevRotaFirebase.precoMensalidade.toFixed(2).replace('.',',')+'/mês por motorista (administrador isento)</p>'
+  +'<p><strong>💰 Receita mensal:</strong> R$ '+(pagantes*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',')+' · '+pagantes+' assinatura(s) ativa(s)</p>'
+  +'<p class="muted">Valor informado no cadastro; ao receber o pagamento (Pix manual), libere ou renove +30 dias no card do usuário.</p>';
  const buscaU=($('buscaUsuario').value||'').trim().toLowerCase();
  const visiveis=usuariosFirebase
   .filter(u=>filtroUsuariosFirebase==='todos'
@@ -1647,7 +1653,7 @@ function prepararBloqueio(){
    ?'Sua mensalidade venceu em '+dataBR(infoAss.ate)+'. Renove com o administrador (R$ 29,90/mês) para voltar a usar o LevRota.'
    :aguardando?'Conta criada. Aguardando o administrador liberar o seu acesso após o pagamento da mensalidade (R$ 29,90/mês).'
    :modoCadastroFirebase?'Crie sua conta. Mensalidade de R$ 29,90/mês, sem limite de paradas. Ela nasce aguardando liberação do administrador após o pagamento.'
-   :'Entre com seu e-mail e senha para usar. Mensalidade de R$ 29,90/mês, sem limite de paradas.';
+   :'Entre com seu e-mail e senha para usar. Sem limite de paradas.';
   $('btnDesbloquear').textContent=vencida?'💳 Mensalidade vencida'
    :aguardando?'⏳ Aguardando liberação'
    :modoCadastroFirebase?'📝 Criar conta':'🔓 Entrar';
@@ -1656,7 +1662,7 @@ function prepararBloqueio(){
   $('btnAlternarCadastro').textContent=modoCadastroFirebase?'Já tenho conta':'Criar conta';
   $('btnRecuperarSenha').classList.toggle('oculto',travado||modoCadastroFirebase);
   $('btnSairFirebase').classList.toggle('oculto',!travado);
-  $('bloqueioAviso').textContent='Acesso controlado pelo Firebase ('+LevRotaFirebase.projeto+'). Mensalidade de R$ 29,90/mês; só entra quem o administrador liberar e estiver em dia.';
+  $('bloqueioAviso').textContent='Acesso controlado pelo Firebase ('+LevRotaFirebase.projeto+'). Só entra quem o administrador liberar e estiver em dia.';
   return;
  }
  const semSenha=bancoUsuarios.usuarios.filter(u=>!u.pinHash);

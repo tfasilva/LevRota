@@ -10,7 +10,7 @@ function teste(nome,fn){total++;try{fn();passando++;console.log('ok -',nome);}ca
 teste('tela inicial tem usuário, oferta e ações do modelo',()=>{
  for(const id of ['btnUsuarioAtual','usuarioNome','btnInicioImportar','btnInicioAjustes','btnNovaRota','inicioEstado'])
   assert(html.includes('id="'+id+'"'),id);
- assert(html.includes('Mensalidade R$ 29,90')&&html.includes('sem limite de paradas')&&!html.includes('Sem mensalidade'));
+ assert(!html.includes('Mensalidade R$ 29,90')&&html.includes('Sem limite de paradas')&&!html.includes('Sem mensalidade'));
 });
 teste('gerenciador cria, entra, edita, PIN, exclui, exporta e importa',()=>{
  for(const trecho of ['painelUsuarios','listaUsuarios','btnCriarUsuario','btnExportarUsuario','importarUsuarioArquivo',

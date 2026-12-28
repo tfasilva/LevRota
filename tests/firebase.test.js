@@ -146,3 +146,10 @@ teste('ponte segura: partida padrao do usuario no Firebase', () => {
 });
 
 console.log(`firebase: ${passando}/${total} passando`);
+
+teste('valores discretos: botao Valores no cadastro, preco fora do menu',()=>{
+ for(const trecho of ['id="btnValores"','id="painelValores"','💳 Valores','Receita mensal'])
+  assert((html+app).includes(trecho),trecho);
+ assert(!html.includes('Mensalidade R$ 29,90'),'menu sem preco explicito');
+ assert(app.includes('modoCadastroFirebase?')&&app.includes('Crie sua conta. Mensalidade de R$ 29,90'),'preco no cadastro');
+});

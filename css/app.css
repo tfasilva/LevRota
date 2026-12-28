@@ -646,3 +646,7 @@ body.escuro .mapa-atribuicao{background:rgba(255,255,255,.85);color:#5f6368}
 .mapa-chip[data-filtro-mapa="todas"].ativa{background:#0b7a55;color:#fff;border-color:transparent}
 body.escuro .mapa-chip[data-filtro-mapa="todas"]{background:#123526;color:#7fe3bb;border-color:#1f5c3d}
 body.escuro .mapa-chip[data-filtro-mapa="todas"].ativa{background:#0b7a55;color:#fff;border-color:transparent}
+
+.valores-btn{font-size:.88rem;padding:8px 14px;color:var(--muted)}
+.painel-valores{border:1px dashed var(--borda);border-radius:14px;padding:12px 14px;margin-top:8px;background:var(--bg)}
+.painel-valores p{margin:4px 0;line-height:1.5}
