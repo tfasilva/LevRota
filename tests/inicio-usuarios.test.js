@@ -111,8 +111,10 @@ teste('topo mostra o nome, nunca o e-mail',()=>{
 });
 teste('selo de acesso a direita do nome: Acesso: 1/30 dias',()=>{
  assert(html.includes('id="usuarioAcesso"')&&html.includes('class="inicio-acesso'));
- // Na frente do nome, alinhado a direita (margin-left:auto no selo).
- assert(css.includes('.inicio-acesso{margin-left:auto'));
+ // Acesso para cima (19:09): linha de cima a direita, nome/data inteiros.
+ assert(css.includes('grid-template-areas:"avatar acesso seta" "avatar texto seta"'));
+ assert(css.includes('.inicio-acesso{grid-area:acesso;justify-self:end'));
+ assert(!css.includes('.inicio-acesso{margin-left:auto'),'selo nao espreme o nome na mesma linha');
  assert(app.includes('function textoAcessoTopo('));
  assert(app.includes("'Acesso: '+info.diaAtual+'/'+info.diasTotal+' dias'"));
  assert(app.includes("'Acesso: isento'")&&app.includes("' · acabou'")&&app.includes("' · último dia'"));
