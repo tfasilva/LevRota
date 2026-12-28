@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-olho-senha">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-ordem-pacote">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -150,7 +150,7 @@
   </div>
   <details id="importarDetalhes">
     <summary>📋 Importar lista (colar, Excel, CSV, ODS ou arquivo) — sem limite de paradas</summary>
-    <p class="muted">Arquivo de rota em Excel/CSV/ODS: reconhece as colunas <code>AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City, Zipcode/Postal code, Latitude, Longitude</code> — ao abrir, você indica em qual coluna está cada informação (endereço, bairro, cidade, CEP, código do pacote, Stop, sequência, latitude/longitude…) — as colunas conhecidas já vêm pré-selecionadas para conferir (e o que você indicar fica salvo para a próxima planilha do mesmo formato), e serve para qualquer planilha, não só um modelo. Cada linha/pacote vira uma parada, na ordem da sequência, com o ponto do mapa da planilha. Também aceita colar <code>Nome; Endereço; Telefone; Pacotes</code>, endereço puro ou coordenadas.</p>
+    <p class="muted">Arquivo de rota em Excel/CSV/ODS: reconhece as colunas <code>AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City, Zipcode/Postal code, Latitude, Longitude</code> — ao abrir, você indica em qual coluna está cada informação (endereço, bairro, cidade, CEP, código do pacote, Stop, número da ordem do pacote (Sequence), latitude/longitude…) — as colunas conhecidas já vêm pré-selecionadas para conferir (e o que você indicar fica salvo para a próxima planilha do mesmo formato), e serve para qualquer planilha, não só um modelo. Cada linha/pacote vira uma parada, inicialmente na ordem do pacote (Sequence) — otimizar muda a posição na rota, mas o número do pacote continua visível —, com o ponto do mapa da planilha. Também aceita colar <code>Nome; Endereço; Telefone; Pacotes</code>, endereço puro ou coordenadas.</p>
     <textarea id="importTexto" rows="6" placeholder="Cole aqui a lista de entregas do dia…"></textarea>
     <div class="linha">
       <button id="btnImportar" class="btn primario">Importar colado</button>
@@ -220,7 +220,7 @@
       <option value="entregue">Entregues</option><option value="falhou">Não entregues</option><option value="entrega">Só entregas</option><option value="coleta">Só coletas</option><option value="nao-carregado">Não carregados</option>
     </select>
   </div>
-  <input id="busca" type="search" placeholder="🔎 Buscar por endereço, nome ou código">
+  <input id="busca" type="search" placeholder="🔎 Buscar por endereço, nome, código ou ordem do pacote">
   <ol id="listaParadas" class="lista"></ol>
   <p id="listaVazia" class="muted">Nenhuma parada ainda. Adicione ou importe a lista do dia — pode passar de 100 paradas, sem limite e sem mensalidade.</p>
 </section>
@@ -260,8 +260,8 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/rota-core.js?v=20261228-levrota-olho-senha"></script>
-<script src="js/mapa.js?v=20261228-levrota-olho-senha"></script>
-<script src="js/app.js?v=20261228-levrota-olho-senha"></script>
+<script src="js/rota-core.js?v=20261228-levrota-ordem-pacote"></script>
+<script src="js/mapa.js?v=20261228-levrota-ordem-pacote"></script>
+<script src="js/app.js?v=20261228-levrota-ordem-pacote"></script>
 </body>
 </html>

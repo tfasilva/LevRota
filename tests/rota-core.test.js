@@ -59,7 +59,7 @@ t('nunca pior que a ordem atual e respeita prioridade com volta',()=>{
   assert.ok(o.slice(0,5).every(x=>x.priority===0),'alta primeiro');
   assert.ok(R.routeKm([start,...o,start],1.3).total<antes,'melhorou');});
 
-t('arquivo de rota: cada pacote uma parada, ordem da Sequence, ponto da planilha',()=>{
+t('arquivo de rota: cada pacote uma parada, Sequence é a ordem do pacote, ponto da planilha',()=>{
   const rows=[
    ['AT ID','Sequence','Stop','SPX TN','Destination Address','Bairro','City','Zipcode/Postal code','Latitude','Longitude'],
    ['ROTA1','2','10','COD2','Rua B, 20','Centro','Cidade','79000-000','-20.46','-54.62'],
@@ -69,10 +69,21 @@ t('arquivo de rota: cada pacote uma parada, ordem da Sequence, ponto da planilha
   assert.strictEqual(r.paradas.length,3);assert.strictEqual(r.pacotes,3);assert.strictEqual(r.rotaId,'ROTA1');
   assert.strictEqual(r.paradas[0].paradaOriginal,'10');assert.strictEqual(r.paradas[0].packages,1);
   assert.deepStrictEqual(r.paradas.map(x=>x.codes[0]),['COD1','COD2','COD3']);
-  assert.deepStrictEqual(r.paradas.map(x=>x.sequencias[0]),[1,2,3]);
+  assert.deepStrictEqual(r.paradas.map(x=>x.ordemPacote),[1,2,3]);
+  assert.deepStrictEqual(r.paradas.map(x=>R.ordensPacote(x)[0]),[1,2,3]);
   assert.strictEqual(r.paradas[0].enderecoBase,'Rua B, 20');assert.strictEqual(r.paradas[0].bairro,'Centro');
   assert.ok(r.paradas[0].address.includes('Centro')&&r.paradas[0].address.includes('79000-000'));
   assert.strictEqual(r.paradas[0].lat,-20.46);assert.strictEqual(r.paradas[2].lng,-54.61);});
+t('ordem do pacote: cabeçalho em português, falhas preservadas e rota antiga lida',()=>{
+  const rows=[['Número da ordem do pacote','Endereço','Latitude','Longitude'],
+   ['111','Rua C, 30','-20.45','-54.61'],['1','Rua A, 10','-20.44','-54.64'],
+   ['4','Rua B, 20','-20.46','-54.62']];
+  assert.strictEqual(R.detectarColunas(rows).mapa.sequence,0);
+  const r=R.parseImportRows(rows);
+  assert.deepStrictEqual(r.paradas.map(x=>x.ordemPacote),[1,4,111]);
+  assert.deepStrictEqual(R.ordensPacote({sequencias:[7]}),[7]);
+  assert.deepStrictEqual(R.ordensPacote({pedidos:[{sequence:8}]}),[8]);
+  assert.deepStrictEqual(R.ordensPacote({ordemPacote:9,sequencias:[9],pedidos:[{sequence:9}]}),[9]);});
 t('xlsx: coluna vazia não desloca, entidade e texto inline',()=>{
   const shared='<sst><si><t>Destination Address</t></si><si><t>Latitude</t></si><si><t>Longitude</t></si><si><t>Rua A &amp; B, 10</t></si></sst>';
   const sheet='<worksheet><sheetData>'

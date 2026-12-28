@@ -33,11 +33,14 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   Zipcode/Postal code, Latitude, Longitude` — mas não fica preso a esse
   modelo: ao abrir qualquer planilha, o **mapeamento manual** mostra todas as
   colunas (letra, título e exemplos) e o usuário indica onde está cada
-  informação (endereço, bairro, cidade, CEP, código, Stop, sequência,
+  informação (endereço, bairro, cidade, CEP, código, Stop, número da ordem do pacote (Sequence),
   latitude/longitude, nome, telefone, pacotes, janela, observação); colunas
   conhecidas vêm pré-selecionadas para conferir/ajustar, e o mapeamento indicado fica salvo neste aparelho: na próxima planilha do mesmo formato ele já vem preenchido do jeito que o usuário indicou. Cada linha/pacote
-  vira **uma parada** (o `Stop` pode juntar casas diferentes), na ordem da
-  `Sequence`, com código para busca/etiqueta/localizador, endereço com
+  vira **uma parada** (o `Stop` pode juntar casas diferentes), inicialmente na
+  ordem do pacote (`Sequence` é o número da ordem do pacote; otimizar muda a
+  posição na rota sem apagar esse número, que fica visível na lista, no mapa,
+  na busca/localizador, no WhatsApp e no CSV), com código para
+  busca/etiqueta/localizador, endereço com
   bairro/cidade/CEP e **latitude/longitude da planilha**. No mapa, pacotes no
   mesmo ponto aparecem como pin **+N**. Duração padrão por parada: 2 min.
   Reimportar o mesmo arquivo avisa pelos códigos já presentes. Ao importar,

@@ -49,7 +49,11 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const temPonto=p=>p&&isFinite(p.lat)&&isFinite(p.lng);
 function codigosParada(p){const lista=[...(p.codes||[]),p.code,...(p.pedidos||[]).map(x=>x.code)].filter(Boolean);
  return [...new Set(lista)];}
+function ordensPacoteParada(p){return RotaCore.ordensPacote?RotaCore.ordensPacote(p):(p.sequencias||[]);}
+function rotuloOrdemPacote(p){const ordens=ordensPacoteParada(p);
+ return ordens.length?'Ordem do pacote '+ordens.map(n=>'#'+n).join(', '):'';}
 function textoBuscaParada(p){return [p.address,p.name,p.paradaOriginal,p.rotaId,...codigosParada(p),
+ ...ordensPacoteParada(p).flatMap(n=>[String(n),'#'+n,'ordem do pacote '+n,'sequence '+n]),
  ...(p.pedidos||[]).flatMap(x=>[x.address,x.bairro,x.city,x.zip])].filter(Boolean).join(' ').toLowerCase();}
 
 async function geocodificar(endereco){
@@ -133,10 +137,10 @@ function renderLista(r){
     const prio=['🔴 Alta','🟡 Normal','🟢 Baixa'][p.priority??1];
     const li=document.createElement('li');li.className='parada '+p.status;
     const links=linksParada(p);
-    li.innerHTML=`<div class="cab"><div class="num">${i+1}</div><div>
+    li.innerHTML=`<div class="cab"><div class="num" title="Posição na rota">${i+1}</div><div>
       <div class="end">${esc(p.enderecoBase||p.address)}</div>${(p.bairro||p.cidade||p.cep)?'<div class="meta">'+esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))+'</div>':''}
       <div class="meta">${selo} ${p.name?'· 👤 '+esc(p.name):''} · 📦 ${p.packages||1} · ${prio}
-      ${p.tipo==='coleta'?'· 🔙 Coleta':'· 📦 Entrega'}${p.carregado?' · ✅ Carregado':''}${p.window?'· 🕐 '+esc(p.window):''}${etaPorId[p.id]?'· 🏁 Chegada est. '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${alertaJanela(p,etaPorId[p.id])}${p.paradaOriginal?'· 📍 Stop '+esc(p.paradaOriginal):''}${p.sequencias&&p.sequencias.length?'· #'+esc(p.sequencias.join(',')):''}${codigosParada(p).length?'<br>🏷️ '+codigosParada(p).map(esc).join(' · '):''}
+      ${p.tipo==='coleta'?'· 🔙 Coleta':'· 📦 Entrega'}${p.carregado?' · ✅ Carregado':''}${p.window?'· 🕐 '+esc(p.window):''}${etaPorId[p.id]?'· 🏁 Chegada est. '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${alertaJanela(p,etaPorId[p.id])}${p.paradaOriginal?'· 📍 Stop '+esc(p.paradaOriginal):''}${rotuloOrdemPacote(p)?'· 📦 '+esc(rotuloOrdemPacote(p)):''}${codigosParada(p).length?'<br>🏷️ '+codigosParada(p).map(esc).join(' · '):''}
       ${leg!=null?'· 🚗 '+RotaCore.fmtKm(leg)+' da anterior':''}
       ${!temPonto(p)?'<br>⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.':''}
       ${p.note?'<br>📝 '+esc(p.note):''}${p.doneAt?'<br>🕐 '+esc(p.doneAt):''}${p.recebedor?'<br>✍️ Recebido por: '+esc(p.recebedor):''}${p.motivoFalha?'<br>⚠️ Motivo: '+esc(p.motivoFalha):''}${p.foto?'<br><img src="'+p.foto+'" alt="Comprovante" style="max-width:160px;border-radius:10px">':''}</div></div></div>
@@ -171,7 +175,7 @@ function renderHistorico(){
 function alertaJanela(p,eta){if(!eta||!p.window)return'';const m=String(p.window).match(/(\d{1,2})[:h](\d{2})?/);if(!m)return'';
   const limite=new Date(eta);limite.setHours(+m[1],+(m[2]||0),0,0);
   return eta>limite?' <span class="selo erro">⚠️ Atraso estimado</span>':'';}
-function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',codes:[],pedidos:[],paradaOriginal:'',sequencias:[],rotaId:'',enderecoBase:'',bairro:'',cidade:'',cep:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:'',foto:''},d);}
+function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',codes:[],pedidos:[],paradaOriginal:'',ordemPacote:null,sequencias:[],rotaId:'',enderecoBase:'',bairro:'',cidade:'',cep:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:'',foto:''},d);}
 async function adicionarParadas(lista,origem,resumoImportacao){
   const codigosExistentes=new Set(estado.paradas.flatMap(codigosParada).map(c=>c.toLowerCase()));
   const pacotesRepetidos=lista.reduce((a,p)=>a+codigosParada(p).filter(c=>codigosExistentes.has(c.toLowerCase())).length,0);
@@ -289,7 +293,7 @@ $('btnCompartilhar').onclick=()=>{
     `📦 Paradas: ${r.done}/${r.totalStops} · faltam ${r.pending}`,
     `🛣️ Km total (est.): ${RotaCore.fmtKm(r.totalKm)} · percorreu ${RotaCore.fmtKm(r.doneKm)} · falta ${RotaCore.fmtKm(r.remainingKm)}`,
     `⏱️ Tempo que falta: ${RotaCore.fmtMin(r.remainMin)} · chegada est. ${r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`,'',
-    ...estado.paradas.map((p,i)=>`${p.status==='entregue'?'✅':p.status==='falhou'?'✕':'⏳'} ${i+1}. ${p.address}`)];
+    ...estado.paradas.map((p,i)=>`${p.status==='entregue'?'✅':p.status==='falhou'?'✕':'⏳'} ${i+1}. ${p.address}${rotuloOrdemPacote(p)?' · 📦 '+rotuloOrdemPacote(p):''}`)];
   window.open('https://wa.me/?text='+encodeURIComponent(linhas.join('\n')),'_blank');
 };
 
@@ -336,7 +340,7 @@ $('btnEtiqueta').onclick=async()=>{
 };
 function tratarCodigo(code){
   const existente=estado.paradas.find(p=>codigosParada(p).some(c=>c.toLowerCase()===String(code).toLowerCase()));
-  if(existente){existente.carregado=true;render();toast('🏷️ Pacote localizado e marcado carregado: '+existente.address);return;}
+  if(existente){existente.carregado=true;render();toast('🏷️ Pacote localizado e marcado carregado'+(rotuloOrdemPacote(existente)?' ('+rotuloOrdemPacote(existente)+')':'')+': '+existente.address);return;}
   const address=prompt('Código '+code+' lido. Qual o endereço desta entrega?');
   if(address)adicionarParadas([{address,code}],'etiqueta');
 }
@@ -357,10 +361,10 @@ $('restaurarArquivo').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     estado=Object.assign(padrao(),dados);render();toast('♻️ Backup restaurado.');}
   catch(_){toast('Arquivo de backup inválido.');}e.target.value='';};
 $('btnExportarCsv').onclick=()=>{
-  const linhas=[['Ordem','Parada original','Rota','Endereco','Nome','Telefone','Pacotes','Prioridade','Janela','Codigos','Situacao','Km da anterior'].join(';')];
+  const linhas=[['Ordem da rota','Ordem do pacote (Sequence)','Stop original','Rota','Endereco','Nome','Telefone','Pacotes','Prioridade','Janela','Codigos','Situacao','Km da anterior'].join(';')];
   const r=resumo();
   estado.paradas.forEach((p,i)=>{const leg=r.legs&&temPonto(estado.partida)?r.legs[estado.paradas.slice(0,i+1).filter(temPonto).length-1]:null;
-    linhas.push([i+1,p.paradaOriginal||'',p.rotaId||'',p.address,p.name||'',p.phone||'',p.packages||1,['Alta','Normal','Baixa'][p.priority??1],p.window||'',codigosParada(p).join(' | '),p.status,leg==null?'':leg.toFixed(2).replace('.',',')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));});
+    linhas.push([i+1,ordensPacoteParada(p).join(' | '),p.paradaOriginal||'',p.rotaId||'',p.address,p.name||'',p.phone||'',p.packages||1,['Alta','Normal','Baixa'][p.priority??1],p.window||'',codigosParada(p).join(' | '),p.status,leg==null?'':leg.toFixed(2).replace('.',',')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));});
   baixar('levrota-'+estado.data.replace(/\//g,'-')+'.csv','\ufeff'+linhas.join('\n'),'text/csv');
 };
 $('btnImprimir').onclick=()=>window.print();
@@ -374,7 +378,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-olho-senha').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-ordem-pacote').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -389,14 +393,14 @@ $('btnVoz').onclick=()=>{
 $('btnModelo').onclick=()=>baixar('levrota-modelo.csv',
   '\ufeffNome;Endereco;Telefone;Pacotes\nMaria Silva;Rua das Flores 123 Centro;67999998888;2\n','text/csv');
 $('btnLocalizarPacote').onclick=()=>{
-  const termo=(prompt('Código da etiqueta ou nome/endereço do pacote:')||'').trim().toLowerCase();
+  const termo=(prompt('Código da etiqueta, número da ordem do pacote (Sequence) ou nome/endereço:')||'').trim().toLowerCase();
   if(!termo)return;
   const i=estado.paradas.findIndex(p=>codigosParada(p).some(c=>c.toLowerCase()===termo)||textoBuscaParada(p).includes(termo));
   if(i<0){toast('🔦 Pacote não encontrado na rota de hoje.');return;}
   $('busca').value='';$('filtro').value='todas';render();
   const el=$('listaParadas').children[i];
   if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.style.outline='3px solid var(--marca)';setTimeout(()=>el.style.outline='',2500);}
-  toast('🔦 Pacote é a parada '+(i+1)+': '+estado.paradas[i].address);
+  toast('🔦 '+(rotuloOrdemPacote(estado.paradas[i])||'Pacote')+' é a parada '+(i+1)+' da rota: '+estado.paradas[i].address);
 };
 function renderRotasSalvas(){
   const nomes=Object.keys(estado.rotasSalvas||{});
@@ -469,7 +473,7 @@ const CAMPOS_MAPEAMENTO=[
  ['address','Onde está o endereço da parada? *'],['bairro','Onde está o bairro?'],
  ['city','Onde está a cidade?'],['zip','Onde está o CEP?'],
  ['code','Onde está o código do pacote (etiqueta)?'],['stop','Onde está o número da parada (Stop)?'],
- ['sequence','Onde está a sequência (Sequence)?'],['lat','Onde está a latitude?'],
+ ['sequence','Onde está o número da ordem do pacote (Sequence)?'],['lat','Onde está a latitude?'],
  ['lng','Onde está a longitude?'],['name','Onde está o nome de quem vai receber?'],
  ['phone','Onde está o telefone de quem vai receber?'],['packages','Onde está a quantidade de pacotes?'],
  ['window','Onde está o horário/janela da parada?'],['note','Onde estão as observações da parada?'],

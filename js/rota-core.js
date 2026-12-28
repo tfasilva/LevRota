@@ -312,7 +312,9 @@ function summarize(start,stops,settings,now){
 function normCabecalho(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
 const ALIASES_IMPORTACAO={
  rotaId:['atid','rotaid','idrota','routeid','rota'],
- sequence:['sequence','sequencia','seq','ordem','ordempacote'],
+ // Sequence é o número da ordem do pacote (não é o Stop nem a posição
+ // depois de otimizar a rota).
+ sequence:['sequence','sequencia','seq','ordem','ordempacote','ordemdopacote','numerodaordemdopacote','numerodeordemdopacote','numeroordempacote'],
  stop:['stop','parada','stopid','numeroparada','nparada'],
  code:['spxtn','codigo','code','tracking','rastreio','etiqueta','tn','codigopacote'],
  address:['destinationaddress','endereco','address','destino','logradouro','enderecodestino'],
@@ -366,9 +368,11 @@ function parseImportRows(rows,mapaManual){
      window:valor(row,'window'),note:valor(row,'note'),ordemArquivo:i});
  }
  if(!registros.length)return{paradas:[],pacotes:0,rotaId:''};
- // Ordem do arquivo/Sequence, como a lista "não otimizada" do aplicativo:
- // cada linha (pacote) é uma parada. O Stop do arquivo pode juntar casas
- // diferentes, então agrupar por ele marcaria entregue em endereço errado.
+ // Ordem inicial pelo número da ordem do pacote (Sequence), como a lista
+ // "não otimizada" do aplicativo: cada linha (pacote) é uma parada. O Stop
+ // do arquivo pode juntar casas diferentes, então agrupar por ele marcaria
+ // entregue em endereço errado. Otimizar muda a posição na rota, sem apagar
+ // esse número do pacote.
  registros.sort((a,b)=>{
    const qa=a.sequence??a.ordemArquivo,qb=b.sequence??b.ordemArquivo;
    return qa-qb||a.ordemArquivo-b.ordemArquivo;});
@@ -380,10 +384,17 @@ function parseImportRows(rows,mapaManual){
    code:r.code,codes:r.code?[r.code]:[],
    pedidos:[{code:r.code,sequence:r.sequence,address:r.destino,
      bairro:r.bairro,city:r.city,zip:r.zip,lat:r.lat,lng:r.lng}],
-   paradaOriginal:r.stop,sequencias:r.sequence!=null?[r.sequence]:[],
+   paradaOriginal:r.stop,ordemPacote:r.sequence,sequencias:r.sequence!=null?[r.sequence]:[],
    rotaId:r.rotaId,window:r.window,note:r.note,lat:r.lat,lng:r.lng}));
  return{paradas,pacotes:registros.reduce((a,r)=>a+r.packages,0),
    rotaId:[...new Set(registros.map(r=>r.rotaId).filter(Boolean))].join(', ')};
+}
+// Número(s) da ordem do pacote (Sequence). Lê também o formato já salvo no
+// aparelho (sequencias/pedidos[].sequence), para rota antiga não perder o número.
+function ordensPacote(p){
+ const valores=[p&&p.ordemPacote,...((p&&p.sequencias)||[]),
+  ...(((p&&p.pedidos)||[]).map(x=>x&&x.sequence))];
+ return [...new Set(valores.filter(v=>v!=null&&v!==''&&isFinite(+v)).map(Number))];
 }
 function parseCsvRows(text){
  const s=String(text||'').replace(/^\ufeff/,'');
@@ -455,7 +466,7 @@ function parseImport(text){
        else if(!name)name=p;});
    }
    const coords=parseCoords(address);
-   out.push({name,address,phone,packages,code,codes:code?[code]:[],pedidos:[],paradaOriginal:'',sequencias:[],rotaId:'',lat:coords?coords.lat:null,lng:coords?coords.lng:null});
+   out.push({name,address,phone,packages,code,codes:code?[code]:[],pedidos:[],paradaOriginal:'',ordemPacote:null,sequencias:[],rotaId:'',lat:coords?coords.lat:null,lng:coords?coords.lng:null});
  }
  return out;
 }
@@ -491,5 +502,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });
