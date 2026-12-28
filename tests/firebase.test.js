@@ -220,5 +220,8 @@ teste('valores discretos: botao Valores no cadastro, preco fora do menu',()=>{
   assert((html+app).includes(trecho),trecho);
  assert(!html.includes('Mensalidade R$ 29,90'),'menu sem preco explicito');
  assert(html.includes('id="btnValoresLogin"')&&html.indexOf('btnRecuperarSenha')<html.indexOf('btnValoresLogin'),'Valores ao lado do esqueci a senha');
- assert(html.includes('painelValoresLogin')&&html.includes('R$ 29,90/mês'),'valor atras do card Valores');
+ assert(html.includes('painelValoresLogin')&&html.includes('R$ 29,90/mês por pessoa'),'valor atras do card Valores');
+ assert(html.includes('Ao se cadastrar, a solicitação vai para análise.'),'texto Valores analise');
+ assert(html.includes('Entrar em contato com o moderador para tratar sobre pagamentos e liberação de acesso.'),'texto Valores moderador');
+ assert(!html.includes('R$ 29,90/mês por motorista'),'sem texto antigo Valores');
 });
