@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-reanalise-videos">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-videos-restantes">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -138,7 +138,7 @@
     <button class="menu-item" data-vista="usuarios" data-titulo="👥 Usuários">👥 <span><strong>Gerenciador de usuários</strong><small>Liberar, bloquear e assinaturas</small></span></button>
     <button class="menu-item" id="btnInicioAjustes">⚙️ <span><strong>Configurações</strong><small>Estimativa, histórico e backup</small></span></button>
     <button class="menu-item" id="btnMenuGpsPadrao">🧭 <span><strong>GPS padrão</strong><small>Maps ou Waze para navegar</small></span></button>
-    <button class="menu-item" id="btnTema" title="Tema claro/escuro" aria-label="Alternar tema claro e escuro">🌙 <span>Tema escuro</span></button>
+    <button class="menu-item" id="btnTema" title="Tema: sistema, claro ou escuro" aria-label="Alternar tema: sistema, claro ou escuro">🌗 <span><strong>Tema</strong><small>Sistema (acompanha o aparelho)</small></span></button>
     <button class="menu-item oculto" id="btnInstalar" title="Instalar aplicativo" aria-label="Instalar aplicativo">⬇️ <span><strong>Instalar aplicativo</strong><small>Na tela inicial do celular</small></span></button>
     <button class="menu-item" data-acao="bloquear">🔒 <span><strong>Bloquear agora</strong><small>Pede a senha para voltar</small></span></button>
   </nav>
@@ -325,6 +325,7 @@
       <button id="btnMapaZoomMais" aria-label="Aproximar">+</button>
       <button id="btnMapaZoomMenos" aria-label="Afastar">−</button>
       <button id="btnMapaEnquadrar" aria-label="Enquadrar a rota inteira" title="Enquadrar a rota inteira"><svg class="icone-enquadrar" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
+      <button id="btnMapaCamadas" aria-label="Camadas do mapa: ruas ou satélite" aria-pressed="false" title="Camadas: ruas / satélite">🛰️</button>
     </div>
     <button id="btnMapaGps" class="mapa-gps-btn" aria-label="Minha localização">◎</button>
     <button id="btnMapaTelaCheia" class="mapa-ampliar"><svg class="icone-enquadrar" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg> Tela cheia</button>
@@ -342,7 +343,17 @@
       <option value="entregue">Entregues</option><option value="falhou">Não entregues</option><option value="devolvido">Devolvidos Galpão</option><option value="entrega">Só entregas</option><option value="coleta">Só coletas</option><option value="nao-carregado">Não carregados</option>
     </select>
   </div>
-  <input id="busca" type="search" placeholder="🔎 Buscar por endereço, nome, código ou ordem do pacote">
+  <div class="planejamento-cab">
+    <div><strong id="planejamentoTitulo">Rota do dia</strong>
+    <small id="planejamentoResumo"></small></div>
+    <button id="btnEditarPlanejamento" class="btn" type="button">✏️ Editar planejamento</button>
+  </div>
+  <button id="partidaLinhaTempo" class="partida-linha-tempo" type="button"></button>
+  <div class="busca-linha">
+    <input id="busca" type="search" placeholder="🔎 Pesquisar e adicionar — endereço, nome, código ou ordem">
+    <button id="btnBuscaVoz" class="btn" type="button" aria-label="Pesquisar por voz" title="Pesquisar por voz">🎤</button>
+  </div>
+  <button id="btnAdicionarBusca" class="btn primario grande oculto" type="button"></button>
   <p id="listaResumo" class="lista-resumo"></p>
   <ol id="listaParadas" class="lista"></ol>
   <button id="btnFinalizarRota" class="btn primario grande oculto">✔️ Finalizar rota</button>
@@ -366,6 +377,11 @@
         <select id="cfgAvancoParada"><option value="automatico">⏭️ Automático (vai para a próxima)</option><option value="manual">✋ Manual (fica na parada marcada)</option></select></label>
       <label>GPS padrão
         <select id="cfgGpsPadrao"><option value="maps">🗺️ Google Maps (padrão)</option><option value="waze">🧭 Waze</option></select></label>
+      <p class="ajustes-grupo">Aparência e distância</p>
+      <label>Tema
+        <select id="cfgTema"><option value="sistema">🌗 Sistema (acompanha o aparelho)</option><option value="claro">☀️ Claro</option><option value="escuro">🌙 Escuro</option></select></label>
+      <label>Unidade de distância
+        <select id="cfgUnidadeDistancia"><option value="km">Quilômetros</option><option value="milhas">Milhas</option></select></label>
       <label class="check"><input id="cfgEvitarPedagio" type="checkbox"> 🚧 Evitar pedágios (Maps)</label>
       <label class="check"><input id="cfgEvitarBalsa" type="checkbox"> ⛴️ Evitar balsas (Maps)</label>
       <label class="check"><input id="cfgVibrar" type="checkbox"> 📳 Vibrar ao marcar entregue</label>
@@ -380,8 +396,40 @@
       <button id="btnNovoDia" class="btn perigo">🌅 Encerrar dia e começar outro</button>
     </div>
     <div class="linha"><button id="btnSalvarRota" class="btn">🗂️ Salvar rota atual</button><span id="rotasSalvas"></span></div>
+    <p class="ajustes-grupo">Conta e ajuda</p>
+    <div class="linha">
+      <button id="btnSairAjustes" class="btn" type="button">🔒 Sair / bloquear</button>
+      <a class="btn" target="_blank" rel="noopener" href="https://wa.me/5567992544080?text=Ol%C3%A1!%20Preciso%20de%20ajuda%20com%20o%20LevRota.">💬 Central de ajuda no WhatsApp</a>
+      <button id="btnExcluirContaSolicitar" class="btn perigo" type="button">🗑️ Solicitar exclusão da conta</button>
+    </div>
+    <details class="termos-ajustes">
+      <summary>📄 Termos e privacidade</summary>
+      <p class="muted">A rota, os ajustes e o histórico ficam neste aparelho
+      (navegador). A conta e a assinatura ficam no Firebase, só para o
+      controle de acesso — a senha nunca fica no banco. Para localizar
+      endereços e desenhar o mapa, o app consulta OpenStreetMap, OSRM e
+      Esri (satélite) com o endereço/coordenada da parada. Navegar abre o
+      Google Maps ou o Waze que você escolher. Seus dados não são vendidos;
+      para excluir a conta e os dados, use “Solicitar exclusão da conta”.</p>
+    </details>
     <div id="historico"></div>
   </details>
+</section>
+
+<section id="novaRotaDialogo" class="virada-dia oculto" role="dialog" aria-modal="true" aria-labelledby="novaRotaTitulo">
+  <div class="virada-dia-card">
+    <h2 id="novaRotaTitulo">🆕 Nova rota</h2>
+    <p id="novaRotaAviso"></p>
+    <label class="campo-rotulo">Nome da rota (opcional)
+      <input id="novaRotaNome" type="text" placeholder="Ex.: Shopee segunda, Farmácia" autocomplete="off"></label>
+    <label class="campo-rotulo">⏳ Tempo nas paradas (min)
+      <input id="novaRotaTempo" type="number" min="0" max="60" inputmode="numeric"></label>
+    <small class="muted">Padrão para as novas paradas — entra na chegada estimada.</small>
+    <div class="linha">
+      <button id="btnCancelarNovaRota" class="btn grande" type="button">Cancelar</button>
+      <button id="btnConfirmarNovaRota" class="btn primario grande" type="button">✓ Criar nova rota</button>
+    </div>
+  </div>
 </section>
 
 <section id="viradaDia" class="virada-dia oculto" role="dialog" aria-modal="true" aria-labelledby="viradaDiaTitulo">
@@ -399,10 +447,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-reanalise-videos"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-reanalise-videos"></script>
-<script src="js/rota-core.js?v=20261228-levrota-reanalise-videos"></script>
-<script src="js/mapa.js?v=20261228-levrota-reanalise-videos"></script>
-<script src="js/app.js?v=20261228-levrota-reanalise-videos"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-videos-restantes"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-videos-restantes"></script>
+<script src="js/rota-core.js?v=20261228-levrota-videos-restantes"></script>
+<script src="js/mapa.js?v=20261228-levrota-videos-restantes"></script>
+<script src="js/app.js?v=20261228-levrota-videos-restantes"></script>
 </body>
 </html>

@@ -423,7 +423,8 @@ function summarize(start,stops,settings,now){
  else if(settings.returnToStart&&legs.length>geoStops.length)remainingKm+=legs[legs.length-1]||0;
  const pending=stops.filter(s=>s.status==='pendente').length;
  const driveMin=remainingKm/speed*60;
- const remainMin=driveMin+pending*stopMin;
+ const remainMin=driveMin+stops.filter(s=>s.status==='pendente')
+   .reduce((a,s)=>a+(s.duracaoMin!=null?s.duracaoMin:stopMin),0);
  const eta=new Date((now||Date.now())+remainMin*60000);
  return{totalKm:total,doneKm,remainingKm,pending,done:stops.length-pending,totalStops:stops.length,remainMin,eta,legs,
    packages:stops.reduce((a,s)=>a+(+s.packages||1),0),
@@ -677,7 +678,12 @@ function parseImport(text){
  }
  return agruparParadas(out);
 }
-function fmtKm(km){if(km==null||!isFinite(km))return'—';return km<1?Math.round(km*1000)+' m':km.toFixed(km<10?2:1).replace('.',',')+' km';}
+// Unidade de distancia (video, Ajustes): quilometros de padrao; em
+// milhas converte so a exibicao — o calculo interno continua em km.
+function fmtKm(km,unidade){if(km==null||!isFinite(km))return'—';
+ if(unidade==='milhas'){const mi=km*0.621371192;
+  return mi<0.1?Math.round(km*1000)+' m':mi.toFixed(mi<10?2:1).replace('.',',')+' mi';}
+ return km<1?Math.round(km*1000)+' m':km.toFixed(km<10?2:1).replace('.',',')+' km';}
 function fmtMin(min){if(!isFinite(min))return'—';min=Math.round(min);if(min<60)return min+' min';return Math.floor(min/60)+'h'+String(min%60).padStart(2,'0');}
 // Entradas de um zip (xlsx/ods) pelo DIRETÓRIO CENTRAL: o Excel de rota
 // grava com descritor de dados — tamanho zerado no cabeçalho local de cada

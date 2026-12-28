@@ -457,5 +457,16 @@ t('reanalise videos: ficha completa e avanco automatico/manual (19:17)',()=>{
   assert.ok(!html.includes('✓ cinza = entregue'),'sem ajuda velha');
 });
 
+t('videos restantes: camadas ruas/satelite e agenda editavel (19:23)',()=>{
+  const fs=require('fs'),path=require('path');
+  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  for(const trecho of ['btnMapaCamadas','mapaSatelite','World_Imagery/MapServer/tile/',
+    "satelite?'sat/':'rua/'",'Imagens © Esri','fichaJanela','fichaPrioridade',
+    'fichaQuemRecebe','fichaObservacao',"mostrarCard(p,'agenda')"])
+   assert.ok(js.includes(trecho),trecho);
+  assert.ok(html.includes('id="btnMapaCamadas"'),'botao de camadas no mapa');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
