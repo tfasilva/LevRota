@@ -1003,11 +1003,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-ficha-entrega')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-ficha-entrega');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-topo-alinhado')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-topo-alinhado');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-ficha-entrega',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-topo-alinhado',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1198,6 +1198,7 @@ function abrirVista(nome,titulo){
  // tela anterior fica por cima da proxima (19:08).
  if(window.MapaRota&&MapaRota.fecharFicha)MapaRota.fecharFicha();
  document.body.dataset.vista=nome;
+ const btnPerfil=$('btnUsuarioAtual');if(btnPerfil)btnPerfil.setAttribute('aria-expanded',nome==='usuarios'?'true':'false');
  document.querySelectorAll('.vista-detalhe').forEach(el=>el.classList.toggle('oculto',el.dataset.vistaNome!==nome));
  const detalhe=nome!=='inicio';
  document.querySelectorAll('.vista-inicio,.inicio-acoes').forEach(el=>el.classList.toggle('oculto',detalhe));
@@ -1699,7 +1700,9 @@ async function entrarUsuario(id){
  toast('👤 Usuário atual: '+usuario.nome+'.');
  abrirVista('inicio');
 }
-$('btnUsuarioAtual').onclick=()=>abrirVista('usuarios','👥 Usuários');
+// Setinha do perfil abre e fecha a configuracao, sem precisar do X (19:14).
+$('btnUsuarioAtual').onclick=()=>document.body.dataset.vista==='usuarios'
+ ?abrirVista('inicio'):abrirVista('usuarios','👥 Usuários');
 $('btnFecharUsuarios').onclick=()=>abrirVista('inicio');
 $('listaUsuarios').onclick=async e=>{
  const btnFirebase=e.target.closest('[data-firebase-acao]');
