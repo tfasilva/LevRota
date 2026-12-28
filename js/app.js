@@ -4,7 +4,7 @@ const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
 function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
- cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,gpsPadrao:'maps',gpsPadraoEscolhido:false,evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
+ cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,gpsPadrao:'maps',gpsPadraoEscolhido:false,avancoParada:'automatico',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
  // Rota aberta (28/12): inicio e fim em pontos distintos, sem voltar
@@ -15,6 +15,7 @@ function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))r
  // menu (gpsPadraoEscolhido), a escolha dele fica valendo.
  if(!(e.cfg&&e.cfg.gpsPadraoEscolhido))m.cfg.gpsPadrao='maps';
  else m.cfg.gpsPadrao=e.cfg.gpsPadrao==='waze'?'waze':'maps';
+ m.cfg.avancoParada=(e.cfg&&e.cfg.avancoParada==='manual')?'manual':'automatico';
  delete m.cfg.navegador;
  if(typeof RotaCore!=='undefined'&&RotaCore.agruparParadas)m.paradas=RotaCore.agruparParadas(m.paradas);
  // Foto de comprovante saiu do app (28/12): nao exibe nem guarda de novo.
@@ -346,7 +347,7 @@ function render(){
    :'⚠️ Sem ponto de partida localizado: digite e toque num resultado da busca, ou use 🎯 Meu GPS.';
   $('cfgVelocidade').value=estado.cfg.velocidade;$('cfgParada').value=estado.cfg.paradaMin;
   $('cfgFator').value=estado.cfg.fator;$('cfgCidade').value=estado.cfg.cidade||'';
-  $('cfgGpsPadrao').value=gpsPadrao();$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
+  $('cfgGpsPadrao').value=gpsPadrao();$('cfgAvancoParada').value=estado.cfg.avancoParada==='manual'?'manual':'automatico';$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
   $('cfgPausa').value=estado.cfg.pausaMin||0;$('cfgPausaApos').value=estado.cfg.pausaApos||0;$('cfgCombustivel').value=estado.cfg.combustivel||'';$('cfgConsumo').value=estado.cfg.consumo||10;
   $('inicioEstado').innerHTML=r.totalStops
     ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · <strong>${r.packages} pacotes</strong> · faltam <strong>${r.pending} paradas (${r.packagesPending} pacotes)</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
@@ -478,6 +479,25 @@ document.addEventListener('levrota:notificacao-parada',e=>{
  const p=estado.paradas.find(x=>x.id===(e.detail||{}).id);
  if(p)notificarParada(p,e.detail.anterior,true);
 });
+// Ficha do mapa: alterar endereco relocaliza com conferencia (endereco
+// manda; sem ponto certo, nao chuta) e excluir tem Desfazer na posicao.
+document.addEventListener('levrota:alterar-endereco',async e=>{
+ const p=estado.paradas.find(x=>x.id===(e.detail||{}).id);if(!p)return;
+ const novo=(prompt('Alterar endereço desta parada:',p.enderecoBase||p.address)||'').trim();
+ if(!novo||novo===(p.enderecoBase||p.address))return;
+ p.address=novo;p.enderecoBase=novo;p.bairro='';p.cidade='';p.cep='';
+ p.lat=null;p.lng=null;estado.otimizadaEm=null;render();
+ await localizarSemPonto([p]);
+ render();if(window.MapaRota)MapaRota.selecionar(p.id);
+});
+document.addEventListener('levrota:excluir-parada',e=>{
+ const i=estado.paradas.findIndex(x=>x.id===(e.detail||{}).id);if(i<0)return;
+ const [removida]=estado.paradas.splice(i,1);estado.otimizadaEm=null;render();
+ toast('🗑️ Parada '+(i+1)+' excluída.',{acaoRotulo:'Desfazer',
+  acao:()=>{estado.paradas.splice(Math.min(i,estado.paradas.length),0,removida);
+   render();if(window.MapaRota)MapaRota.selecionar(removida.id);
+   toast('↩ Desfeito — parada voltou na mesma posição.');}});
+});
 document.addEventListener('levrota:localizar',()=>{
   if(window.MapaRota&&MapaRota.fecharTelaCheia)MapaRota.fecharTelaCheia();
   abrirVista('adicionar','➕ Adicionar paradas');$('btnLocalizarPacote').click();
@@ -540,9 +560,23 @@ function renderLista(r){
       </div>`;
     ol.appendChild(li);
   });
+  const resumoLista=$('listaResumo');
+  if(resumoLista)resumoLista.textContent=estado.paradas.length
+   ?estado.paradas.length+' parada(s) · '+RotaCore.fmtKm(r.totalKm)+' no percurso · '
+    +r.pending+' pendente(s) · '+r.done+' tratada(s)':'';
+  const btnFinalizar=$('btnFinalizarRota');
+  if(btnFinalizar)btnFinalizar.classList.toggle('oculto',!estado.paradas.length);
   $('listaVazia').style.display=visiveis?'none':'block';
   if(estado.paradas.length&&!visiveis)$('listaVazia').textContent='Nenhuma parada neste filtro/busca.';
 }
+$('btnFinalizarRota').onclick=()=>{
+ if(!estado.paradas.length)return;
+ const pendentes=estado.paradas.filter(x=>x.status==='pendente').length;
+ if(!confirm(pendentes
+  ?'Finalizar a rota com '+pendentes+' parada(s) ainda pendente(s)? Ela vai para os relatórios do jeito que está e a página inicial fica livre.'
+  :'Finalizar a rota? Ela vai para os relatórios e a página inicial fica livre para uma nova importação.'))return;
+ arquivarRotaAtual('finalizada');
+};
 function htmlHistorico(){
   const dias=Object.entries(estado.historico||{}).reverse().slice(0,30);
   if(!dias.length)return'';
@@ -960,11 +994,18 @@ $('cfgGpsPadrao').onchange=e=>{
   toast('🧭 GPS padrão: '+(gpsPadrao()==='waze'?'Waze':'Google Maps')
    +' — o botão Mapa já direciona para ele.');
 };
+$('cfgAvancoParada').onchange=e=>{
+  estado.cfg.avancoParada=e.target.value==='manual'?'manual':'automatico';
+  render();
+  toast(estado.cfg.avancoParada==='manual'
+   ?'⏭️ Avanço manual: ao marcar, a ficha fica na parada.'
+   :'⏭️ Avanço automático: ao marcar, a ficha vai para a próxima pendente.');
+};
 $('btnSalvarCfg').onclick=()=>{
   estado.cfg={velocidade:Math.min(90,Math.max(5,+$('cfgVelocidade').value||28)),
     paradaMin:Math.min(60,Math.max(0,+$('cfgParada').value||0)),
     fator:Math.min(1.6,Math.max(1,+$('cfgFator').value||1.3)),
-    voltar:false,cidade:$('cfgCidade').value.trim(),pausaMin:+$('cfgPausa').value||0,pausaApos:+$('cfgPausaApos').value||0,combustivel:+$('cfgCombustivel').value||0,consumo:+$('cfgConsumo').value||10,gpsPadrao:$('cfgGpsPadrao').value==='waze'?'waze':'maps',gpsPadraoEscolhido:true,evitarPedagio:$('cfgEvitarPedagio').checked,evitarBalsa:$('cfgEvitarBalsa').checked,vibrar:$('cfgVibrar').checked,telaLigada:$('cfgTelaLigada').checked};
+    voltar:false,cidade:$('cfgCidade').value.trim(),pausaMin:+$('cfgPausa').value||0,pausaApos:+$('cfgPausaApos').value||0,combustivel:+$('cfgCombustivel').value||0,consumo:+$('cfgConsumo').value||10,gpsPadrao:$('cfgGpsPadrao').value==='waze'?'waze':'maps',gpsPadraoEscolhido:true,avancoParada:$('cfgAvancoParada').value==='manual'?'manual':'automatico',evitarPedagio:$('cfgEvitarPedagio').checked,evitarBalsa:$('cfgEvitarBalsa').checked,vibrar:$('cfgVibrar').checked,telaLigada:$('cfgTelaLigada').checked};
   aplicarTelaLigada();
   render();toast('⚙️ Ajustes salvos — km e tempo recalculados.');
 };
@@ -1003,11 +1044,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-topo-alinhado')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-topo-alinhado');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-reanalise-videos')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-reanalise-videos');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-topo-alinhado',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-reanalise-videos',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1035,14 +1076,50 @@ $('btnLocalizarPacote').onclick=()=>{
 };
 function renderRotasSalvas(){
   const nomes=Object.keys(estado.rotasSalvas||{});
-  $('rotasSalvas').innerHTML=nomes.map(n=>`<button class="btn" data-rota="${esc(n)}">🗂️ ${esc(n)}</button>`).join(' ');
+  $('rotasSalvas').innerHTML=nomes.map(n=>{
+   const rota=estado.rotasSalvas[n]||{};
+   const qtd=(rota.paradas||[]).length;
+   return `<span class="rota-salva"><button class="btn" data-rota="${esc(n)}" title="Carregar (reiniciar) esta rota">🗂️ ${esc(n)} · ${qtd} parada(s)</button>`
+    +`<button class="btn mini" data-rota-acao="renomear" data-rota-nome="${esc(n)}" title="Renomear" aria-label="Renomear rota ${esc(n)}">✏️</button>`
+    +`<button class="btn mini" data-rota-acao="duplicar" data-rota-nome="${esc(n)}" title="Duplicar" aria-label="Duplicar rota ${esc(n)}">📄</button>`
+    +`<button class="btn mini" data-rota-acao="compartilhar" data-rota-nome="${esc(n)}" title="Compartilhar" aria-label="Compartilhar rota ${esc(n)}">📤</button>`
+    +`<button class="btn mini perigo" data-rota-acao="excluir" data-rota-nome="${esc(n)}" title="Excluir" aria-label="Excluir rota ${esc(n)}">🗑️</button></span>`;
+  }).join(' ');
 }
 $('btnSalvarRota').onclick=()=>{
   const nome=(prompt('Nome da rota (ex.: Shopee segunda, Farmácia):')||'').trim();if(!nome)return;
   estado.rotasSalvas[nome]=JSON.parse(JSON.stringify({partida:estado.partida,paradas:estado.paradas}));
   render();renderRotasSalvas();toast('🗂️ Rota "'+nome+'" salva com '+estado.paradas.length+' paradas.');
 };
-$('rotasSalvas').onclick=e=>{
+$('rotasSalvas').onclick=async e=>{
+  const acaoBtn=e.target.closest('[data-rota-acao]');
+  if(acaoBtn){
+   const nome=acaoBtn.dataset.rotaNome,rota=estado.rotasSalvas[nome];if(!rota)return;
+   const acao=acaoBtn.dataset.rotaAcao;
+   if(acao==='renomear'){
+    const novo=(prompt('Novo nome da rota:',nome)||'').trim();
+    if(!novo||novo===nome)return;
+    if(estado.rotasSalvas[novo]){toast('⚠️ Já existe rota salva com esse nome.');return;}
+    estado.rotasSalvas[novo]=rota;delete estado.rotasSalvas[nome];
+    render();renderRotasSalvas();toast('✏️ Rota renomeada para "'+novo+'".');return;}
+   if(acao==='duplicar'){
+    let copia=nome+' (cópia)',k=2;
+    while(estado.rotasSalvas[copia])copia=nome+' (cópia '+k+++')';
+    estado.rotasSalvas[copia]=JSON.parse(JSON.stringify(rota));
+    render();renderRotasSalvas();toast('📄 Rota duplicada: "'+copia+'".');return;}
+   if(acao==='excluir'){
+    if(!confirm('Excluir a rota salva "'+nome+'"? A rota do dia não muda.'))return;
+    delete estado.rotasSalvas[nome];
+    render();renderRotasSalvas();toast('🗑️ Rota salva excluída.');return;}
+   if(acao==='compartilhar'){
+    const texto='🗂️ Rota LevRota: '+nome+'\n'+(rota.paradas||[]).map((p,i)=>
+     (i+1)+'. '+(p.enderecoBase||p.address)).join('\n');
+    try{
+     if(navigator.share)await navigator.share({title:'Rota '+nome,text:texto});
+     else{await navigator.clipboard.writeText(texto);toast('📤 Rota copiada — cole onde quiser compartilhar.');}
+    }catch(_){/* cancelou o compartilhamento: nada muda */}
+    return;}
+   return;}
   const btn=e.target.closest('[data-rota]');if(!btn)return;
   const rota=estado.rotasSalvas[btn.dataset.rota];if(!rota)return;
   if(!confirm('Carregar a rota "'+btn.dataset.rota+'" no lugar da lista atual?'))return;

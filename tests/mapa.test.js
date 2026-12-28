@@ -439,5 +439,23 @@ t('voltar fecha a folha junto, sem resto da tela anterior (print 19:08)',()=>{
   assert.ok(js.includes("$('btnMapaVoltar').onclick=fecharTelaCheia"),'botao voltar ligado');
 });
 
+t('reanalise videos: ficha completa e avanco automatico/manual (19:17)',()=>{
+  const fs=require('fs'),path=require('path');
+  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+  const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  for(const trecho of ['fichaAlterarEndereco','fichaSubir','fichaDescer','fichaExcluir',
+    'Pesquisar no Google','levrota:alterar-endereco','levrota:excluir-parada',
+    "cfg.avancoParada==='manual'"])
+   assert.ok(js.includes(trecho),trecho);
+  for(const trecho of ["avancoParada:'automatico'",'cfgAvancoParada',
+    "addEventListener('levrota:alterar-endereco'","addEventListener('levrota:excluir-parada'",
+    'localizarSemPonto([p])'])
+   assert.ok(app.includes(trecho),trecho);
+  assert.ok(html.includes('id="cfgAvancoParada"'),'ajuste de avanco');
+  assert.ok(html.includes('amarelo = pendente, verde = entregue, vermelho = não entregue'),'ajuda com cores atuais');
+  assert.ok(!html.includes('✓ cinza = entregue'),'sem ajuda velha');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);

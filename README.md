@@ -46,12 +46,18 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   **Próxima parada** flutuante e, ao tocar no pin, a **ficha da parada** em folha
   inferior — endereço grande, bairro/cidade/CEP, chips (ordem/total, situação,
   janela, ordem do pacote, código), abas Parada/Agenda, duração, tipo
-  Entrega/Coleta, pacotes +/−, localizador, **Ser a próxima**, GPS padrão/2ª opção/Lista
-  e, no rodapé, só três botões grandes de ícone — **Mapa, Entregue e Não entregue**.
+  Entrega/Coleta, pacotes +/−, localizador, **Ser a próxima**, **Alterar endereço**
+  (relocaliza com conferência), **Mover** ⬆️⬇️ na rota, **Pesquisar no Google**,
+  **Excluir** (com Desfazer), GPS padrão/2ª opção/Lista
+  e três botões grandes de ícone — **Mapa, Entregue e Não entregue**.
   Ao marcar entregue/não entregue (na ficha, na próxima parada ou na lista),
   aparece a **notificação interativa** "Parada N: entregue/não entregue"
   colorida, com **Desfazer** restaurando o estado anterior e toque levando
-  à parada; na ficha, a folha já avança para a próxima pendente.
+  à parada; na ficha, a folha avança para a próxima pendente no
+  **Avanço de parada automático** (⚙️ Configurações) ou fica na parada
+  marcada no **manual**. A lista da rota mostra o resumo (paradas · km ·
+  pendentes), linha do tempo e **✔️ Finalizar rota**; rotas salvas têm
+  carregar/reiniciar, renomear, duplicar, compartilhar e excluir.
   Serve para verificar no mapa se alguma parada
   ficou fora do caminho antes de sair. Precisa de internet para desenhar as ruas;
   os pins e a lista funcionam offline.

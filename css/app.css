@@ -738,3 +738,17 @@ body.escuro .whatsapp-administrador{background:#1faa59;border-color:#1faa59;colo
 .mapa-card .ficha-end{line-height:1.3;padding-top:2px}
 .ficha-puxar .ficha-alca{background:var(--muted);opacity:.55}
 @media(prefers-reduced-motion:reduce){.mapa-card{transition:none}}
+
+/* Reanalise dos videos (19:17): lista em linha do tempo, resumo e
+   finalizar rota; rotas salvas com acoes; excluir na ficha. */
+.lista-resumo{margin:8px 2px;color:var(--muted,#5b6b62);font-weight:600}
+#listaParadas{position:relative}
+#listaParadas .parada{position:relative;margin-left:14px}
+#listaParadas .parada::before{content:"";position:absolute;left:-14px;top:34px;bottom:-14px;width:3px;border-radius:3px;background:var(--borda)}
+#listaParadas .parada:last-child::before{display:none}
+#btnFinalizarRota{width:100%;margin-top:12px}
+.rota-salva{display:inline-flex;gap:4px;align-items:center;margin:0 6px 6px 0;flex-wrap:wrap}
+.ficha-excluir span{color:#c62828;font-weight:700}
+body.escuro .ficha-excluir span{color:#ff8a80}
+a.ficha-linha{text-decoration:none;color:inherit}
+.ficha-pacotes button:disabled{opacity:.35}
