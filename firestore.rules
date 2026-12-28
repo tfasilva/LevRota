@@ -4,6 +4,10 @@ rules_version = '2';
 // Cadastro nasce motorista aguardando liberação; ninguém se libera nem vira
 // administrador sozinho. Só administrador liberado lista e altera
 // papel/liberação. Senha nunca fica no Firestore (é do Authentication).
+// Limite de logins simultâneos: usuarios/{uid}.limiteSessoes (padrão 1,
+// só o administrador muda, ex.: pessoa comprou mais acessos) e um
+// documento por aparelho em sessoes/{uid}__{sessaoId}; passar do limite
+// derruba o login mais antigo.
 service cloud.firestore {
   match /databases/{database}/documents {
     function logado() {
@@ -37,6 +41,10 @@ service cloud.firestore {
           && request.resource.data.criadoEm == resource.data.criadoEm
           && request.resource.data.papel in ['motorista', 'administrador']
           && request.resource.data.liberado is bool
+          && (!('limiteSessoes' in request.resource.data)
+            || (request.resource.data.limiteSessoes is int
+              && request.resource.data.limiteSessoes >= 1
+              && request.resource.data.limiteSessoes <= 20))
         || (logado()
           && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome'])
@@ -44,6 +52,28 @@ service cloud.firestore {
           && request.resource.data.nome.size() > 0);
 
       allow delete: if administrador();
+    }
+
+    match /sessoes/{sessaoDoc} {
+      allow read: if logado()
+        && (resource.data.uid == request.auth.uid || administrador());
+
+      allow create, update: if logado()
+        && request.resource.data.uid == request.auth.uid
+        && sessaoDoc == request.auth.uid + '__' + request.resource.data.sessaoId
+        && request.resource.data.keys().hasOnly(['uid', 'sessaoId', 'aparelho', 'iniciadoEm', 'vistoEm'])
+        && request.resource.data.sessaoId is string
+        && request.resource.data.sessaoId.size() >= 8
+        && request.resource.data.sessaoId.size() <= 80
+        && request.resource.data.aparelho is string
+        && request.resource.data.aparelho.size() <= 80
+        && request.resource.data.iniciadoEm is timestamp
+        && request.resource.data.vistoEm == request.time;
+
+      // O próprio usuário apaga as sessões dele (excesso ao passar do
+      // limite, sair/bloquear); o administrador encerra de longe.
+      allow delete: if logado()
+        && (resource.data.uid == request.auth.uid || administrador());
     }
 
     match /{document=**} {

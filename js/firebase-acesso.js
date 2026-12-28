@@ -2,6 +2,10 @@
 // SDK modular oficial via CDN, sem build — o LevRota segue no GitHub Pages.
 // Cadastro nasce aguardando liberação; só administrador liberado libera,
 // bloqueia e troca papel (regras em firestore.rules).
+// Limite de logins simultâneos por usuário (usuarios/{uid}.limiteSessoes,
+// padrão 1; o administrador aumenta se a pessoa comprar mais acessos).
+// Cada aparelho logado tem um documento em sessoes/{uid}__{sessaoId};
+// passar do limite derruba o login mais antigo pelo listener.
 // O banco do Firestore é o nomeado levbase (cfg.databaseId): sem passar o
 // nome, o SDK abriria o banco (default), que não é onde as regras foram
 // publicadas — por isso o nome vai explícito no getFirestore.
@@ -50,7 +54,7 @@
       'auth/app-not-authorized': 'App não autorizado no Firebase — confira o app Web registrado no projeto.',
       'auth/missing-password': 'Digite sua senha.',
       'auth/missing-email': 'Digite seu e-mail.',
-      'permission-denied': 'Firestore recusou: confira se as regras de firestore.rules foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
+      'permission-denied': 'Firestore recusou: confira se as regras atuais de firestore.rules (com o limite de logins) foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
       'unavailable': 'Firestore indisponível agora — tente de novo conectado.'
     };
     if (mapa[codigo]) return mapa[codigo];
@@ -76,6 +80,25 @@
     };
     await fsMod.setDoc(fsMod.doc(db, 'usuarios', user.uid), dados);
     return { uid: user.uid, ...dados, criadoEm: null };
+  }
+
+  const CHAVE_SESSAO = 'levRota.sessaoFirebase.v1';
+  function idSessaoLocal(uid) {
+    try {
+      const salvo = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null');
+      if (salvo && salvo.uid === uid && salvo.sessaoId) return salvo.sessaoId;
+    } catch (_) {}
+    const sessaoId = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    try { localStorage.setItem(CHAVE_SESSAO, JSON.stringify({ uid, sessaoId })); } catch (_) {}
+    return sessaoId;
+  }
+  function limparSessaoLocal(uid) {
+    try {
+      const salvo = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null');
+      if (salvo && salvo.uid === uid) localStorage.removeItem(CHAVE_SESSAO);
+    } catch (_) {}
   }
 
   window.LevRotaFirebase = {
@@ -122,6 +145,80 @@
     async excluirUsuario(uid) {
       const { db, fsMod } = await carregar();
       await fsMod.deleteDoc(fsMod.doc(db, 'usuarios', uid));
+    },
+    // --- Limite de logins simultâneos (padrão 1, administrador muda) ---
+    limiteSessoes(perfil) {
+      const n = Math.floor(Number(perfil && perfil.limiteSessoes) || 1);
+      return Math.min(20, Math.max(1, n));
+    },
+    async sessoesDoUsuario(uid) {
+      const { db, fsMod } = await carregar();
+      const q = fsMod.query(fsMod.collection(db, 'sessoes'), fsMod.where('uid', '==', uid));
+      const snap = await fsMod.getDocs(q);
+      const tempo = d => { const v = d.data().iniciadoEm; return v && v.toMillis ? v.toMillis() : 0; };
+      return snap.docs.sort((a, b) => tempo(a) - tempo(b));
+    },
+    async encerrarExcessoSessoes(uid, limite) {
+      const { db, fsMod } = await carregar();
+      const docs = await this.sessoesDoUsuario(uid);
+      const excesso = docs.slice(0, Math.max(0, docs.length - limite));
+      // Derruba os logins mais antigos; os mais recentes ficam.
+      await Promise.all(excesso.map(d => fsMod.deleteDoc(d.ref)));
+      return excesso.length;
+    },
+    async reivindicarSessao(user, limite) {
+      const { db, fsMod } = await carregar();
+      const sessaoId = idSessaoLocal(user.uid);
+      await fsMod.setDoc(fsMod.doc(db, 'sessoes', user.uid + '__' + sessaoId), {
+        uid: user.uid,
+        sessaoId,
+        aparelho: ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'Aparelho').slice(0, 80),
+        iniciadoEm: fsMod.serverTimestamp(),
+        vistoEm: fsMod.serverTimestamp()
+      });
+      await this.encerrarExcessoSessoes(user.uid, limite || 1);
+      return sessaoId;
+    },
+    async observarSessao(uid, sessaoId, cb) {
+      const { db, fsMod } = await carregar();
+      return fsMod.onSnapshot(fsMod.doc(db, 'sessoes', uid + '__' + sessaoId),
+        snap => cb(snap.exists() ? snap.data() : null),
+        () => {});
+    },
+    async tocarSessao(uid, sessaoId) {
+      const { db, fsMod } = await carregar();
+      const ref = fsMod.doc(db, 'sessoes', uid + '__' + sessaoId);
+      await fsMod.runTransaction(db, async tx => {
+        const snap = await tx.get(ref);
+        if (snap.exists() && snap.data().sessaoId === sessaoId)
+          tx.update(ref, { vistoEm: fsMod.serverTimestamp() });
+      });
+    },
+    async encerrarMinhaSessao(uid, sessaoId) {
+      const { db, fsMod } = await carregar();
+      const ref = fsMod.doc(db, 'sessoes', uid + '__' + sessaoId);
+      await fsMod.runTransaction(db, async tx => {
+        const snap = await tx.get(ref);
+        // Só apaga a sessão deste aparelho, nunca a de outro login.
+        if (snap.exists() && snap.data().sessaoId === sessaoId) tx.delete(ref);
+      });
+      limparSessaoLocal(uid);
+    },
+    async listarSessoes() {
+      const { db, fsMod } = await carregar();
+      const snap = await fsMod.getDocs(fsMod.collection(db, 'sessoes'));
+      const mapa = {};
+      snap.docs.forEach(d => {
+        const dados = d.data();
+        if (!dados.uid) return;
+        (mapa[dados.uid] = mapa[dados.uid] || []).push(dados);
+      });
+      return mapa;
+    },
+    async encerrarSessaoUsuario(uid) {
+      const { db, fsMod } = await carregar();
+      const docs = await this.sessoesDoUsuario(uid);
+      await Promise.all(docs.map(d => fsMod.deleteDoc(d.ref)));
     }
   };
 })();
