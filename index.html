@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-valores-texto">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-sem-foto-gps-padrao">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -135,6 +135,7 @@
     <p class="menu-grupo">Conta e ajustes</p>
     <button class="menu-item" data-vista="usuarios" data-titulo="👥 Usuários">👥 <span><strong>Gerenciador de usuários</strong><small>Liberar, bloquear e assinaturas</small></span></button>
     <button class="menu-item" id="btnInicioAjustes">⚙️ <span><strong>Configurações</strong><small>Estimativa, histórico e backup</small></span></button>
+    <button class="menu-item" id="btnMenuGpsPadrao">🧭 <span><strong>GPS padrão</strong><small>Maps ou Waze para navegar</small></span></button>
     <button class="menu-item" id="btnTema" title="Tema claro/escuro" aria-label="Alternar tema claro e escuro">🌙 <span>Tema escuro</span></button>
     <button class="menu-item oculto" id="btnInstalar" title="Instalar aplicativo" aria-label="Instalar aplicativo">⬇️ <span><strong>Instalar aplicativo</strong><small>Na tela inicial do celular</small></span></button>
     <button class="menu-item" data-acao="bloquear">🔒 <span><strong>Bloquear agora</strong><small>Pede a senha para voltar</small></span></button>
@@ -357,8 +358,8 @@
       <label>Pausa depois de quantas paradas<input id="cfgPausaApos" type="number" min="0" max="500"></label>
       <label>Preço do combustível (R$/L)<input id="cfgCombustivel" type="number" min="0" step="0.01"></label>
       <label>Consumo do veículo (km/L)<input id="cfgConsumo" type="number" min="1" step="0.1"></label>
-      <label>Navegador padrão
-        <select id="cfgNavegador"><option value="maps">🗺️ Google Maps primeiro</option><option value="waze">🧭 Waze primeiro</option></select></label>
+      <label>GPS padrão
+        <select id="cfgGpsPadrao"><option value="maps">🗺️ Google Maps (padrão)</option><option value="waze">🧭 Waze</option></select></label>
       <label class="check"><input id="cfgEvitarPedagio" type="checkbox"> 🚧 Evitar pedágios (Maps)</label>
       <label class="check"><input id="cfgEvitarBalsa" type="checkbox"> ⛴️ Evitar balsas (Maps)</label>
       <label class="check"><input id="cfgVibrar" type="checkbox"> 📳 Vibrar ao marcar entregue</label>
@@ -392,10 +393,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-valores-texto"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-valores-texto"></script>
-<script src="js/rota-core.js?v=20261228-levrota-valores-texto"></script>
-<script src="js/mapa.js?v=20261228-levrota-valores-texto"></script>
-<script src="js/app.js?v=20261228-levrota-valores-texto"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
+<script src="js/rota-core.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
+<script src="js/mapa.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
+<script src="js/app.js?v=20261228-levrota-sem-foto-gps-padrao"></script>
 </body>
 </html>

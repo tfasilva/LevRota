@@ -88,14 +88,25 @@ teste('duracao real da entrega anterior ate a atual, no relatorio',()=>{
 });
 
 teste('navegar joga no Google Maps, sem botao de carro duplicado',()=>{
- for(const trecho of ['Navegar no Maps',"navegador:'maps'",'btnMapsTudo'])
+ for(const trecho of ['Navegar no Maps',"gpsPadrao:'maps'",'btnMapsTudo',
+   'btnMenuGpsPadrao','GPS padrão','cfgGpsPadrao','Google Maps (padrão)',
+   'function gpsPadrao()','gpsPadraoEscolhido:true'])
   assert((html+app).includes(trecho),trecho);
+ assert(!app.includes('cfgNavegador')&&!html.includes('Navegador padrão'),'sem rotulo antigo');
+ assert(app.includes("if(!(e.cfg&&e.cfg.gpsPadraoEscolhido))m.cfg.gpsPadrao='maps';"),
+   'estado antigo sem escolha nasce em Maps');
+ assert(app.includes('Navegar no Waze')&&app.includes('🧭 Navegar · Waze'),
+   'Waze vira padrao so se escolhido no menu');
+ // 18:45 escolheu no menu, mudou na hora no botao do card, sem Salvar.
+ assert(app.includes("$('cfgGpsPadrao').onchange="),'escolha aplica na hora');
+ assert(app.includes('o botão Navegar já direciona para ele'));
  // Carro e o mesmo direcionamento do Maps: nenhum botao/funcao de carro sobra.
  for(const trecho of ['Enviar p/ carro','Compartilhar rota com o carro','btnCompartilharRota',
    'compartilharDestino','compartilharRota','fichaCompartilhar','🚗 Carro'])
   assert(!(html+app).includes(trecho),trecho);
  const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
  assert(mapa.includes('🧭 Maps')&&!mapa.includes('fichaCompartilhar'));
+ assert(mapa.includes("cfg.gpsPadrao==='waze'"),'ficha respeita o GPS padrao');
  assert(css.includes('.proxima-acoes .btn{flex:1 1 42%}'),'proxima parada 2x2 parelho');
 });
 
@@ -138,6 +149,14 @@ teste('organizacao dos pacotes: janela, separacao, sacos e sair',()=>{
    'carregado em lote','paradas carregadas','saco-acoes','saco-lote'])
   assert((html+app+css).includes(trecho),trecho);
  assert(app.includes('pendentes.forEach(x=>{x.carregado=alvo;})'),'lote marca todas as pendentes do saco');
+ // 18:43 sem Foto e sem Carregar nos cards da lista: carregado so no
+ // controle dos sacos; localizador indica o saco sem marcar fora dele.
+ for(const trecho of ['data-foto','📸 Foto','parada-foto','p.foto','data-acao="carregado"',
+   "acao==='carregado'",'existente.carregado=true'])
+  assert(!app.includes(trecho)&&!css.includes(trecho),'fora do card: '+trecho);
+ assert(app.includes('data-saco-lote')&&app.includes('data-saco-carregado'),
+   'carregado continua na Organizacao dos Sacos');
+ assert(app.includes('marque carregado na Organização dos Sacos'));
 });
 
 teste('importacao ja nasce otimizada, mapa e cards na ordem',()=>{
