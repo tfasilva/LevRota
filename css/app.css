@@ -36,11 +36,28 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0}
 .selo{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.75rem;font-weight:700;background:var(--borda)}
 .selo.ok{background:#d3f0e2;color:#0b5c40}.selo.erro{background:#f8d7d3;color:#8c2418}.selo.pend{background:#fdeec9;color:#7a5410}
 .parada .acoes{display:grid;gap:8px;margin-top:12px}
-.acoes-principais{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.acoes-principais .btn{min-height:54px;font-size:1rem;display:grid;place-items:center;text-decoration:none}
-.acoes-secundarias{display:flex;gap:6px;flex-wrap:wrap}
+/* Card prático: Mapa | Entregue | Não entregue, só ícone, alvo grande */
+.acoes-praticas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.acao-icone{min-height:64px;display:grid;place-items:center;text-decoration:none;border-radius:14px;padding:10px}
+.acao-icone svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.acao-icone:focus-visible{outline:3px solid color-mix(in srgb,var(--marca) 55%,transparent);outline-offset:2px}
+.acao-mapa{background:linear-gradient(135deg,var(--marca),var(--marca2));color:#fff;border-color:transparent}
+.acao-entregue{background:#e6f6ec;color:#146c3a;border-color:#bfe6d4}
+.acao-entregue.ativa{background:var(--ok);color:#fff;border-color:transparent}
+.acao-nao-entregue{background:#fdecea;color:#b71c1c;border-color:#f3c6c0}
+.acao-nao-entregue.ativa{background:var(--erro);color:#fff;border-color:transparent}
+body.escuro .acao-entregue{background:#123526;color:#7fe3bb;border-color:#245c46}
+body.escuro .acao-entregue.ativa{background:var(--ok);color:#fff}
+body.escuro .acao-nao-entregue{background:#3d1a1a;color:#ff9d97;border-color:#6b2d2d}
+body.escuro .acao-nao-entregue.ativa{background:var(--erro);color:#fff}
+.acoes-mais{margin-top:-2px}
+.acoes-mais>summary{list-style:none;width:52px;min-height:44px;margin-left:auto;display:grid;place-items:center;
+ border:1px solid var(--borda);border-radius:12px;background:var(--bg);color:var(--muted);
+ font-size:1.15rem;font-weight:900;letter-spacing:2px;cursor:pointer}
+.acoes-mais>summary::-webkit-details-marker{display:none}
+.acoes-mais[open]>summary{color:var(--marca);border-color:color-mix(in srgb,var(--marca) 45%,var(--borda))}
+.acoes-secundarias{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .acoes-secundarias .btn{padding:8px 11px;font-size:.86rem;min-height:42px;display:inline-grid;place-items:center;text-decoration:none}
-.acoes-secundarias .nao-deu{color:var(--erro);border-color:var(--erro)}
 .acoes-mini{display:inline-flex;gap:6px;margin-left:auto}
 .parada .acoes .mini{min-width:42px;padding-inline:8px}
 .parada-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
@@ -353,7 +370,8 @@ body.escuro .formatos i:nth-child(3){background:#453410;color:#f3cd7a}
 
 /* --- Próxima parada + ficha da parada: limpo e prático p/ o entregador --- */
 .proxima{margin:12px 0}
-.proxima-cab{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--borda);
+.proxima-cab{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--texto);
+ cursor:pointer;background:var(--card);border:1px solid var(--borda);
  border-left:6px solid var(--marca);border-radius:18px 18px 0 0;padding:14px;box-shadow:var(--sombra)}
 .proxima-num{width:52px;height:52px;flex:none;display:grid;place-items:center;border-radius:50%;
  background:linear-gradient(135deg,var(--marca),var(--marca2));color:#fff;font-size:1.35rem;font-weight:900}
@@ -364,11 +382,9 @@ body.escuro .proxima-texto small{color:#55d6a4}
 .proxima-meta{display:flex;gap:6px;flex-wrap:wrap;background:var(--card);border-inline:1px solid var(--borda);padding:0 14px 4px}
 .proxima-meta span{background:var(--bg);border:1px solid var(--borda);border-radius:99px;padding:5px 10px;font-size:.82rem;font-weight:700}
 .proxima-obs{margin:0;background:var(--card);border-inline:1px solid var(--borda);padding:6px 14px;color:var(--muted)}
-.proxima-acoes{display:flex;gap:8px;background:var(--card);border:1px solid var(--borda);border-top:none;
+.proxima-acoes{background:var(--card);border:1px solid var(--borda);border-top:none;
  border-radius:0 0 18px 18px;padding:12px 14px 14px;box-shadow:var(--sombra)}
-.proxima-acoes .btn{min-height:58px;font-size:1rem;text-decoration:none;display:grid;place-items:center}
-.proxima-acoes .btn{flex:1}
-.proxima-nav,.proxima-ok{flex:1.4}
+.proxima-acoes .acao-icone{min-height:68px}
 .proxima-feita{background:var(--card);border:1px dashed var(--borda);border-radius:18px;padding:16px;
  display:grid;gap:3px;text-align:center;color:var(--muted)}
 .proxima-feita strong{color:var(--texto);font-size:1.05rem}
@@ -410,11 +426,9 @@ body.escuro .ficha-linha strong{color:#55d6a4}
 .ficha-pacotes button{width:46px;height:46px;border-radius:12px;border:1px solid var(--borda);
  background:var(--bg);color:var(--texto);font-size:1.3rem;font-weight:900;cursor:pointer}
 .ficha-nav-btns{display:flex;gap:6px}.ficha-nav-btns .btn{text-decoration:none;min-height:48px;display:grid;place-items:center}
-.ficha-rodape{display:flex;gap:10px;margin-top:16px;position:sticky;bottom:0;background:var(--card);padding-top:8px}
-.ficha-rodape .btn{flex:1;min-height:60px;font-size:1.02rem}
-.ficha-confirmar{flex:1.5!important}
-@media(max-width:640px){.proxima-acoes{flex-wrap:wrap}.proxima-acoes .btn{flex:1 1 42%}
- .ficha-end{font-size:1.3rem}.ficha-linha{padding:13px 2px}}
+.ficha-rodape{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px;position:sticky;bottom:0;background:var(--card);padding-top:8px}
+.ficha-rodape .acao-icone{min-height:64px}
+@media(max-width:640px){.ficha-end{font-size:1.3rem}.ficha-linha{padding:13px 2px}}
 @media print{.proxima{display:none}}
 .menu-grupo{margin:14px 6px 2px;color:var(--muted);font-size:.78rem;font-weight:900;
  letter-spacing:.06em;text-transform:uppercase}
@@ -544,6 +558,11 @@ body.escuro .pacote-card-icone{background:#17324a}
    antes da rota, sacos por parada e virada do dia --- */
 body.tem-rota .so-sem-rota{display:none!important}
 .rota-hoje-alternar{flex:none;width:52px;height:52px;padding:0;font-size:1.7rem;line-height:1;border-radius:14px}
+.inicio-resumo-rapido{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.inicio-resumo-rapido span{background:var(--bg);border:1px solid var(--borda);border-radius:99px;
+ padding:6px 11px;font-size:.86rem;font-weight:600}
+.inicio-resumo-rapido:empty{display:none}
+.inicio-passo-rapido{margin:12px 0 0;text-align:center;color:var(--muted);font-size:.88rem;font-weight:700}
 .rota-hoje-detalhes{margin-top:10px}
 .rota-hoje-detalhes .inicio-estado{margin:0 0 10px;line-height:1.5}
 .inicio-organizacao .organizacao-btn,.inicio-organizacao .organizacao-secundario{

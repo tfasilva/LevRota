@@ -291,6 +291,13 @@ function render(){
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
     if(el){el.textContent=rotuloOrdem;el.className='selo '+(estado.otimizadaEm?'ok':'pend');}});
   $('barraProgresso').style.width=(r.totalStops?Math.round(r.done/r.totalStops*100):0)+'%';
+  // Tela inicial facilitada: o essencial do dia aparece sem abrir o + —
+  // quantas faltam, chegada estimada e km que falta, numa linha só.
+  $('inicioResumoRapido').innerHTML=r.totalStops
+    ?(r.pending
+      ?`<span>⏳ Faltam <strong>${r.pending} paradas</strong> (${r.packagesPending} pacotes)</span><span>🏁 Chegada <strong>${r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</strong></span><span>🛣️ Faltam <strong>${RotaCore.fmtKm(r.remainingKm)}</strong></span>`
+      :`<span>🎉 <strong>Rota concluída</strong> — ${r.done}/${r.totalStops} paradas tratadas</span>`)
+    :'<span>📋 Importe a lista do dia ou insira as paradas manualmente.</span>';
   $('contadorParadas').textContent=estado.paradas.length?`— ${estado.paradas.length} no dia`+(semPonto?` · ${semPonto} sem ponto no mapa`:''):'';
   if(document.activeElement!==$('partida'))$('partida').value=estado.partida.label||'';
   $('partidaInfo').textContent=temPonto(estado.partida)
@@ -332,8 +339,36 @@ function registrarEntrega(p){
   const anteriores=estado.paradas.filter(x=>x!==p&&x.entregueEm).map(x=>x.entregueEm);
   p.entregueEm=agora;
   p.duracaoMinReal=anteriores.length?Math.round((agora-Math.max(...anteriores))/6000)/10:null;
-  p.status='entregue';
+  p.status='entregue';p.motivoFalha='';
   p.doneAt='Entregue '+new Date(agora).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+function reabrirParada(p){
+  p.status='pendente';p.doneAt='';p.entregueEm=null;p.duracaoMinReal=null;
+  p.recebedor='';p.motivoFalha='';
+}
+// Card prático do entregador (vídeo analisado em 28/12): só três botões
+// grandes, só ícone, sempre na mesma ordem — Mapa, Entregue, Não entregue.
+// Mapa direciona ao GPS padrão escolhido no menu (Maps de padrão, Waze
+// como segunda opção); o nome vai no aria-label/title, sem texto no botão.
+// Entregue/Não entregue acendem no estado atual e, tocando de novo no
+// mesmo, reabrem a parada — correção em um toque, sem caçar botão.
+const ICONES_CARD={
+ mapa:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg>',
+ entregue:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9 16.2 2 2 4-4.2"/></svg>',
+ naoEntregue:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9.5 15.5 5 5M14.5 15.5l-5 5"/></svg>'};
+function botoesCardPraticos(p,links,modo){
+  const gps=gpsPadrao()==='waze'?'Waze':'Google Maps';
+  const href=gpsPadrao()==='waze'?links.waze:links.maps;
+  const attr=modo==='proxima'?'data-proxima':'data-acao';
+  const entregue=p.status==='entregue',falhou=p.status==='falhou';
+  return `<a class="btn acao-icone acao-mapa" target="_blank" rel="noopener" href="${href}"
+      aria-label="Mapa — navegar no ${gps}" title="Mapa — navegar no ${gps}">${ICONES_CARD.mapa}</a>
+    <button type="button" class="btn acao-icone acao-entregue${entregue?' ativa':''}" ${attr}="entregue" data-id="${p.id}"
+      aria-pressed="${entregue}" aria-label="${entregue?'Entregue — tocar para reabrir':'Entregue'}"
+      title="${entregue?'Entregue — tocar para reabrir':'Entregue'}">${ICONES_CARD.entregue}</button>
+    <button type="button" class="btn acao-icone acao-nao-entregue${falhou?' ativa':''}" ${attr}="falhou" data-id="${p.id}"
+      aria-pressed="${falhou}" aria-label="${falhou?'Não entregue — tocar para reabrir':'Não entregue'}"
+      title="${falhou?'Não entregue — tocar para reabrir':'Não entregue'}">${ICONES_CARD.naoEntregue}</button>`;
 }
 function textoDuracaoReal(p){
   return p.duracaoMinReal!=null?'⏱️ '+String(p.duracaoMinReal).replace('.',',')+' min desde a entrega anterior':'';
@@ -350,17 +385,16 @@ function renderProxima(r){
     return;
   }
   const p=estado.paradas[i],links=linksParada(p);
-  const navegar=gpsPadrao()==='waze'
-    ?`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.waze}">🧭 Navegar no Waze</a>`
-    :`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.maps}">🧭 Navegar no Maps</a>`;
   const anterior=i>0?estado.paradas[i-1]:(temPonto(estado.partida)?estado.partida:null);
   const km=(anterior&&temPonto(anterior)&&temPonto(p))?RotaCore.haversineKm(anterior,p)*estado.cfg.fator:null;
   const eta=km!=null?new Date(Date.now()+km/estado.cfg.velocidade*3600000):null;
   caixa.innerHTML=`
-   <div class="proxima-cab"><span class="proxima-num">${i+1}</span>
+   <button type="button" class="proxima-cab" data-proxima="ficha" data-id="${p.id}"
+     aria-label="Ver a próxima parada no mapa" title="Ver no mapa — lado da rua">
+     <span class="proxima-num">${i+1}</span>
      <div class="proxima-texto"><small>▶️ Próxima parada · ${i+1} de ${estado.paradas.length}</small>
      <strong>${esc(p.enderecoBase||p.address)}</strong>
-     <span>${esc([p.bairro,p.cidade].filter(Boolean).join(' - '))}${p.name?' · 👤 '+esc(p.name):''}</span></div></div>
+     <span>${esc([p.bairro,p.cidade].filter(Boolean).join(' - '))}${p.name?' · 👤 '+esc(p.name):''}</span></div></button>
    <div class="proxima-meta">
      <span>📦 ${p.packages||1} pacote${(p.packages||1)>1?'s':''}</span>
      ${p.tipo==='coleta'?'<span>🔙 Coleta</span>':'<span>📦 Entrega</span>'}
@@ -370,18 +404,14 @@ function renderProxima(r){
      ${rotuloOrdemPacote(p)?`<span>🏷️ ${esc(rotuloOrdemPacote(p))}</span>`:''}
    </div>
    ${p.note?`<p class="proxima-obs">📝 ${esc(p.note)}</p>`:''}
-   <div class="proxima-acoes">${navegar}
-     <button class="btn feito proxima-ok" data-proxima="entregue" data-id="${p.id}">✅ Entreguei</button>
-     <button class="btn" data-proxima="mapa" data-id="${p.id}">🗺️ Mapa</button>
-     <button class="btn" data-proxima="falhou" data-id="${p.id}">✕ Não deu</button>
-   </div>`;
+   <div class="proxima-acoes acoes-praticas">${botoesCardPraticos(p,links,'proxima')}</div>`;
 }
 $('proximaParada').addEventListener('click',e=>{
   const btn=e.target.closest('[data-proxima]');if(!btn)return;
   if(btn.dataset.proxima==='relatorio'){abrirVista('dashboard','📊 Dashboard e relatórios');return;}
   if(btn.dataset.proxima==='concluir'){arquivarRotaAtual('concluida');return;}
   const p=estado.paradas.find(x=>x.id===btn.dataset.id);if(!p)return;
-  if(btn.dataset.proxima==='mapa'){
+  if(btn.dataset.proxima==='ficha'){
     if(window.MapaRota){MapaRota.abrirTelaCheia();MapaRota.selecionar(p.id);}
     return;
   }
@@ -441,28 +471,23 @@ function renderLista(r){
       ${p.note?'<p class="parada-obs">📝 '+esc(p.note)+'</p>':''}${p.doneAt?'<p class="parada-obs">🕐 '+esc(p.doneAt)+(textoDuracaoReal(p)?' · '+textoDuracaoReal(p):'')+'</p>':''}${p.recebedor?'<p class="parada-obs">✍️ Recebido por: '+esc(p.recebedor)+'</p>':''}${p.motivoFalha?'<p class="parada-obs">⚠️ Motivo: '+esc(p.motivoFalha)+'</p>':''}</div></div>
       ${cardsPacotes({...p,_sacoNumero:sacoPorId[p.id]},i+1)}
       <div class="acoes">
-        <div class="acoes-principais">
-        ${gpsPadrao()==='maps'
-          ?`<a class="btn primario" target="_blank" rel="noopener" href="${links.maps}">🧭 Navegar · Maps</a>`
-          :`<a class="btn primario" target="_blank" rel="noopener" href="${links.waze}">🧭 Navegar · Waze</a>`}
-        ${p.status==='pendente'
-          ?`<button class="btn feito" data-acao="entregue" data-id="${p.id}">✅ Entreguei</button>`
-          :`<button class="btn" data-acao="reabrir" data-id="${p.id}">↩️ Reabrir</button>`}
-        </div>
-        <div class="acoes-secundarias">
-        ${gpsPadrao()==='maps'
-          ?`<a class="btn" target="_blank" rel="noopener" href="${links.waze}">Waze</a>`
-          :`<a class="btn" target="_blank" rel="noopener" href="${links.maps}">Maps</a>`}
-        ${p.status==='pendente'?`<button class="btn nao-deu" data-acao="falhou" data-id="${p.id}">✕ Não deu</button>`:''}
-        ${p.phone?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}">💬 WhatsApp</a>`:''}
-        ${p.phone&&p.status==='pendente'?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}?text=${encodeURIComponent('Olá! Estou a caminho da sua entrega'+(etaPorId[p.id]?' — chegada estimada às '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'.')}">📣 Avisar</a>`:''}
-        <button class="btn" data-acao="proxima" data-id="${p.id}">⏭️ Próxima</button>
-        <span class="acoes-mini">
-        <button class="btn mini" data-acao="subir" data-id="${p.id}" title="Subir" aria-label="Subir parada">⬆️</button>
-        <button class="btn mini" data-acao="descer" data-id="${p.id}" title="Descer" aria-label="Descer parada">⬇️</button>
-        <button class="btn mini" data-acao="excluir" data-id="${p.id}" title="Excluir" aria-label="Excluir parada">🗑️</button>
-        </span>
-        </div>
+        <div class="acoes-praticas">${botoesCardPraticos(p,links,'lista')}</div>
+        <details class="acoes-mais">
+          <summary aria-label="Mais ações desta parada" title="Mais ações">•••</summary>
+          <div class="acoes-secundarias">
+          ${gpsPadrao()==='maps'
+            ?`<a class="btn" target="_blank" rel="noopener" href="${links.waze}">Waze</a>`
+            :`<a class="btn" target="_blank" rel="noopener" href="${links.maps}">Maps</a>`}
+          ${p.phone?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}">💬 WhatsApp</a>`:''}
+          ${p.phone&&p.status==='pendente'?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}?text=${encodeURIComponent('Olá! Estou a caminho da sua entrega'+(etaPorId[p.id]?' — chegada estimada às '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'.')}">📣 Avisar</a>`:''}
+          <button class="btn" data-acao="proxima" data-id="${p.id}">⏭️ Próxima</button>
+          <span class="acoes-mini">
+          <button class="btn mini" data-acao="subir" data-id="${p.id}" title="Subir" aria-label="Subir parada">⬆️</button>
+          <button class="btn mini" data-acao="descer" data-id="${p.id}" title="Descer" aria-label="Descer parada">⬇️</button>
+          <button class="btn mini" data-acao="excluir" data-id="${p.id}" title="Excluir" aria-label="Excluir parada">🗑️</button>
+          </span>
+          </div>
+        </details>
       </div>`;
     ol.appendChild(li);
   });
@@ -788,7 +813,7 @@ $('listaParadas').onclick=e=>{
   const btn=e.target.closest('[data-acao]');
   if(!btn){
     // Tocar no item da rota (ex.: o número 1) abre o mapa já na ficha dela.
-    if(e.target.closest('a,input,label,select,textarea'))return;
+    if(e.target.closest('a,button,input,label,select,textarea,details,summary'))return;
     const item=e.target.closest('[data-parada-id]');if(!item)return;
     if(window.MapaRota){MapaRota.abrirTelaCheia();MapaRota.selecionar(item.dataset.paradaId);}
     return;
@@ -796,9 +821,13 @@ $('listaParadas').onclick=e=>{
   const i=estado.paradas.findIndex(p=>p.id===btn.dataset.id);if(i<0)return;
   const p=estado.paradas[i],acao=btn.dataset.acao;
   if(acao==='proxima'){estado.otimizadaEm=null;estado.paradas.splice(i,1);const j=estado.paradas.findIndex(x=>x.status==='pendente');estado.paradas.splice(j<0?estado.paradas.length:j,0,p);toast('⏭️ Parada colocada como próxima.');}
-  else if(acao==='entregue'){if(estado.cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';registrarEntrega(p);}
-  else if(acao==='falhou'){p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';p.status=acao;p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}
-  else if(acao==='reabrir'){p.status='pendente';p.doneAt='';p.entregueEm=null;p.duracaoMinReal=null;}
+  else if(acao==='entregue'){
+    if(p.status==='entregue')reabrirParada(p);
+    else{if(estado.cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';registrarEntrega(p);}}
+  else if(acao==='falhou'){
+    if(p.status==='falhou')reabrirParada(p);
+    else{p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';p.status=acao;p.entregueEm=null;p.duracaoMinReal=null;p.recebedor='';p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}}
+  else if(acao==='reabrir')reabrirParada(p);
   else if(acao==='excluir'){if(!confirm('Excluir esta parada?'))return;estado.paradas.splice(i,1);}
   else if(acao==='subir'&&i>0){estado.otimizadaEm=null;[estado.paradas[i-1],estado.paradas[i]]=[estado.paradas[i],estado.paradas[i-1]];}
   else if(acao==='descer'&&i<estado.paradas.length-1){estado.otimizadaEm=null;[estado.paradas[i+1],estado.paradas[i]]=[estado.paradas[i],estado.paradas[i+1]];}
@@ -834,14 +863,14 @@ function tratarCodigo(code){
   if(address)adicionarParadas([{address,code}],'etiqueta');
 }
 
-// Escolheu no menu, mudou na hora: o botao Navegar do card (e da proxima
+// Escolheu no menu, mudou na hora: o botao Mapa do card (e da proxima
 // parada/ficha) ja muda e direciona para o GPS escolhido, sem Salvar.
 $('cfgGpsPadrao').onchange=e=>{
   estado.cfg.gpsPadrao=e.target.value==='waze'?'waze':'maps';
   estado.cfg.gpsPadraoEscolhido=true;
   render();
   toast('🧭 GPS padrão: '+(gpsPadrao()==='waze'?'Waze':'Google Maps')
-   +' — o botão Navegar já direciona para ele.');
+   +' — o botão Mapa já direciona para ele.');
 };
 $('btnSalvarCfg').onclick=()=>{
   estado.cfg={velocidade:Math.min(90,Math.max(5,+$('cfgVelocidade').value||28)),
@@ -886,11 +915,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-sem-foto-gps-padrao')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-sem-foto-gps-padrao');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-card-pratico')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-card-pratico');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-sem-foto-gps-padrao',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-card-pratico',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();

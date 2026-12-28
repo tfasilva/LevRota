@@ -45,8 +45,8 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   **Próxima parada** flutuante e, ao tocar no pin, a **ficha da parada** em folha
   inferior — endereço grande, bairro/cidade/CEP, chips (ordem/total, situação,
   janela, ordem do pacote, código), abas Parada/Agenda, duração, tipo
-  Entrega/Coleta, pacotes +/−, localizador, GPS padrão/2ª opção/Lista e, no rodapé,
-  **Ser a próxima** e **Confirmar entrega** em um toque. Serve para verificar no mapa se alguma parada
+  Entrega/Coleta, pacotes +/−, localizador, **Ser a próxima**, GPS padrão/2ª opção/Lista
+  e, no rodapé, só três botões grandes de ícone — **Mapa, Entregue e Não entregue**. Serve para verificar no mapa se alguma parada
   ficou fora do caminho antes de sair. Precisa de internet para desenhar as ruas;
   os pins e a lista funcionam offline.
 - **Navegação**: **🧭 Navegar** joga direto no **GPS padrão** escolhido no
@@ -231,7 +231,15 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 2. Menu ⋮ → **Adicionar à tela inicial / Instalar aplicativo**.
 3. Toque no usuário no topo para criar/trocar usuários, se for compartilhar o aparelho.
 4. Defina o ponto de partida (🎯 Meu GPS) e importe as paradas — a rota já nasce otimizada. Toque em **🧺 Organização dos Sacos** para separar os sacos por parada antes de carregar.
-5. Em cada parada: **🧭 Navegar** no GPS padrão (Maps, ou Waze se escolhido no menu) e **✅ Entreguei** ao concluir.
+5. Na tela inicial, sem abrir nada, já aparece quantas paradas faltam, a
+   chegada estimada, o km que falta e a barra de progresso; o **+** da
+   **Rota de hoje** abre os cards completos. Tocando no endereço da
+   **Próxima parada**, abre a ficha dela no mapa (lado da rua).
+6. Em cada parada, o card é prático e só com ícones, sempre nesta ordem:
+   **Mapa** (navega no GPS padrão — Maps, ou Waze se escolhido no menu),
+   **Entregue** e **Não entregue**. O botão do estado atual fica aceso e,
+   tocando de novo nele, a parada reabre. O resto (2ª opção de GPS, WhatsApp,
+   virar a próxima, subir/descer/excluir) fica no **••• Mais ações** do card.
 
 ## O que os similares têm e o LevRota não promete
 

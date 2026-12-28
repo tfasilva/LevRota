@@ -1,5 +1,5 @@
 const CACHE='levrota-20261228-sem-foto-gps-padrao';
-const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-sem-foto-gps-padrao','js/firebase-config.js?v=20261228-levrota-sem-foto-gps-padrao','js/firebase-acesso.js?v=20261228-levrota-sem-foto-gps-padrao','js/rota-core.js?v=20261228-levrota-sem-foto-gps-padrao','js/mapa.js?v=20261228-levrota-sem-foto-gps-padrao','js/app.js?v=20261228-levrota-sem-foto-gps-padrao','manifest.webmanifest','icon.svg'];
+const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-card-pratico','js/firebase-config.js?v=20261228-levrota-card-pratico','js/firebase-acesso.js?v=20261228-levrota-card-pratico','js/rota-core.js?v=20261228-levrota-card-pratico','js/mapa.js?v=20261228-levrota-card-pratico','js/app.js?v=20261228-levrota-card-pratico','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 // Rede primeiro, sem cache HTTP: versao nova nunca mistura HTML novo com
