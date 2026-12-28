@@ -74,3 +74,11 @@ teste('tocar no item da rota abre o mapa na ficha da parada',()=>{
  assert(app.includes("closest('[data-parada-id]')"));
  assert(app.includes('MapaRota.selecionar(item.dataset.paradaId)'));
 });
+
+teste('duracao real da entrega anterior ate a atual, no relatorio',()=>{
+ for(const trecho of ['function registrarEntrega','duracaoMinReal','entregueEm',
+   'Duração média/entrega','Duracao desde a entrega anterior (min)','desde a entrega anterior'])
+  assert(app.includes(trecho),trecho);
+ const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
+ assert(mapa.includes('duracaoMinReal')&&mapa.includes('pré-selecionado da lista'));
+});

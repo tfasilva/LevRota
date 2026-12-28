@@ -17,6 +17,11 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   respeitando prioridade (alta → normal → baixa), contando a volta ao ponto de partida quando
   ligada e nunca pior que a ordem atual. Ao otimizar, mostra a economia de km/minutos e as
   voltas à mesma rua antes → depois. Parada sem ponto localizado fica no fim, sinalizada.
+- **Duração real da entrega**: ao clicar em entregue, conta o tempo **da
+  entrega do pacote anterior até clicar na entrega do atual** e reflete no
+  relatório — card e detalhe no Dashboard, coluna no CSV, resumo no WhatsApp
+  e na ficha da parada. A **quantidade de pacotes já vem pré-selecionada**
+  da lista importada (mesmo endereço soma os pacotes numa parada só).
 - **Km e tempo**: km total estimado, já percorrido, que falta, tempo que falta e chegada estimada,
   recalculando ao marcar entregue/não entregue. Km real pelo GPS com "Iniciar percurso".
 - **Mostrar no mapa**: mapa da rota inteira (base OpenStreetMap, escuro no tema escuro)

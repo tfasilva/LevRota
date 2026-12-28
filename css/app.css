@@ -412,3 +412,4 @@ body.escuro .menu-badge{background:#173a2d;color:#7fe3bb}
 @media(max-width:640px){.usuarios-cards{grid-template-columns:repeat(2,1fr)}}
 .parada{cursor:pointer}
 .parada:active{border-color:var(--marca)}
+.ficha-pre{display:block;color:var(--muted);font-size:.75rem;font-weight:600}

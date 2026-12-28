@@ -203,7 +203,7 @@
             <button data-tipo="entrega" class="${p.tipo!=='coleta'?'ativa':''}">Entrega</button>
             <button data-tipo="coleta" class="${p.tipo==='coleta'?'ativa':''}">Coleta</button>
           </span></div>
-        <div class="ficha-linha"><span>📦 Pacotes</span>
+        <div class="ficha-linha"><span>📦 Pacotes <small class="ficha-pre">pré-selecionado da lista</small></span>
           <span class="ficha-pacotes">
             <button id="fichaMenos" aria-label="Um pacote a menos">−</button>
             <strong>${p.packages||1} un</strong>
@@ -223,6 +223,7 @@
         ${p.name?`<div class="ficha-linha"><span>👤 Quem recebe</span><strong>${esc(p.name)}</strong></div>`:''}
         ${p.paradaOriginal?`<div class="ficha-linha"><span>📍 Stop original</span><strong>${esc(p.paradaOriginal)}</strong></div>`:''}
         ${p.note?`<div class="ficha-linha"><span>📝 Observação</span><strong>${esc(p.note)}</strong></div>`:''}
+        ${p.duracaoMinReal!=null?`<div class="ficha-linha"><span>⏱️ Duração real</span><strong>${String(p.duracaoMinReal).replace('.',',')} min desde a entrega anterior</strong></div>`:''}
         ${p.doneAt?`<div class="ficha-linha"><span>🕐 Registro</span><strong>${esc(p.doneAt)}${p.recebedor?' · '+esc(p.recebedor):''}${p.motivoFalha?' · '+esc(p.motivoFalha):''}</strong></div>`:''}
       </div>
       <div class="ficha-rodape">
@@ -258,12 +259,16 @@
     if(confirmar)confirmar.onclick=()=>{
       if(cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);
       p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';
+      const agora=Date.now();
+      const anteriores=estado.paradas.filter(x=>x!==p&&x.entregueEm).map(x=>x.entregueEm);
+      p.entregueEm=agora;
+      p.duracaoMinReal=anteriores.length?Math.round((agora-Math.max(...anteriores))/6000)/10:null;
       p.status='entregue';
-      p.doneAt='Entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+      p.doneAt='Entregue '+new Date(agora).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
       atualizar();
     };
     const reabrir=$('fichaReabrir');
-    if(reabrir)reabrir.onclick=()=>{p.status='pendente';p.doneAt='';atualizar();};
+    if(reabrir)reabrir.onclick=()=>{p.status='pendente';p.doneAt='';p.entregueEm=null;p.duracaoMinReal=null;atualizar();};
     $('mapaCardLista').onclick=()=>{
       fecharTelaCheia();
       const el=[...document.querySelectorAll('#listaParadas .parada')][i];
