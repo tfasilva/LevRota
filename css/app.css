@@ -439,8 +439,8 @@ body.escuro .ficha-linha strong{color:#55d6a4}
 .ficha-pacotes button{width:46px;height:46px;border-radius:12px;border:1px solid var(--borda);
  background:var(--bg);color:var(--texto);font-size:1.3rem;font-weight:900;cursor:pointer}
 .ficha-nav-btns{display:flex;gap:6px}.ficha-nav-btns .btn{text-decoration:none;min-height:48px;display:grid;place-items:center}
-.ficha-rodape{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px;position:sticky;bottom:0;background:var(--card);padding-top:8px}
-.ficha-rodape .acao-icone{min-height:64px}
+.ficha-acoes{margin:2px 0 14px}
+.ficha-acoes .acao-icone{min-height:64px}
 @media(max-width:640px){.ficha-end{font-size:1.3rem}.ficha-linha{padding:13px 2px}}
 @media print{.proxima{display:none}}
 .menu-grupo{margin:14px 6px 2px;color:var(--muted);font-size:.78rem;font-weight:900;
@@ -619,7 +619,6 @@ body.tem-rota .so-sem-rota{display:none!important}
 .mapa-card .ficha-nav-btns{display:grid;grid-template-columns:1.3fr 1fr 1fr;
  flex:1 1 100%;gap:8px}
 .mapa-card .ficha-nav-btns .btn{width:100%;min-height:52px;padding-inline:8px}
-.mapa-card .ficha-rodape{margin-top:18px;padding:10px 0 calc(2px + env(safe-area-inset-bottom))}
 @media(max-width:640px){
  .mapa-card{max-height:88dvh;padding-inline:16px}
  .mapa-card .ficha-end{font-size:1.38rem}

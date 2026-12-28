@@ -45,7 +45,7 @@ t('ficha da parada em folha inferior, limpa e com acoes reais',()=>{
     'atualizarSeloProxima','selecionar(id)','fecharTelaCheia,'])
    assert.ok(js.includes(trecho),trecho);
   assert.ok(html.includes('id="mapaProxima"'),'selo da proxima no mapa');
-  for(const trecho of ['.mapa-proxima{','.ficha-abas{','.ficha-rodape{','.ficha-segmento button.ativa{'])
+  for(const trecho of ['.mapa-proxima{','.ficha-abas{','.ficha-acoes{','.ficha-segmento button.ativa{'])
    assert.ok(css.includes(trecho),trecho);
 });
 t('mapa embutido mais alto no celular, sem apertar os pins',()=>{
