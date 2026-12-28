@@ -868,11 +868,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-baloes-padrao')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-baloes-padrao');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-pago-prazo')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-pago-prazo');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-baloes-padrao',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-pago-prazo',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1303,7 +1303,7 @@ function historicoPagamentosHTML(u){
 function renderUsuariosFirebase(caixa){
  const admin=perfilFirebase&&perfilFirebase.papel==='administrador'&&perfilFirebase.liberado;
  $('usuariosExplicacao').textContent=admin
-  ?'Cadastro novo nasce em análise: habilite o teste de 3 dias ou, ao receber o pagamento (Pix manual), toque em Virar pago — a contagem de 30 dias começa no dia em que você alterar para pago e fica no histórico de pagamentos. Acabou o teste ou venceu a mensalidade, o acesso bloqueia até a pessoa pagar e você virar pago de novo. Bloquear corta o acesso de longe. Cada usuário tem limite de logins simultâneos (padrão 1; aumente em 🔢 Limite de logins se ele comprar mais acessos) — passar do limite derruba o login mais antigo. A rota de cada um continua neste aparelho.'
+  ?'Cadastro novo nasce em análise: habilite o teste de 3 dias ou, ao receber o pagamento (Pix manual), toque em Virar pago e escolha o prazo que a pessoa pagou, de 1 mês até 1 ano — a contagem começa no dia em que você alterar para pago e fica no histórico de pagamentos. Acabou o teste ou venceu a mensalidade, o acesso bloqueia até a pessoa pagar e você virar pago de novo. Bloquear corta o acesso de longe. Cada usuário tem limite de logins simultâneos (padrão 1; aumente em 🔢 Limite de logins se ele comprar mais acessos) — passar do limite derruba o login mais antigo. A rota de cada um continua neste aparelho.'
     :'Acesso pelo Firebase com e-mail e senha. Depois do teste de 3 dias, o acesso continua só com o pagamento em dia; vencido, fale com o administrador no WhatsApp para renovar. Limite de logins simultâneos definido pelo administrador (padrão 1 aparelho por vez). A sua rota continua neste aparelho.';
  $('novoUsuarioDetalhes').classList.add('oculto');
  $('btnExportarUsuario').classList.add('oculto');
@@ -1336,7 +1336,7 @@ function renderUsuariosFirebase(caixa){
  const pv=$('painelValores');
  if(pv)pv.innerHTML='<p><strong>💳 Mensalidade:</strong> R$ '+LevRotaFirebase.precoMensalidade.toFixed(2).replace('.',',')+'/mês por motorista (administrador isento)</p>'
   +'<p><strong>💰 Receita mensal:</strong> R$ '+(pagantes*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',')+' · '+pagantes+' assinatura(s) ativa(s)</p>'
-  +'<p class="muted">Teste de 3 dias habilitado pelo administrador na análise; depois, só com pagamento. Ao receber (Pix manual), toque em Virar pago no card do usuário: os 30 dias contam do dia da alteração e o pagamento fica no histórico.</p>';
+  +'<p class="muted">Teste de 3 dias habilitado pelo administrador na análise; depois, só com pagamento. Ao receber (Pix manual), toque em Virar pago no card do usuário e escolha o prazo pago, de 1 mês até 1 ano: a contagem começa no dia da alteração e o pagamento fica no histórico.</p>';
  const buscaU=($('buscaUsuario').value||'').trim().toLowerCase();
  const visiveis=usuariosFirebase
   .filter(u=>filtroUsuariosFirebase==='todos'
@@ -1363,7 +1363,7 @@ function renderUsuariosFirebase(caixa){
     ${u.papel!=='administrador'&&situacaoU(u)==='analise'&&!LevRotaFirebase.assinaturaInfo(u).testeUsado
       ?`<button class="btn" data-firebase-acao="teste" data-firebase-id="${u.uid}">🧪 Habilitar teste de 3 dias</button>`:''}
     ${u.papel!=='administrador'
-      ?`<button class="btn primario" data-firebase-acao="pago" data-firebase-id="${u.uid}">✅ Virar pago · +30 dias</button>`:''}
+      ?`<button class="btn primario" data-firebase-acao="pago" data-firebase-id="${u.uid}">✅ Virar pago</button>`:''}
     ${u.liberado?`<button class="btn perigo" data-firebase-acao="bloquear" data-firebase-id="${u.uid}"${atual?' disabled':''}>Bloquear</button>`:''}
     ${u.papel!=='administrador'?`<button class="btn" data-firebase-acao="vencimento" data-firebase-id="${u.uid}">📅 Vencimento</button>`:''}
     <button class="btn" data-firebase-acao="papel" data-firebase-id="${u.uid}"${atual?' disabled':''}>${u.papel==='administrador'?'Virar motorista':'Virar administrador'}</button>
@@ -1387,9 +1387,15 @@ async function acaoUsuarioFirebase(btn){
    const ate=await LevRotaFirebase.habilitarTeste(u.uid);
    toast('🧪 '+(u.nome||u.email)+' em teste até '+dataBR(ate)+'.');}
   else if(acao==='pago'){
-   if(!confirm('Virar pago: '+(u.nome||u.email)+' pagou R$ 29,90? A contagem de 30 dias começa hoje e o pagamento fica no histórico.'))return;
-   const ate=await LevRotaFirebase.marcarPago(u.uid,u);
-   toast('✅ '+(u.nome||u.email)+' pago até '+dataBR(ate)+'.');}
+   const resposta=prompt('Quantos meses '+(u.nome||u.email)+' pagou? De 1 a 12 meses (1 mês = 30 dias, R$ 29,90; 12 meses = 1 ano, R$ 358,80). A contagem começa hoje.','1');
+   if(resposta==null)return;
+   const meses=Math.floor(Number(String(resposta).replace(',','.')));
+   if(!Number.isFinite(meses)||meses<1||meses>12){toast('✅ Prazo precisa ser de 1 a 12 meses.');return;}
+   const valor=(meses*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',');
+   const atePrevista=new Date(Date.now()+meses*30*86400000);
+   if(!confirm('Virar pago: '+(u.nome||u.email)+' pagou '+meses+' mês(es) (R$ '+valor+'), válido até '+dataBR(atePrevista)+'? O pagamento fica no histórico.'))return;
+   const ate=await LevRotaFirebase.marcarPago(u.uid,u,meses);
+   toast('✅ '+(u.nome||u.email)+' pago por '+meses+' mês(es), até '+dataBR(ate)+'.');}
   else if(acao==='vencimento'){
    const info=LevRotaFirebase.assinaturaInfo(u);
    const resposta=prompt('Vencimento da mensalidade de '+(u.nome||u.email)+' (DD/MM/AAAA):',info.ate?dataBR(info.ate):'');
