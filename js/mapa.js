@@ -19,10 +19,34 @@
   }
   function desprojetar(x,y,zoom){
     const escala=TILE*Math.pow(2,zoom);
-    const lng=x/escala*360-180;
+    // Longitude sempre em [-180,180] e latitude no limite do Mercator:
+    // centro fora disso jogava o mapa para o oceano/polo e os itens
+    // sumiam da tela (print 28/12 17:22, mapa azul em branco).
+    let lng=x/escala*360-180;
+    lng=((lng+180)%360+360)%360-180;
     const n=Math.PI*(1-2*y/escala);
-    const lat=180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n)));
+    const lat=Math.max(-85.0511,Math.min(85.0511,
+      180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n)))));
     return {lat,lng};
+  }
+  // Camera suave (zoom/enquadrar/GPS): interpola o centro no espaco do
+  // zoom inicial e ESCALA O PONTO INTEIRO para o zoom do instante.
+  // A formula antiga escalava so a diferenca: zoom -1 levava o centro
+  // de Campo Grande para lat -87/lng 70 e enquadrar para lng 822 —
+  // mapa azul, pins e linha fora da tela, itens sem casar com o mapa.
+  function interpolarCamera(zoom0,centro0,zoomAlvo,centroAlvo,t){
+    const e=1-Math.pow(1-Math.max(0,Math.min(1,t)),3);
+    const zoom=zoom0+(zoomAlvo-zoom0)*e;
+    const c0=projetar(centro0.lat,centro0.lng,zoom0);
+    const c1=projetar(centroAlvo.lat,centroAlvo.lng,zoom0);
+    const fator=Math.pow(2,zoom-zoom0);
+    const centro=desprojetar((c0.x+(c1.x-c0.x)*e)*fator,
+                             (c0.y+(c1.y-c0.y)*e)*fator,zoom);
+    return {zoom,centro};
+  }
+  function centroValido(c){
+    return !!(c&&isFinite(c.lat)&&isFinite(c.lng)
+      &&Math.abs(c.lat)<=85.0511&&Math.abs(c.lng)<=180);
   }
   // Zoom fracionário: a rota preenche a tela ao abrir, sem sobrar metade
   // vazia por causa do degrau inteiro de zoom.
@@ -38,7 +62,7 @@
     if(!isFinite(escala))return 16;
     return Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.log2(escala)));
   }
-  const api={projetar,desprojetar,zoomParaCaber};
+  const api={projetar,desprojetar,zoomParaCaber,interpolarCamera,centroValido};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   global.MapaRotaCore=api;
 
@@ -54,7 +78,7 @@
   // Fluidez: arrastar/pinçar só move as camadas por transform (GPU), sem
   // redesenhar blocos/pins a cada movimento; o redesenho é um só, ao soltar.
   let deslocamento={x:0,y:0}, escalaPinca=1, centroPinca=null, quadroPendente=false;
-  const tilesCache=new Map();const pinsCache=new Map();
+  const tilesCache=new Map();const pinsCache=new Map();const falhasTile=new Map();
   let animacaoCamera=null,velocidade={x:0,y:0},ultimoMovimento=0,pincaInicio=null,transformPendente=false;
   const ponteiros=new Map(); let arrastou=false, pincaAnterior=null, pincaAtiva=false;
 
@@ -130,7 +154,8 @@
     requestAnimationFrame(()=>{quadroPendente=false;desenharAgora();});
   }
   function desenharAgora(){
-    const caixa=$('mapaCaixa');if(!caixa||!centro)return;
+    const caixa=$('mapaCaixa');if(!caixa)return;
+    if(!centroValido(centro)){centro=null;movimentouMapa=false;enquadrar();return;}
     const r=caixa.getBoundingClientRect();
     if(r.width<10||r.height<10)return;
     const c=projetar(centro.lat,centro.lng,zoom);
@@ -150,7 +175,10 @@
       if(!img){
         img=document.createElement('img');img.className='mapa-tile';img.alt='';
         img.draggable=false;img.decoding='async';
-        img.onload=()=>img.classList.add('carregado');
+        img.onload=()=>{img.classList.add('carregado');falhasTile.delete(chave);};
+        img.onerror=()=>{img.remove();tilesCache.delete(chave);
+          const n=(falhasTile.get(chave)||0)+1;falhasTile.set(chave,n);
+          if(n<=3)setTimeout(desenhar,700*n);};
         img.src='https://tile.openstreetmap.org/'+zoomTile+'/'+txNorm+'/'+ty+'.png';
         if(img.complete)img.classList.add('carregado');
         tilesCache.set(chave,img);camadaTiles.appendChild(img);
@@ -261,10 +289,10 @@
     if(seloProxima)seloProxima.classList.toggle('oculto',!!p||!proximaPendente());
     if(!p){card.classList.add('oculto');desenhar();return;}
     const i=estado.paradas.findIndex(x=>x.id===p.id);
-    const destino=p.lat+','+p.lng;
+    const cfg=estado.cfg||{};
+    const destino=encodeURIComponent((typeof RotaCore!=='undefined'&&RotaCore.enderecoBusca)?RotaCore.enderecoBusca(p,cfg.cidade):(p.address||p.lat+','+p.lng));
     const codigos=(p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[]));
     const ordens=(typeof RotaCore!=='undefined'&&RotaCore.ordensPacote)?RotaCore.ordensPacote(p):[];
-    const cfg=estado.cfg||{};
     card.innerHTML=`
       <div class="ficha-alca" aria-hidden="true"></div>
       <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Fechar">✕</button>
@@ -298,7 +326,7 @@
         <div class="ficha-linha ficha-nav"><span>🧭 Navegar</span>
           <span class="ficha-nav-btns">
             <a class="btn primario" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}">🧭 Maps</a>
-            <a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${destino}&navigate=yes">Waze</a>
+            <a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?q=${destino}&navigate=yes">Waze</a>
             <button class="btn" id="fichaCompartilhar">🚗 Carro</button>
             <button class="btn" id="mapaCardLista">Lista</button>
           </span></div>
@@ -411,17 +439,14 @@
     cancelarAnimacao();
     if(!centro||matchMedia('(prefers-reduced-motion: reduce)').matches){
       zoom=zoomAlvo;centro=centroAlvo;desenhar();return;}
-    const z0=zoom,c0=projetar(centro.lat,centro.lng,zoom);
-    const c1=projetar(centroAlvo.lat,centroAlvo.lng,zoomAlvo);
-    // Interpola no espaço do zoom inicial para o caminho não entortar.
-    const c1noZ0=projetar(centroAlvo.lat,centroAlvo.lng,z0);
+    const z0=zoom,centro0={...centro};
     const inicio=performance.now();duracao=duracao||340;
     const passo=agora=>{
-      const t=Math.min(1,(agora-inicio)/duracao),e=1-Math.pow(1-t,3);
-      zoom=z0+(zoomAlvo-z0)*e;
-      const cx=c0.x+(c1noZ0.x-c0.x)*e*Math.pow(2,zoom-z0);
-      const cy=c0.y+(c1noZ0.y-c0.y)*e*Math.pow(2,zoom-z0);
-      centro=desprojetar(cx,cy,zoom);desenharAgora();
+      const t=Math.min(1,(agora-inicio)/duracao);
+      if(t>=1){zoom=zoomAlvo;centro={...centroAlvo};}
+      else{const cam=interpolarCamera(z0,centro0,zoomAlvo,centroAlvo,t);
+        zoom=cam.zoom;centro=cam.centro;}
+      desenharAgora();
       animacaoCamera=t<1?requestAnimationFrame(passo):null;
     };
     animacaoCamera=requestAnimationFrame(passo);
@@ -508,6 +533,7 @@
       }
     });
     const soltar=e=>{
+      if(!ponteiros.has(e.pointerId))return;
       const eraPinca=pincaAtiva;
       ponteiros.delete(e.pointerId);
       // Causa do zoom que voltava: ao soltar o 1º dedo da pinça ainda resta
@@ -545,6 +571,8 @@
     };
     caixa.addEventListener('pointerup',soltar);
     caixa.addEventListener('pointercancel',soltar);
+    window.addEventListener('pointerup',soltar);
+    window.addEventListener('pointercancel',soltar);
     caixa.addEventListener('wheel',e=>{
       e.preventDefault();if(!centro)return;
       const r=caixa.getBoundingClientRect();
@@ -610,7 +638,7 @@
       const caixa=$('mapaCaixa'),r=caixa?caixa.getBoundingClientRect():null;
       const visivel=r&&r.width>=50&&r.height>=50;
       if(!visivel){atualizarLegenda();return;}
-      if(pontosRota().length&&(!centro||!movimentouMapa)){enquadrar();return;}
+      if(pontosRota().length&&(!centroValido(centro)||!movimentouMapa)){enquadrar();return;}
       if(centro)desenhar();else atualizarLegenda();
     },
     posicao(p){posicaoGps=p;if(centro)desenhar();},
