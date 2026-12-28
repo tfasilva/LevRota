@@ -31,7 +31,7 @@ teste('cache novo em HTML, app e service worker',()=>{
  const v='20261228-levrota-mapa-sem-chave';
  assert(html.split(v).length-1===6);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261228-mapa-sem-bug'")&&sw.split(v).length-1===6);
+ assert(sw.includes("CACHE='levrota-20261228-mapa-sem-chave'")&&sw.split(v).length-1===6);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));

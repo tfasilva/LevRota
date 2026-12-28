@@ -137,9 +137,6 @@ t('mapa sem bug: enquadra paradas, filtro acima legivel e atualizacao sem mistur
  assert.ok(sw.includes("cache:'no-store'")&&sw.includes('url.origin!==self.location.origin'),'rede sem cache HTTP');
  assert.ok(app.includes("updateViaCache:'none'")&&app.includes('controllerchange'),'atualiza e recarrega uma vez');
 });
-console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
-process.exit(pass===total?0:1);
-
 t('mapa sem chave e sem espremer: ponto longe nao enquadra nem liga diagonal',()=>{
  const fs=require('fs'),path=require('path');
  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
@@ -147,3 +144,6 @@ t('mapa sem chave e sem espremer: ponto longe nao enquadra nem liga diagonal',()
  for(const trecho of ['function mediana','pontosEnquadramento','partidaNaRota','0.35'])
   assert.ok(js.includes(trecho),trecho);
 });
+
+console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
+process.exit(pass===total?0:1);
