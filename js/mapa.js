@@ -34,7 +34,24 @@
     if(!isFinite(escala))return 16;
     return Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.log2(escala)));
   }
-  const api={projetar,desprojetar,zoomParaCaber};
+  // Agrupa pins que se sobreporiam na tela (celular, 80 paradas): um balão
+  // com a contagem/faixa no lugar de dezenas de pins um em cima do outro.
+  // Tocar no balão aproxima e os pins se separam, como num mapa de verdade.
+  function agruparPins(itens,raio){
+    raio=raio||38;const grupos=[];
+    for(const item of itens){
+      let g=null;
+      for(const cand of grupos){
+        if(Math.hypot(item.x-cand.x,item.y-cand.y)<=raio){g=cand;break;}
+      }
+      if(!g){g={x:item.x,y:item.y,itens:[]};grupos.push(g);}
+      g.itens.push(item);
+      g.x=g.itens.reduce((a,i)=>a+i.x,0)/g.itens.length;
+      g.y=g.itens.reduce((a,i)=>a+i.y,0)/g.itens.length;
+    }
+    return grupos;
+  }
+  const api={projetar,desprojetar,zoomParaCaber,agruparPins};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   global.MapaRotaCore=api;
 
@@ -50,7 +67,8 @@
   // Fluidez: arrastar/pinçar só move as camadas por transform (GPU), sem
   // redesenhar blocos/pins a cada movimento; o redesenho é um só, ao soltar.
   let deslocamento={x:0,y:0}, escalaPinca=1, centroPinca=null, quadroPendente=false;
-  const tilesCache=new Map();
+  const tilesCache=new Map();const pinsCache=new Map();
+  let animacaoCamera=null,velocidade={x:0,y:0},ultimoMovimento=0,pincaInicio=null,transformPendente=false;
   const ponteiros=new Map(); let arrastou=false, pincaAnterior=null, pincaAtiva=false;
 
   function pontosRota(){
@@ -59,27 +77,29 @@
     (estado?estado.paradas:[]).forEach(p=>{if(temPonto(p))pts.push(p);});
     return pts;
   }
-  function enquadrar(){
+  function enquadrar(animar){
     const caixa=$('mapaCaixa');if(!caixa)return;
     const pts=pontosRota();if(!pts.length)return;
     const r=caixa.getBoundingClientRect();
     // Painel escondido tem tamanho zero: enquadrar assim gravava zoom errado
     // e o mapa abria longe da rota. Só enquadra com a tela de verdade aberta.
     if(r.width<50||r.height<50)return;
-    zoom=zoomParaCaber(pts,r.width,r.height);
-    const ps=pts.map(p=>projetar(p.lat,p.lng,zoom));
+    const zoomAlvo=zoomParaCaber(pts,r.width,r.height);
+    const ps=pts.map(p=>projetar(p.lat,p.lng,zoomAlvo));
     const cx=(Math.min(...ps.map(p=>p.x))+Math.max(...ps.map(p=>p.x)))/2;
     const cy=(Math.min(...ps.map(p=>p.y))+Math.max(...ps.map(p=>p.y)))/2;
-    centro=desprojetar(cx,cy,zoom);
+    const centroAlvo=desprojetar(cx,cy,zoomAlvo);
     jaEnquadrou=true;movimentouMapa=false;
-    desenhar();
+    if(animar&&centro)animarCamera(zoomAlvo,centroAlvo,420);
+    else{zoom=zoomAlvo;centro=centroAlvo;desenhar();}
   }
   function enquadrarSeSemMovimento(){
     if(!movimentouMapa)enquadrar();else desenhar();
   }
-  function paraTela(lat,lng){
-    const caixa=$('mapaCaixa'),r=caixa.getBoundingClientRect();
-    const p=projetar(lat,lng,zoom),c=projetar(centro.lat,centro.lng,zoom);
+  function paraTela(lat,lng,r,c){
+    // Sem medir a caixa a cada pin: medir força layout e trava o celular.
+    r=r||$('mapaCaixa').getBoundingClientRect();
+    const p=projetar(lat,lng,zoom);c=c||projetar(centro.lat,centro.lng,zoom);
     return {x:p.x-c.x+r.width/2,y:p.y-c.y+r.height/2};
   }
   function desenhar(){
@@ -90,75 +110,127 @@
     const caixa=$('mapaCaixa');if(!caixa||!centro)return;
     const r=caixa.getBoundingClientRect();
     if(r.width<10||r.height<10)return;
-    // --- blocos do mapa (tiles) ---
     const c=projetar(centro.lat,centro.lng,zoom);
     const x0=c.x-r.width/2,y0=c.y-r.height/2;
-    // Blocos no zoom inteiro de baixo, escalados para o zoom fracionário;
-    // 1 bloco de margem em volta para arrastar sem mostrar fundo vazio.
+    // --- blocos do mapa: reaproveitados, posicionados por transform ---
     const zoomTile=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.floor(zoom)));
     const tamTile=TILE*Math.pow(2,zoom-zoomTile);
     const tx0=Math.floor(x0/tamTile)-1,tx1=Math.floor((x0+r.width)/tamTile)+1;
     const ty0=Math.floor(y0/tamTile)-1,ty1=Math.floor((y0+r.height)/tamTile)+1;
     const maxTile=Math.pow(2,zoomTile);
-    const usados=new Set(),camadaTiles=$('mapaTiles');
+    const camadaTiles=$('mapaTiles');
     for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++){
       if(ty<0||ty>=maxTile)continue;
       const txNorm=((tx%maxTile)+maxTile)%maxTile;
       const chave=zoomTile+'/'+txNorm+'/'+ty+'@'+tx+','+ty;
-      usados.add(chave);
       let img=tilesCache.get(chave);
       if(!img){
         img=document.createElement('img');img.className='mapa-tile';img.alt='';
-        img.draggable=false;img.loading='lazy';img.decoding='async';
+        img.draggable=false;img.decoding='async';
+        img.onload=()=>img.classList.add('carregado');
         img.src='https://tile.openstreetmap.org/'+zoomTile+'/'+txNorm+'/'+ty+'.png';
+        if(img.complete)img.classList.add('carregado');
         tilesCache.set(chave,img);camadaTiles.appendChild(img);
-      }
+      }else{tilesCache.delete(chave);tilesCache.set(chave,img);} // LRU
       img.style.width=tamTile+'px';img.style.height=tamTile+'px';
-      img.style.left=(tx*tamTile-x0)+'px';img.style.top=(ty*tamTile-y0)+'px';
+      img.style.transform=`translate3d(${tx*tamTile-x0}px,${ty*tamTile-y0}px,0)`;
     }
-    // Reaproveita os blocos já baixados; só sai o que ficou longe da tela.
-    for(const [chave,img] of tilesCache)
-      if(!usados.has(chave)){img.remove();tilesCache.delete(chave);}
-    // --- linha da rota na ordem das paradas ---
+    // Cache com teto: bloco que saiu da tela fica para voltar sem baixar de
+    // novo; só o mais antigo sai quando passa do limite (sem buraco branco).
+    while(tilesCache.size>160){
+      const [chave,img]=tilesCache.entries().next().value;
+      img.remove();tilesCache.delete(chave);
+    }
+    // --- linha da rota: contorno branco, restante verde, próximo trecho âmbar ---
     const paradas=estado?estado.paradas:[];
     const sequencia=[];
-    if(estado&&temPonto(estado.partida))sequencia.push(estado.partida);
-    paradas.forEach(p=>{if(temPonto(p))sequencia.push(p);});
-    const linha=sequencia.map(p=>{const t=paraTela(p.lat,p.lng);return t.x.toFixed(1)+','+t.y.toFixed(1);}).join(' ');
-    $('mapaLinha').setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);
-    $('mapaLinha').innerHTML=sequencia.length>1
-      ?`<polyline points="${linha}" fill="none" stroke="#f2a900" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity="0.92"/>
-        <polyline points="${linha}" fill="none" stroke="#0b6e4f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="1 7"/>`
+    if(estado&&temPonto(estado.partida))sequencia.push({p:estado.partida,status:'partida'});
+    paradas.forEach(p=>{if(temPonto(p))sequencia.push({p,status:p.status});});
+    const pts=sequencia.map(({p})=>paraTela(p.lat,p.lng,r,c));
+    const linhaTudo=pts.map(t=>t.x.toFixed(1)+','+t.y.toFixed(1)).join(' ');
+    const idxProxima=sequencia.findIndex(x=>x.status==='pendente');
+    const trecho=(de,ate)=>pts.slice(de,ate+1).map(t=>t.x.toFixed(1)+','+t.y.toFixed(1)).join(' ');
+    const svg=$('mapaLinha');
+    svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);
+    svg.innerHTML=sequencia.length>1
+      ?`<polyline points="${linhaTudo}" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+        ${idxProxima>0?`<polyline points="${trecho(0,idxProxima)}" fill="none" stroke="#8fa39a" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}
+        <polyline points="${idxProxima>=0?trecho(Math.max(0,idxProxima),pts.length-1):linhaTudo}" fill="none" stroke="#0b6e4f" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+        ${idxProxima>0?`<polyline points="${trecho(idxProxima-1,idxProxima)}" fill="none" stroke="#f2a900" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}`
       :'';
-    // --- pins ---
-    let pins='';
-    if(estado&&temPonto(estado.partida)){
-      const t=paraTela(estado.partida.lat,estado.partida.lng);
-      pins+=`<button class="mapa-pin partida" style="left:${t.x}px;top:${t.y}px" title="Ponto de partida" aria-label="Ponto de partida">🏠</button>`;
-    }
-    // Mesmo ponto com vários pacotes: pin "+N" (N a mais), como no aplicativo.
-    const mesmoPonto={};
+    // --- pins reaproveitados (sem recriar 80 botões a cada redesenho) ---
+    const camadaPins=$('mapaPins'),usados=new Set();
+    const porPonto={};
     paradas.forEach(p=>{if(temPonto(p)){const k=p.lat.toFixed(6)+','+p.lng.toFixed(6);
-      (mesmoPonto[k]=mesmoPonto[k]||[]).push(p);}});
+      (porPonto[k]=porPonto[k]||[]).push(p);}});
+    const proxima=proximaPendente();
+    const itens=[];
     paradas.forEach((p,i)=>{
       if(!temPonto(p))return;
       if(filtroMapa!=='todas'&&p.status!==filtroMapa)return;
-      const t=paraTela(p.lat,p.lng);
-      if(t.x<-60||t.y<-60||t.x>r.width+60||t.y>r.height+60)return;
-      const grupo=mesmoPonto[p.lat.toFixed(6)+','+p.lng.toFixed(6)]||[];
-      const extras=grupo.filter(x=>x.status==='pendente').length-1;
+      const t=paraTela(p.lat,p.lng,r,c);
+      if(t.x<-70||t.y<-70||t.x>r.width+70||t.y>r.height+70)return;
+      itens.push({p,i,x:t.x,y:t.y,fixo:p.id===selecionadaId||(proxima&&p.id===proxima.id)});
+    });
+    // Longe, pins vizinhos viram balão de grupo; perto, cada um aparece.
+    const grupos=zoom<16.5
+      ?[...agruparPins(itens.filter(x=>!x.fixo),38),...itens.filter(x=>x.fixo).map(x=>({x:x.x,y:x.y,itens:[x]}))]
+      :itens.map(x=>({x:x.x,y:x.y,itens:[x]}));
+    const porNaTela=(chave,criar)=>{let el=pinsCache.get(chave);
+      if(!el){el=criar();pinsCache.set(chave,el);camadaPins.appendChild(el);}
+      usados.add(chave);return el;};
+    if(estado&&temPonto(estado.partida)){
+      const t=paraTela(estado.partida.lat,estado.partida.lng,r,c);
+      const el=porNaTela('partida',()=>{const b=document.createElement('button');
+        b.className='mapa-pin partida';b.title='Ponto de partida';
+        b.setAttribute('aria-label','Ponto de partida');b.textContent='🏠';return b;});
+      el.style.transform=`translate3d(${t.x}px,${t.y}px,0) translate(-50%,-100%)`;
+    }
+    grupos.forEach(g=>{
+      if(g.itens.length>1){
+        const indices=g.itens.map(x=>x.i+1).sort((a,b)=>a-b);
+        const consecutiva=indices.every((n,j)=>j===0||n===indices[j-1]+1);
+        const chave='grupo:'+g.itens.map(x=>x.p.id).join(',');
+        const el=porNaTela(chave,()=>{const b=document.createElement('button');
+          b.className='mapa-grupo';return b;});
+        el.dataset.grupo=g.itens.map(x=>x.p.id).join(',');
+        el.innerHTML=`<strong>${g.itens.length}</strong><small>${consecutiva?indices[0]+'–'+indices[indices.length-1]:'paradas'}</small>`;
+        el.setAttribute('aria-label',g.itens.length+' paradas agrupadas, toque para aproximar');
+        el.style.transform=`translate3d(${g.x}px,${g.y}px,0) translate(-50%,-50%)`;
+        return;
+      }
+      const {p,i,x,y}=g.itens[0];
+      const grupo=porPonto[p.lat.toFixed(6)+','+p.lng.toFixed(6)]||[];
+      const extras=grupo.filter(v=>v.status==='pendente').length-1;
       const rotulo=p.status==='entregue'?'✓':p.status==='falhou'?'✕'
-        :(extras>0&&p.id!==selecionadaId&&grupo.find(x=>x.status==='pendente')===p?'+'+extras:String(i+1));
-      pins+=`<button class="mapa-pin ${p.status}${p.id===selecionadaId?' selecionada':''}"
-        data-pin="${p.id}" style="left:${t.x}px;top:${t.y}px;z-index:${p.status==='pendente'?30:20}"
-        aria-label="Parada ${i+1}: ${esc(p.address)}"><span>${rotulo}</span></button>`;
+        :(extras>0&&p.id!==selecionadaId&&grupo.find(v=>v.status==='pendente')===p?'+'+extras:String(i+1));
+      const el=porNaTela('pin:'+p.id,()=>{const b=document.createElement('button');
+        b.dataset.pin=p.id;b.innerHTML='<span></span>';return b;});
+      el.className='mapa-pin '+p.status+(p.id===selecionadaId?' selecionada':'')
+        +(proxima&&p.id===proxima.id&&p.status==='pendente'?' proxima':'');
+      el.querySelector('span').textContent=rotulo;
+      el.setAttribute('aria-label','Parada '+(i+1)+': '+(p.address||''));
+      el.style.zIndex=p.id===selecionadaId?40:(proxima&&p.id===proxima.id?35:(p.status==='pendente'?30:20));
+      el.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-100%)`;
     });
     if(posicaoGps){
-      const t=paraTela(posicaoGps.lat,posicaoGps.lng);
-      pins+=`<div class="mapa-gps" style="left:${t.x}px;top:${t.y}px" title="Você está aqui"></div>`;
+      const t=paraTela(posicaoGps.lat,posicaoGps.lng,r,c);
+      const el=porNaTela('gps',()=>{const d=document.createElement('div');
+        d.className='mapa-gps';d.title='Você está aqui';return d;});
+      el.style.transform=`translate3d(${t.x}px,${t.y}px,0) translate(-50%,-50%)`;
     }
-    $('mapaPins').innerHTML=pins;
+    for(const [chave,el] of pinsCache)
+      if(!usados.has(chave)){el.remove();pinsCache.delete(chave);}
+    atualizarEscala(r);
     atualizarLegenda();
+  }
+  function atualizarEscala(r){
+    const el=$('mapaEscala');if(!el||!centro)return;
+    // Metros por pixel na latitude atual; barra com distância redonda.
+    const mpp=156543.03392*Math.cos(centro.lat*Math.PI/180)/Math.pow(2,zoom);
+    const opcoes=[10,20,50,100,200,500,1000,2000,5000,10000,20000,50000];
+    const alvo=opcoes.find(m=>m/mpp>=56)||50000;
+    el.innerHTML=`<span style="width:${Math.round(alvo/mpp)}px"></span>${alvo>=1000?(alvo/1000)+' km':alvo+' m'}`;
   }
   function atualizarLegenda(){
     const paradas=estado?estado.paradas:[];
@@ -327,6 +399,39 @@
     if(dx||dy)movimentouMapa=true;
     desenhar();
   }
+  // Câmera suave: zoom/enquadrar/GPS deslizam, não saltam de uma vez.
+  function animarCamera(zoomAlvo,centroAlvo,duracao){
+    cancelarAnimacao();
+    if(!centro||matchMedia('(prefers-reduced-motion: reduce)').matches){
+      zoom=zoomAlvo;centro=centroAlvo;desenhar();return;}
+    const z0=zoom,c0=projetar(centro.lat,centro.lng,zoom);
+    const c1=projetar(centroAlvo.lat,centroAlvo.lng,zoomAlvo);
+    // Interpola no espaço do zoom inicial para o caminho não entortar.
+    const c1noZ0=projetar(centroAlvo.lat,centroAlvo.lng,z0);
+    const inicio=performance.now();duracao=duracao||340;
+    const passo=agora=>{
+      const t=Math.min(1,(agora-inicio)/duracao),e=1-Math.pow(1-t,3);
+      zoom=z0+(zoomAlvo-z0)*e;
+      const cx=c0.x+(c1noZ0.x-c0.x)*e*Math.pow(2,zoom-z0);
+      const cy=c0.y+(c1noZ0.y-c0.y)*e*Math.pow(2,zoom-z0);
+      centro=desprojetar(cx,cy,zoom);desenharAgora();
+      animacaoCamera=t<1?requestAnimationFrame(passo):null;
+    };
+    animacaoCamera=requestAnimationFrame(passo);
+  }
+  function cancelarAnimacao(){
+    if(animacaoCamera)cancelAnimationFrame(animacaoCamera);animacaoCamera=null;}
+  function animarZoom(delta,ancora){
+    if(!centro)return;
+    const caixa=$('mapaCaixa'),r=caixa.getBoundingClientRect();
+    const ax=ancora?ancora.x:r.width/2,ay=ancora?ancora.y:r.height/2;
+    const c=projetar(centro.lat,centro.lng,zoom);
+    const geo=desprojetar(c.x-r.width/2+ax,c.y-r.height/2+ay,zoom);
+    const zoomAlvo=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,zoom+delta));
+    const pNovo=projetar(geo.lat,geo.lng,zoomAlvo);
+    movimentouMapa=true;
+    animarCamera(zoomAlvo,desprojetar(pNovo.x-ax+r.width/2,pNovo.y-ay+r.height/2,zoomAlvo),300);
+  }
   function abrirTelaCheia(){
     $('mapaPainel').classList.add('tela-cheia');
     document.body.classList.add('mapa-aberto');
@@ -335,10 +440,13 @@
     requestAnimationFrame(()=>requestAnimationFrame(enquadrarSeSemMovimento));
   }
   function aplicarTransformacao(){
-    const t=escalaPinca!==1&&centroPinca
-      ?`translate(${centroPinca.x}px,${centroPinca.y}px) scale(${escalaPinca}) translate(${-centroPinca.x}px,${-centroPinca.y}px) translate(${deslocamento.x}px,${deslocamento.y}px)`
-      :`translate3d(${deslocamento.x}px,${deslocamento.y}px,0)`;
-    ['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{const el=$(id);if(el)el.style.transform=t;});
+    if(transformPendente)return;transformPendente=true;
+    requestAnimationFrame(()=>{transformPendente=false;
+      const t=centroPinca
+        ?`translate3d(${deslocamento.x}px,${deslocamento.y}px,0) translate(${centroPinca.x}px,${centroPinca.y}px) scale(${escalaPinca}) translate(${-centroPinca.x}px,${-centroPinca.y}px)`
+        :`translate3d(${deslocamento.x}px,${deslocamento.y}px,0)`;
+      ['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{const el=$(id);if(el)el.style.transform=t;});
+    });
   }
   function limparTransformacao(){
     deslocamento={x:0,y:0};escalaPinca=1;centroPinca=null;
@@ -351,7 +459,7 @@
   }
   function iniciar(){
     const caixa=$('mapaCaixa');if(!caixa)return;
-    caixa.addEventListener('pointerdown',e=>{
+    caixa.addEventListener('pointerdown',e=>{cancelarAnimacao();velocidade={x:0,y:0};
       // Causa do item bugado: capturar o ponteiro na caixa roubava o
       // clique do pin (e dos botões da ficha/controles) — o toque era
       // redirecionado para a caixa e a informação não abria. Só captura
@@ -361,7 +469,7 @@
       if(!interativo){try{caixa.setPointerCapture(e.pointerId);}catch(_){}}
       ponteiros.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(ponteiros.size===1){arrastou=false;deslocamento={x:0,y:0};pincaAtiva=false;}
-      if(ponteiros.size===2)pincaAtiva=true;
+      if(ponteiros.size===2){pincaAtiva=true;pincaInicio=null;}
       pincaAnterior=null;
     });
     caixa.addEventListener('pointermove',e=>{
@@ -371,15 +479,21 @@
       if(ponteiros.size===2){
         const [a,b]=[...ponteiros.values()];
         const dist=Math.hypot(a.x-b.x,a.y-b.y);
-        if(!pincaAnterior){pincaAnterior=dist;return;}
         const r=caixa.getBoundingClientRect();
-        centroPinca={x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top};
-        escalaPinca=Math.max(0.4,Math.min(2.6,dist/pincaAnterior));
-        if(Math.abs(escalaPinca-1)>0.02)arrastou=true;
+        const meio={x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top};
+        if(!pincaInicio){pincaInicio={dist,meio};pincaAnterior=dist;return;}
+        // Pinça de verdade: zoom e arrasto do meio ao mesmo tempo.
+        centroPinca=pincaInicio.meio;
+        deslocamento={x:meio.x-pincaInicio.meio.x,y:meio.y-pincaInicio.meio.y};
+        escalaPinca=Math.max(0.35,Math.min(3,dist/pincaInicio.dist));
+        if(Math.abs(escalaPinca-1)>0.02||Math.abs(deslocamento.x)+Math.abs(deslocamento.y)>8)arrastou=true;
         aplicarTransformacao();
         return;
       }
       const dx=e.clientX-anterior.x,dy=e.clientY-anterior.y;
+      const agora=performance.now(),dt=Math.max(1,agora-(ultimoMovimento||agora));
+      velocidade={x:velocidade.x*.65+(dx/dt)*.35,y:velocidade.y*.65+(dy/dt)*.35};
+      ultimoMovimento=agora;
       if(Math.abs(dx)+Math.abs(dy)>0){
         deslocamento.x+=dx;deslocamento.y+=dy;
         if(Math.abs(deslocamento.x)+Math.abs(deslocamento.y)>12)arrastou=true;
@@ -394,7 +508,7 @@
       // escala era descartada e o mapa voltava ao tamanho anterior (travado).
       // Agora confirma a pinça já no 1º dedo que sai, uma única vez.
       if(eraPinca){
-        const dx=deslocamento.x,dy=deslocamento.y,escala=escalaPinca,ancora=centroPinca;
+        const dx=deslocamento.x,dy=deslocamento.y,escala=escalaPinca,ancora=centroPinca?{x:centroPinca.x+dx,y:centroPinca.y+dy}:null;pincaInicio=null;
         limparTransformacao();pincaAnterior=null;pincaAtiva=false;
         if(centro&&Math.abs(escala-1)>0.02){
           if(dx||dy)moverPor(dx,dy);
@@ -410,6 +524,16 @@
       const dx=deslocamento.x,dy=deslocamento.y;
       limparTransformacao();pincaAnterior=null;
       if(dx||dy)moverPor(dx,dy);
+      // Inércia: soltou arrastando, o mapa desliza e para sozinho.
+      if(arrastou&&Math.hypot(velocidade.x,velocidade.y)>0.28
+         &&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        let vx=velocidade.x*16,vy=velocidade.y*16;
+        const deslizar=()=>{vx*=.92;vy*=.92;
+          if(Math.hypot(vx,vy)<.6||!centro){animacaoCamera=null;return;}
+          moverPor(vx,vy);animacaoCamera=requestAnimationFrame(deslizar);};
+        animacaoCamera=requestAnimationFrame(deslizar);
+      }
+      velocidade={x:0,y:0};
       setTimeout(()=>{arrastou=false;},60);
     };
     caixa.addEventListener('pointerup',soltar);
@@ -417,15 +541,26 @@
     caixa.addEventListener('wheel',e=>{
       e.preventDefault();if(!centro)return;
       const r=caixa.getBoundingClientRect();
-      aplicarZoom(zoom+(e.deltaY<0?1:-1),{x:e.clientX-r.left,y:e.clientY-r.top});
+      animarZoom(Math.max(-1.2,Math.min(1.2,-e.deltaY*0.0022)),{x:e.clientX-r.left,y:e.clientY-r.top});
     },{passive:false});
     caixa.addEventListener('dblclick',e=>{
       if(e.target.closest('[data-pin],button,a,.mapa-card'))return;
       const r=caixa.getBoundingClientRect();
-      aplicarZoom(zoom+1,{x:e.clientX-r.left,y:e.clientY-r.top});
+      animarZoom(1,{x:e.clientX-r.left,y:e.clientY-r.top});
     });
     $('mapaPins').addEventListener('click',e=>{
       if(arrastou)return;
+      const grupoBtn=e.target.closest('[data-grupo]');
+      if(grupoBtn){
+        const ids=grupoBtn.dataset.grupo.split(',');
+        const pts=estado.paradas.filter(x=>ids.includes(x.id)&&temPonto(x));
+        if(pts.length){
+          const lat=pts.reduce((a,x)=>a+x.lat,0)/pts.length;
+          const lng=pts.reduce((a,x)=>a+x.lng,0)/pts.length;
+          movimentouMapa=true;animarCamera(Math.min(ZOOM_MAX,zoom+1.7),{lat,lng},420);
+        }
+        return;
+      }
       // Pins densos se sobrepõem: vale o item cujo centro está mais
       // perto do toque, não o que ficou por cima no desenho.
       let btn=e.target.closest('[data-pin]'),melhor=Infinity;
@@ -442,9 +577,9 @@
       const btn=e.target.closest('[data-filtro-mapa]');if(!btn)return;
       filtroMapa=btn.dataset.filtroMapa;desenhar();
     });
-    $('btnMapaZoomMais').onclick=()=>aplicarZoom(zoom+1);
-    $('btnMapaZoomMenos').onclick=()=>aplicarZoom(zoom-1);
-    $('btnMapaEnquadrar').onclick=enquadrar;
+    $('btnMapaZoomMais').onclick=()=>animarZoom(1);
+    $('btnMapaZoomMenos').onclick=()=>animarZoom(-1);
+    $('btnMapaEnquadrar').onclick=()=>enquadrar(true);
     $('btnMapaTelaCheia').onclick=abrirTelaCheia;
     $('btnMapaVoltar').onclick=fecharTelaCheia;
     $('btnMapaInfo').onclick=()=>{const ajuda=$('mapaAjuda');ajuda.classList.toggle('oculto');$('btnMapaInfo').setAttribute('aria-expanded',String(!ajuda.classList.contains('oculto')));};
@@ -452,7 +587,7 @@
       if(!navigator.geolocation){alert('GPS não disponível neste navegador.');return;}
       navigator.geolocation.getCurrentPosition(pos=>{
         posicaoGps={lat:pos.coords.latitude,lng:pos.coords.longitude};
-        centro={...posicaoGps};if(zoom<15)zoom=15;movimentouMapa=true;desenhar();
+        movimentouMapa=true;animarCamera(Math.max(zoom,15),{...posicaoGps},480);
       },()=>alert('Não consegui o GPS — permita a localização no navegador.'),
       {enableHighAccuracy:true,timeout:15000});
     };
