@@ -243,9 +243,20 @@ t('blocos linha e pins numa camada so: gesto nao dessincroniza (print 17:35)',()
  assert.ok(css.includes('#mapaMundo{position:absolute;inset:0;transform-origin:0 0'),'origem da pinca no meio dos dedos');
  assert.ok(!css.includes('.mapa-camada{contain:layout'),'sem contain nas camadas');
  assert.ok(js.includes("const mundo=$('mapaMundo');if(mundo)mundo.style.transform=t;"),'gesto move o mundo inteiro');
- assert.ok(!js.includes("['mapaTiles','mapaLinha','mapaPins']"),'sem transform separado por camada');
+ assert.ok(!js.includes("['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{const el=$(id);if(el)el.style.transform=t"),'sem transform de gesto separado por camada');
  assert.ok(js.includes('geracao!==geracaoTransform'),'quadro velho nao reaplica gesto');
  assert.ok(js.includes('if(!ponteiros.size&&!pincaAtiva)limparTransformacao();'),'desenho novo sem transform velho');
+});
+
+t('linha e pin leem o mesmo ponto de tela; camadas com tamanho igual (print 17:40)',()=>{
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ assert.ok(js.includes('telaPorIndice'),'ponto de tela calculado uma vez por parada');
+ assert.ok(js.includes('telaPorIndice.get(i)'),'linha e pin leem o mesmo ponto');
+ assert.ok(js.includes("mundo.style.width=r.width+'px'"),'mundo com tamanho explicito da caixa');
+ assert.ok(js.includes("el.style.width=r.width+'px';el.style.height=r.height+'px';"),'tres camadas com o mesmo retangulo');
+ assert.ok(js.includes("el.style.transform='';"),'transform velho de camada limpo a cada desenho');
+ assert.ok(js.includes("svg.setAttribute('width',String(Math.round(r.width)))"),'svg com largura em px da caixa');
 });
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);

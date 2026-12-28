@@ -174,6 +174,19 @@
        &&pontosEnquadramento().length){enquadrar();return;}
     const c=projetar(centro.lat,centro.lng,zoom);
     const x0=c.x-r.width/2,y0=c.y-r.height/2;
+    // Tamanho explicito e igual nas tres camadas, medido uma vez so:
+    // camada com tamanho proprio (svg 100% de caixa que mudou, transform
+    // velho de versao anterior) desenhava linha/pins fora das ruas
+    // (prints 28/12 17:24-17:40). Mundo, blocos, linha e pins nascem
+    // com o mesmo retangulo em px e sem transform de camada.
+    const mundo=$('mapaMundo');
+    if(mundo){mundo.style.width=r.width+'px';mundo.style.height=r.height+'px';}
+    ['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{
+      const el=$(id);if(!el)return;
+      el.style.left='0';el.style.top='0';
+      el.style.width=r.width+'px';el.style.height=r.height+'px';
+      el.style.transform='';
+    });
     // --- blocos do mapa: reaproveitados, posicionados por transform ---
     const zoomTile=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.floor(zoom)));
     const tamTile=TILE*Math.pow(2,zoom-zoomTile);
@@ -210,8 +223,13 @@
     const paradas=estado?estado.paradas:[];
     const sequencia=[];
     if(partidaNaRota())sequencia.push({p:estado.partida,status:'partida'});
-    paradas.forEach(p=>{if(temPonto(p))sequencia.push({p,status:p.status});});
-    const pts=sequencia.map(({p})=>paraTela(p.lat,p.lng,r,c));
+    paradas.forEach((p,i)=>{if(temPonto(p))sequencia.push({p,status:p.status,i});});
+    // Um unico ponto de tela por parada, calculado uma vez: a linha e o
+    // pin leem o MESMO objeto. Calcular separado permitia divergir.
+    const telaPorIndice=new Map();
+    paradas.forEach((p,i)=>{if(temPonto(p))telaPorIndice.set(i,paraTela(p.lat,p.lng,r,c));});
+    const pts=sequencia.map(({p,status,i})=>status==='partida'
+      ?paraTela(p.lat,p.lng,r,c):telaPorIndice.get(i));
     const linhaTudo=pts.map(t=>t.x.toFixed(1)+','+t.y.toFixed(1)).join(' ');
     const idxProxima=sequencia.findIndex(x=>x.status==='pendente');
     const trecho=(de,ate)=>pts.slice(de,ate+1).map(t=>t.x.toFixed(1)+','+t.y.toFixed(1)).join(' ');
@@ -223,7 +241,8 @@
     // a unidade do SVG e o px da tela, a mesma dos pins: nao estica.
     svg.removeAttribute('viewBox');
     svg.removeAttribute('preserveAspectRatio');
-    svg.removeAttribute('width');svg.removeAttribute('height');
+    svg.setAttribute('width',String(Math.round(r.width)));
+    svg.setAttribute('height',String(Math.round(r.height)));
     svg.innerHTML=sequencia.length>1
       ?`<polyline points="${linhaTudo}" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
         ${idxProxima>0?`<polyline points="${trecho(0,idxProxima)}" fill="none" stroke="#9aa0a6" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}
@@ -240,8 +259,8 @@
     paradas.forEach((p,i)=>{
       if(!temPonto(p))return;
       if(filtroMapa!=='todas'&&p.status!==filtroMapa)return;
-      const t=paraTela(p.lat,p.lng,r,c);
-      if(t.x<-70||t.y<-70||t.x>r.width+70||t.y>r.height+70)return;
+      const t=telaPorIndice.get(i);
+      if(!t||t.x<-70||t.y<-70||t.x>r.width+70||t.y>r.height+70)return;
       itens.push({p,i,x:t.x,y:t.y,fixo:p.id===selecionadaId||(proxima&&p.id===proxima.id)});
     });
     // Modelo anterior: cada parada aparece com o seu pin numerado,
