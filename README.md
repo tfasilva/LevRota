@@ -69,16 +69,40 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   rota, gerenciador de usuários, **⚙️ Configurações** (ajustes, histórico e
   rotas salvas), tema, instalar aplicativo e bloquear agora. Abrir um item
   mostra só aquela parte, com **← Início** para voltar.
-- **Acesso controlado**: no primeiro acesso cria o administrador com senha
-  obrigatória; depois, tela de bloqueio pede usuário + senha, bloqueia após
-  15 minutos sem uso ou pelo botão **🔒 Bloquear agora**, e trava por 1 minuto
-  após 5 senhas erradas. Senha guardada só como hash com sal (PBKDF2).
-- **Gerenciador de usuários**: só o administrador cria (sempre com senha), edita,
-  redefine senha, exclui, exporta e importa usuários. Motorista só usa a própria
-  rota e troca a própria senha. Cada usuário tem rota, ajustes, histórico e rotas
-  salvas separados neste aparelho; os dados antigos são migrados para o
-  administrador sem apagar a rota. Compartilhar é exportar/importar o usuário;
-  controle em nuvem/sincronização entre aparelhos exige servidor e conta.
+- **Acesso controlado pelo Firebase** (projeto `levrota-bfb21`):
+  Authentication com **e-mail/senha** (olho para mostrar, esqueci a senha) e
+  perfil no Firestore (`usuarios/{uid}`). Cadastro novo nasce **aguardando
+  liberação**; só administrador liberado libera, bloqueia (corta de longe) e
+  troca papel no gerenciador. Regras em `firestore.rules`: ninguém se libera
+  nem vira administrador sozinho, e a senha nunca fica no Firestore. A rota
+  continua neste aparelho/offline, separada por conta; no primeiro login, se
+  só havia um usuário local, a rota dele acompanha a conta. Bloqueia após
+  15 minutos sem uso ou pelo botão **🔒 Bloquear agora** (sai da conta).
+  Enquanto `apiKey`/`appId` de `js/firebase-config.js` estiverem vazios, vale
+  o controle local anterior (administrador com senha neste aparelho, hash
+  com sal PBKDF2, exportar/importar usuário) — nada quebra sem a configuração.
+- **Gerenciador de usuários**: com Firebase, o administrador vê quem está
+  aguardando/liberado/bloqueado e libera, bloqueia ou troca o papel; sem
+  Firebase, cria/edita/redefine senha/exclui/exporta/importa neste aparelho.
+
+## Ligar o Firebase (uma vez, no console)
+
+1. **Authentication** → Começar → método **E-mail/senha** → ativar.
+2. **Firestore Database** → Criar banco → **modo de produção** →
+   `southamerica-east1` se aparecer → ativar. Em **Regras**, colar o conteúdo
+   de `firestore.rules` e publicar (ou `firebase deploy --only firestore:rules`
+   com a CLI logada na conta dona do projeto).
+3. **Configurações do projeto → Seus apps → Web `</>`** → apelido `LevRota` →
+   registrar (sem Hosting) e colar `apiKey`/`appId` (e
+   `messagingSenderId`/`storageBucket` se aparecerem) em
+   `js/firebase-config.js`. São identificadores públicos; nunca colar senha,
+   chave privada ou conta de serviço.
+4. **Authentication → Configurações → Domínios autorizados** → adicionar
+   `tfasilva.github.io`.
+5. Abrir o LevRota, **Criar conta** com o e-mail do dono e, uma única vez no
+   console do Firestore, no documento dele em `usuarios`, trocar `papel`
+   para `administrador` e `liberado` para `true`. Daí em diante ele libera e
+   bloqueia pelo próprio LevRota.
 - **Dia a dia**: busca/filtro, subir/descer manual, resumo no WhatsApp, exportar CSV,
   imprimir, backup/restaurar, histórico dos dias encerrados, tema claro/escuro.
 

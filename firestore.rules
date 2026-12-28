@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// LevRota — perfil de acesso em usuarios/{uid}.
+// Cadastro nasce motorista aguardando liberação; ninguém se libera nem vira
+// administrador sozinho. Só administrador liberado lista e altera
+// papel/liberação. Senha nunca fica no Firestore (é do Authentication).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() {
+      return request.auth != null;
+    }
+    function meuPerfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function administrador() {
+      return logado()
+        && meuPerfil().papel == 'administrador'
+        && meuPerfil().liberado == true;
+    }
+
+    match /usuarios/{uid} {
+      allow create: if logado()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome', 'email', 'papel', 'liberado', 'criadoEm'])
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.papel == 'motorista'
+        && request.resource.data.liberado == false
+        && request.resource.data.criadoEm == request.time;
+
+      allow read: if logado()
+        && (request.auth.uid == uid || administrador());
+
+      allow update: if administrador()
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.criadoEm == resource.data.criadoEm
+          && request.resource.data.papel in ['motorista', 'administrador']
+          && request.resource.data.liberado is bool
+        || (logado()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome'])
+          && request.resource.data.nome is string
+          && request.resource.data.nome.size() > 0);
+
+      allow delete: if administrador();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
