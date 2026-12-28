@@ -201,5 +201,24 @@ t('pesquisa no mapa por endereco, nao pela coordenada que pode nao bater',()=>{
  assert.ok(!app.includes("const destino=temPonto(p)?p.lat"),'sem destino por coordenada');
 });
 
+t('analise do arquivo: endereco nao bate com localizacao, considera o endereco',()=>{
+ const R=require('../js/rota-core.js');
+ const casa={lat:-20.44,lng:-54.64};
+ const perto={lat:-20.443,lng:-54.643}; // ~450 m: centroide da rua, bate
+ const longe={lat:-20.50,lng:-54.70};   // ~9 km: nao bate
+ assert.strictEqual(R.decidirPontoEndereco(casa,perto).corrigiu,false);
+ const d=R.decidirPontoEndereco(casa,longe);
+ assert.strictEqual(d.corrigiu,true);assert.deepStrictEqual(d.ponto,longe);
+ assert.ok(d.distanciaKm>1);
+ assert.strictEqual(R.decidirPontoEndereco(casa,null).ponto,casa,'sem conferencia, nao inventa');
+ assert.strictEqual(R.decidirPontoEndereco(null,casa).ponto,casa);
+ const fs=require('fs'),path=require('path');
+ const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+ assert.ok(app.includes('conferirEnderecoArquivo'),'conferencia na importacao');
+ assert.ok(app.includes('localizarSemPonto(novas,importacao)'),'so arquivo, nao manual');
+ assert.ok(app.includes('p.pontoPeloEndereco=true'),'marca a correcao');
+ assert.ok(app.includes('considerei o endereço e reotimizei'),'avisa e reotimiza');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);

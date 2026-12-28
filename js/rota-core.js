@@ -50,6 +50,17 @@ function enderecoBusca(p,cidadePadrao){
  if(texto)return texto+', Brasil';
  return pontoValido(p)?p.lat+','+p.lng:'';
 }
+// Analise do arquivo (pedido dele 28/12 17:26): conferir se o endereco
+// bate com a localizacao do arquivo; se nao bater, considerar o
+// ENDERECO. Divergencia maior que 1 km = nao bate (centroide de rua
+// pode ficar a algumas quadras da casa sem estar errado).
+function decidirPontoEndereco(pontoArquivo,pontoEndereco){
+ if(!pontoValido(pontoEndereco))return{ponto:pontoArquivo,corrigiu:false,distanciaKm:null};
+ if(!pontoValido(pontoArquivo))return{ponto:pontoEndereco,corrigiu:true,distanciaKm:null};
+ const d=haversineKm(pontoArquivo,pontoEndereco);
+ return d>1?{ponto:pontoEndereco,corrigiu:true,distanciaKm:d}
+           :{ponto:pontoArquivo,corrigiu:false,distanciaKm:d};
+}
 function routeKm(points,roadFactor){let total=0,legs=[];for(let i=1;i<points.length;i++){const d=haversineKm(points[i-1],points[i]);const km=d==null?null:d*(roadFactor||1.3);legs.push(km);if(km!=null)total+=km;}return{total,legs};}
 // Rua e número da casa a partir do endereço: é o que permite enxergar
 // "voltei para a mesma rua" — distância sozinha não enxerga isso.
@@ -698,5 +709,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,pontoValido,corrigirPonto,enderecoBusca,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,pontoValido,corrigirPonto,enderecoBusca,decidirPontoEndereco,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });
