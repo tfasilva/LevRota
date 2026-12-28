@@ -76,16 +76,17 @@ t('ficha do item ampla na tela, sem informacao espremida no mapa',()=>{
 t('tocar no item do mapa abre a informacao dele, sem clique roubado',()=>{
  const fs=require('fs'),path=require('path');
  const mapa=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
- const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
- // Causa raiz: setPointerCapture na caixa redirecionava o clique do pin.
- assert.ok(mapa.includes("const interativo=e.target.closest('[data-pin],button,a,.mapa-card,.mapa-proxima')"));
+ // Pin desenhado no canvas: toque vale pela posicao desenhada mais perto,
+ // arrastar nao abre ficha e controle/ficha recebem o clique normalmente.
+ assert.ok(mapa.includes('pinsNaTela.push({id:p.id,x:t.x,y:t.y-17})'),'posicao do pin guardada no desenho');
+ assert.ok(mapa.includes("caixa.addEventListener('click',e=>{"));
+ assert.ok(mapa.includes('melhorDist>44'),'pin denso: o mais perto vence');
+ assert.ok(mapa.includes('if(arrastou)return;'),'arrastar nao abre ficha');
+ assert.ok(mapa.includes("const interativo=e.target.closest('button,a,.mapa-card,.mapa-proxima')"));
  assert.ok(mapa.includes('if(!interativo){try{caixa.setPointerCapture(e.pointerId);}'));
- assert.ok(!mapa.includes("caixa.addEventListener('pointerdown',e=>{\n      caixa.setPointerCapture"));
- // Tremida do dedo nao cancela o toque; pins densos: o mais perto vence.
- assert.ok(mapa.includes('>12)arrastou=true'));
- assert.ok(mapa.includes('melhor>44'));
- assert.ok(css.includes('.mapa-pin::after{')&&css.includes('inset:-7px'));
+ assert.ok(mapa.includes('>12)arrastou=true'),'tremida do dedo nao cancela o toque');
 });
+
 t('pendentes amarelo, entregues verde, nao entregue vermelho nos cards e no filtro do mapa',()=>{
  const fs=require('fs'),path=require('path');
  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
@@ -106,20 +107,20 @@ t('mapa modelo anterior + base estilo Google Maps, zoom fluido',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  // manuseio fluido continua: inercia, pinca com arrasto, camera suave
  for(const trecho of ['animarCamera','animarZoom','velocidade.x*.65','pincaInicio.meio',
-   'pinsCache','tilesCache.size>160',"img.classList.add('carregado')",
-   'translate3d(${x}px,${y}px,0)'])
+   'tilesCache.size>160',"ctx.drawImage(img",
+   'desenharPin(t.x,t.y,cor,rotulo,anel)'])
   assert.ok(js.includes(trecho),trecho);
  // modelo anterior: sem balao de grupo nem escala, cada parada com seu pin
  for(const fora of ['agruparPins','data-grupo','atualizarEscala','basemaps.cartocdn.com'])
   assert.ok(!js.includes(fora),'sem '+fora);
  assert.ok(js.includes('tile.openstreetmap.org'),'base sem chave (CARTO carimbava API KEY REQUIRED)');
- assert.ok(js.includes('stroke="#1a73e8"'),'linha azul modelo Google');
+ assert.ok(js.includes("'#1a73e8'"),'linha azul modelo Google');
  for(const fora of ['.mapa-grupo{','.mapa-escala{','backdrop-filter:blur(8px)'])
   assert.ok(!css.includes(fora),'css sem '+fora);
- assert.ok(css.includes('body.escuro .mapa-tile{filter:none}'),'base clara nos dois temas');
+ assert.ok(css.includes('body.escuro .mapa-caixa{background:#e8eaed}'),'base clara nos dois temas');
  assert.ok(html.indexOf('id="mapaLegenda"')<html.indexOf('id="mapaCaixa"'),'filtros acima do mapa');
  assert.ok(!html.includes('id="mapaEscala"'),'sem barra de escala');
- assert.ok(html.includes('© OpenStreetMap')&&!html.includes('© CARTO'),'atribuicao da base');
+ assert.ok(html.includes('© OpenStreetMap · Rotas OSRM')&&!html.includes('© CARTO'),'atribuicao da base e das rotas');
 });
 
 t('mapa sem bug: enquadra paradas, filtro acima legivel e atualizacao sem misturar versao',()=>{
@@ -152,8 +153,8 @@ t('localizacao certa e mapa sem dessincronizar (print 28/12 17:13)',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
  assert.ok(!js.includes('<=0.35'),'limite de grau fixo nao corta nada em rota de bairro');
  assert.ok(js.includes('const limiteKm=Math.max(3,8*d50)'),'miolo por km real');
- assert.ok(js.includes("svg.removeAttribute('viewBox')"),'linha sem viewBox: unidade = px da tela, igual aos pins');
- assert.ok(css.includes('#mapaLinha{pointer-events:none;z-index:10;width:100%;height:100%'),'linha 100% da caixa');
+ assert.ok(!js.includes('viewBox'),'sem svg: linha e pins no mesmo canvas');
+ assert.ok(css.includes('#mapaCanvas{position:absolute;inset:0;width:100%;height:100%'),'canvas unico 100% da caixa');
  assert.ok(js.includes('new ResizeObserver'),'caixa mudou de tamanho reenquadra/redesenha');
  assert.ok(js.includes('chaveRotaAtual'),'rota nova nao herda vista mexida');
  assert.ok(app.includes('ambiguo')&&app.includes('cidadeEsperada')&&app.includes('cepEsperado'),'geocode confere cidade/CEP');
@@ -233,31 +234,56 @@ t('linha casa com pins: caixa cresceu, reenquadra; primeira mudanca nao descarta
  assert.ok(js.includes('contentRect'),'ResizeObserver compara o tamanho real');
 });
 
-t('blocos linha e pins numa camada so: gesto nao dessincroniza (print 17:35)',()=>{
+t('superficie unica: blocos linha e pins no mesmo canvas (print 17:44)',()=>{
  const fs=require('fs'),path=require('path');
  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
- const mundo=html.indexOf('id="mapaMundo"');
- assert.ok(mundo>0&&mundo<html.indexOf('id="mapaTiles"')&&html.indexOf('id="mapaTiles"')<html.indexOf('id="mapaLinha"')&&html.indexOf('id="mapaLinha"')<html.indexOf('id="mapaPins"'),'tiles linha pins dentro do mundo');
- assert.ok(css.includes('#mapaMundo{position:absolute;inset:0;transform-origin:0 0'),'origem da pinca no meio dos dedos');
- assert.ok(!css.includes('.mapa-camada{contain:layout'),'sem contain nas camadas');
- assert.ok(js.includes("const mundo=$('mapaMundo');if(mundo)mundo.style.transform=t;"),'gesto move o mundo inteiro');
- assert.ok(!js.includes("['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{const el=$(id);if(el)el.style.transform=t"),'sem transform de gesto separado por camada');
+ assert.ok(html.includes('<canvas id="mapaCanvas"'),'canvas no lugar das camadas');
+ for(const fora of ['mapaMundo','mapaTiles','mapaLinha','mapaPins'])
+  assert.ok(!html.includes(fora)&&!js.includes(fora)&&!css.includes(fora),'sem camada antiga '+fora);
+ assert.ok(css.includes('#mapaCanvas{position:absolute;inset:0'),'canvas cobre a caixa');
+ assert.ok(js.includes("const canvas=$('mapaCanvas');if(canvas)canvas.style.transform=t;"),'gesto move o canvas inteiro');
+ assert.ok(js.includes('ctx.drawImage(img'),'blocos desenhados no canvas');
+ assert.ok(js.includes('desenharPin(t.x,t.y,cor,rotulo,anel)'),'pins desenhados no canvas');
  assert.ok(js.includes('geracao!==geracaoTransform'),'quadro velho nao reaplica gesto');
  assert.ok(js.includes('if(!ponteiros.size&&!pincaAtiva)limparTransformacao();'),'desenho novo sem transform velho');
+ // Pin e vertice da linha nascem do mesmo pontoTela: encaixe por construcao.
+ const centro={lat:-20.44,lng:-54.64};
+ const a=M.pontoTela(-20.441,-54.641,centro,15,390,540);
+ const b=M.pontoTela(-20.441,-54.641,centro,15,390,540);
+ assert.deepStrictEqual(a,b);
+ assert.ok(Math.abs(M.pontoTela(centro.lat,centro.lng,centro,15,390,540).x-195)<1e-9,'centro no meio da tela');
 });
 
-t('linha e pin leem o mesmo ponto de tela; camadas com tamanho igual (print 17:40)',()=>{
+t('linha seguindo os caminhos da rua: OSRM em trechos, ordem da rota',()=>{
+ const pts=Array.from({length:80},(_,i)=>({lat:-20.44-i*0.001,lng:-54.64-i*0.001}));
+ const trechos=M.dividirTrechos(pts);
+ assert.strictEqual(trechos.length,4,'80 paradas em 4 pedidos, nao 79');
+ assert.strictEqual(trechos[0].length,21);
+ assert.deepStrictEqual(trechos[0][20],trechos[1][0],'juncao sobreposta');
+ assert.deepStrictEqual(trechos[3][trechos[3].length-1],pts[79],'termina na ultima parada');
+ const url=M.urlRotaOsrm([pts[0],pts[1]]);
+ assert.ok(url.startsWith('https://router.project-osrm.org/route/v1/driving/-54.640000,-20.440000;'),'lng,lat na url');
+ assert.ok(url.includes('geometries=geojson')&&url.includes('steps=true'),'geometria por perna');
+ // Resposta sintetica: pernas juntam passos sem repetir juncao.
+ const resp={code:'Ok',routes:[{legs:[
+   {steps:[{geometry:{coordinates:[[-54.64,-20.44],[-54.641,-20.44]]}},
+           {geometry:{coordinates:[[-54.641,-20.44],[-54.641,-20.441]]}}]},
+   {steps:[{geometry:{coordinates:[[-54.641,-20.441],[-54.642,-20.441]]}}]}]}]};
+ const pernas=M.pernasDaRespostaOsrm(resp);
+ assert.strictEqual(pernas.length,2);
+ assert.strictEqual(pernas[0].length,3,'juncao nao repete');
+ assert.deepStrictEqual(pernas[0][2],{lat:-20.441,lng:-54.641});
+ assert.strictEqual(M.pernasDaRespostaOsrm({code:'NoRoute'}),null,'sem rota nao inventa caminho');
+ assert.notStrictEqual(M.assinaturaPontos(pts),M.assinaturaPontos(pts.slice().reverse()),'assinatura muda com a ordem');
  const fs=require('fs'),path=require('path');
  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
- assert.ok(js.includes('telaPorIndice'),'ponto de tela calculado uma vez por parada');
- assert.ok(js.includes('telaPorIndice.get(i)'),'linha e pin leem o mesmo ponto');
- assert.ok(js.includes("mundo.style.width=r.width+'px'"),'mundo com tamanho explicito da caixa');
- assert.ok(js.includes("el.style.width=r.width+'px';el.style.height=r.height+'px';"),'tres camadas com o mesmo retangulo');
- assert.ok(js.includes("el.style.transform='';"),'transform velho de camada limpo a cada desenho');
- assert.ok(js.includes("svg.setAttribute('width',String(Math.round(r.width)))"),'svg com largura em px da caixa');
+ assert.ok(js.includes('garantirGeometriaRuas(sequencia)'),'desenho pede o caminho pelas ruas');
+ assert.ok(js.includes('levrota-geometria-rota'),'geometria guardada no aparelho');
+ assert.ok(js.includes('pernasRuas[i]'),'linha usa a geometria das ruas');
 });
+
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
