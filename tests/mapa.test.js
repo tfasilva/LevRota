@@ -152,7 +152,7 @@ t('localizacao certa e mapa sem dessincronizar (print 28/12 17:13)',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
  assert.ok(!js.includes('<=0.35'),'limite de grau fixo nao corta nada em rota de bairro');
  assert.ok(js.includes('const limiteKm=Math.max(3,8*d50)'),'miolo por km real');
- assert.ok(js.includes("svg.setAttribute('preserveAspectRatio','none')"),'linha sem escala do viewBox');
+ assert.ok(js.includes("svg.removeAttribute('viewBox')"),'linha sem viewBox: unidade = px da tela, igual aos pins');
  assert.ok(css.includes('#mapaLinha{pointer-events:none;z-index:10;width:100%;height:100%'),'linha 100% da caixa');
  assert.ok(js.includes('new ResizeObserver'),'caixa mudou de tamanho reenquadra/redesenha');
  assert.ok(js.includes('chaveRotaAtual'),'rota nova nao herda vista mexida');
@@ -218,6 +218,19 @@ t('analise do arquivo: endereco nao bate com localizacao, considera o endereco',
  assert.ok(app.includes('localizarSemPonto(novas,importacao)'),'so arquivo, nao manual');
  assert.ok(app.includes('p.pontoPeloEndereco=true'),'marca a correcao');
  assert.ok(app.includes('considerei o endereço e reotimizei'),'avisa e reotimiza');
+});
+
+t('linha casa com pins: caixa cresceu, reenquadra; primeira mudanca nao descarta',()=>{
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ // Regressao print 17:29 ("Nada"): viewBox do tamanho antigo + CSS 100%
+ // esticava a linha; ResizeObserver descartava a primeira mudanca.
+ assert.ok(!js.includes("setAttribute('viewBox'"),'sem viewBox que estica a linha');
+ assert.ok(!js.includes('let primeira=true'),'primeira mudanca de tamanho nao e descartada');
+ assert.ok(js.includes('tamanhoEnquadrado'),'tamanho do enquadramento guardado');
+ assert.ok(js.includes('Math.abs(r.height-tamanhoEnquadrado.height)>4'),'desenho reenquadra se a caixa mudou');
+ assert.ok(js.includes('new IntersectionObserver'),'mapa visivel reenquadra no tamanho final');
+ assert.ok(js.includes('contentRect'),'ResizeObserver compara o tamanho real');
 });
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);

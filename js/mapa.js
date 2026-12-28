@@ -75,6 +75,7 @@
   // Sem movimentação do usuário, o mapa fica enquadrado na rota geral.
   // Arrastou/pinçou/zoom: destrava e preserva a vista dele (não volta sozinho).
   let movimentouMapa=false, chaveRotaAtual='';
+  let tamanhoEnquadrado=null;
   // Fluidez: arrastar/pinçar só move as camadas por transform (GPU), sem
   // redesenhar blocos/pins a cada movimento; o redesenho é um só, ao soltar.
   let deslocamento={x:0,y:0}, escalaPinca=1, centroPinca=null, quadroPendente=false;
@@ -137,8 +138,9 @@
     const cy=(Math.min(...ps.map(p=>p.y))+Math.max(...ps.map(p=>p.y)))/2;
     const centroAlvo=desprojetar(cx,cy,zoomAlvo);
     jaEnquadrou=true;movimentouMapa=false;
+    tamanhoEnquadrado={width:r.width,height:r.height};
     if(animar&&centro)animarCamera(zoomAlvo,centroAlvo,420);
-    else{zoom=zoomAlvo;centro=centroAlvo;desenhar();}
+    else{cancelarAnimacao();zoom=zoomAlvo;centro=centroAlvo;desenhar();}
   }
   function enquadrarSeSemMovimento(){
     if(!movimentouMapa)enquadrar();else desenhar();
@@ -158,6 +160,14 @@
     if(!centroValido(centro)){centro=null;movimentouMapa=false;enquadrar();return;}
     const r=caixa.getBoundingClientRect();
     if(r.width<10||r.height<10)return;
+    // Caixa cresceu/encolheu depois do enquadramento (barra do Chrome,
+    // dvh, painel que abriu): desenhar com zoom/centro do tamanho antigo
+    // deixava pins no topo e a linha esticada (print 28/12 17:29, "Nada").
+    // Sem movimentacao dele, reenquadra no tamanho de verdade primeiro.
+    if(!movimentouMapa&&tamanhoEnquadrado
+       &&(Math.abs(r.width-tamanhoEnquadrado.width)>4
+          ||Math.abs(r.height-tamanhoEnquadrado.height)>4)
+       &&pontosEnquadramento().length){enquadrar();return;}
     const c=projetar(centro.lat,centro.lng,zoom);
     const x0=c.x-r.width/2,y0=c.y-r.height/2;
     // --- blocos do mapa: reaproveitados, posicionados por transform ---
@@ -202,13 +212,14 @@
     const idxProxima=sequencia.findIndex(x=>x.status==='pendente');
     const trecho=(de,ate)=>pts.slice(de,ate+1).map(t=>t.x.toFixed(1)+','+t.y.toFixed(1)).join(' ');
     const svg=$('mapaLinha');
-    // Linha presa aos pins: coordenadas em px da tela, sem escala do
-    // viewBox deslocando/esticando a linha quando a caixa muda de
-    // tamanho (barra do Chrome/dvh) — era a linha descendo para longe
-    // dos pins no print de 28/12.
-    svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);
-    svg.setAttribute('preserveAspectRatio','none');
-    svg.setAttribute('width',r.width);svg.setAttribute('height',r.height);
+    // Linha presa aos pins: SEM viewBox. Com viewBox do tamanho antigo e
+    // CSS 100%, a caixa crescendo (dvh/barra do Chrome) ESTICAVA a linha
+    // para a altura nova enquanto pins/blocos ficavam na antiga — linha
+    // descendo longe dos pins (prints 28/12 17:24 e 17:29). Sem viewBox,
+    // a unidade do SVG e o px da tela, a mesma dos pins: nao estica.
+    svg.removeAttribute('viewBox');
+    svg.removeAttribute('preserveAspectRatio');
+    svg.removeAttribute('width');svg.removeAttribute('height');
     svg.innerHTML=sequencia.length>1
       ?`<polyline points="${linhaTudo}" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
         ${idxProxima>0?`<polyline points="${trecho(0,idxProxima)}" fill="none" stroke="#9aa0a6" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}
@@ -624,9 +635,23 @@
     // dvh, tela cheia): reenquadra/redesenha para pins, linha e blocos
     // nunca ficarem dessincronizados.
     if(typeof ResizeObserver!=='undefined'){
-      let primeira=true;
-      new ResizeObserver(()=>{if(primeira){primeira=false;return;}
-        clearTimeout(redim);redim=setTimeout(enquadrarSeSemMovimento,80);}).observe(caixa);
+      // Nao descartar a primeira notificacao: ela pode ser justamente a
+      // caixa ganhando o tamanho final (dvh/painel abrindo) — descartar
+      // deixava o desenho do tamanho antigo na tela (print 17:29).
+      new ResizeObserver(entradas=>{
+        const t=entradas[0]&&entradas[0].contentRect;
+        if(t&&tamanhoEnquadrado
+           &&Math.abs(t.width-tamanhoEnquadrado.width)<=4
+           &&Math.abs(t.height-tamanhoEnquadrado.height)<=4)return;
+        clearTimeout(redim);redim=setTimeout(enquadrarSeSemMovimento,80);
+      }).observe(caixa);
+    }
+    // Mapa que ficou visivel (rolou ate ele/painel abriu) reenquadra no
+    // tamanho final, sem depender de resize.
+    if(typeof IntersectionObserver!=='undefined'){
+      new IntersectionObserver(entradas=>{
+        if(entradas.some(e=>e.isIntersecting))enquadrarSeSemMovimento();
+      },{threshold:0.2}).observe(caixa);
     }
   }
   global.MapaRota={

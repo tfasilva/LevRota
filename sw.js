@@ -1,5 +1,5 @@
-const CACHE='levrota-20261228-mapa-camera-certa';
-const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-mapa-camera-certa','js/firebase-config.js?v=20261228-levrota-mapa-camera-certa','js/firebase-acesso.js?v=20261228-levrota-mapa-camera-certa','js/rota-core.js?v=20261228-levrota-mapa-camera-certa','js/mapa.js?v=20261228-levrota-mapa-camera-certa','js/app.js?v=20261228-levrota-mapa-camera-certa','manifest.webmanifest','icon.svg'];
+const CACHE='levrota-20261228-mapa-linha-pins';
+const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-mapa-linha-pins','js/firebase-config.js?v=20261228-levrota-mapa-linha-pins','js/firebase-acesso.js?v=20261228-levrota-mapa-linha-pins','js/rota-core.js?v=20261228-levrota-mapa-linha-pins','js/mapa.js?v=20261228-levrota-mapa-linha-pins','js/app.js?v=20261228-levrota-mapa-linha-pins','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 // Rede primeiro, sem cache HTTP: versao nova nunca mistura HTML novo com
