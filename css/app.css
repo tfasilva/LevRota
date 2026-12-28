@@ -664,6 +664,11 @@ body.escuro .mapa-chip[data-filtro-mapa="todas"].ativa{background:#0b7a55;color:
 .painel-valores{border:1px dashed var(--borda);border-radius:14px;padding:12px 14px;margin-top:8px;background:var(--bg)}
 .painel-valores p{margin:4px 0;line-height:1.5}
 .bloqueio-acoes{justify-content:center}.bloqueio-acoes .btn{flex:1}
+.whatsapp-administrador{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;background:#128c4b;border-color:#128c4b;color:#fff;font-weight:800;text-decoration:none}
+.whatsapp-administrador:hover,.whatsapp-administrador:focus-visible{background:#0e7a40;border-color:#0e7a40;color:#fff}
+body.escuro .whatsapp-administrador{background:#1faa59;border-color:#1faa59;color:#fff}
+.historico-pagamentos{margin-top:8px;text-align:left}.historico-pagamentos summary{cursor:pointer;font-weight:700}
+.historico-pagamentos ul{margin:8px 0 0;padding-left:20px;line-height:1.6}
 
 /* Folha da parada por cima do mapa (28/12 18:02): abre pela metade ate a
    borda de baixo, puxar para cima expande os detalhes, puxar para baixo

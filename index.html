@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-baloes-certos">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-teste-pago">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -40,7 +40,8 @@
       <button id="btnValoresLogin" class="btn" type="button" aria-expanded="false" aria-controls="painelValoresLogin">💰 Valores</button>
       <button id="btnSairFirebase" class="btn oculto" type="button">Sair</button>
     </div>
-    <div id="painelValoresLogin" class="painel-valores oculto"><p><strong>💳 Mensalidade:</strong> R$ 29,90/mês por motorista</p><p>Sem limite de paradas. A conta nasce aguardando liberação do administrador após o pagamento.</p></div>
+    <a id="linkWhatsAppAdministrador" class="btn whatsapp-administrador oculto" target="_blank" rel="noopener" href="#">💬 Falar com o administrador no WhatsApp: (67) 99254-4080</a>
+    <div id="painelValoresLogin" class="painel-valores oculto"><p><strong>💳 Mensalidade:</strong> R$ 29,90/mês por motorista</p><p>Sem limite de paradas. A conta nasce em análise: o administrador pode habilitar um teste de 3 dias e, depois, o acesso continua só com o pagamento em dia.</p></div>
     <small id="bloqueioAviso">Acesso controlado neste aparelho. Só o administrador cria, edita, exclui, exporta e importa usuários.</small>
   </div>
 </section>
@@ -174,9 +175,10 @@
     </div>
     <div class="mapa-legenda" id="filtroUsuarios">
       <button class="mapa-chip ativa" data-filtro-usuario="todos">👥 Todos</button>
-      <button class="mapa-chip" data-filtro-usuario="aguardando">⏳ Aguardando</button>
-      <button class="mapa-chip" data-filtro-usuario="liberados">✅ Liberados</button>
-      <button class="mapa-chip" data-filtro-usuario="vencidas">💳 Vencidas</button>
+      <button class="mapa-chip" data-filtro-usuario="analise">⏳ Em análise</button>
+      <button class="mapa-chip" data-filtro-usuario="teste">🧪 Teste</button>
+      <button class="mapa-chip" data-filtro-usuario="pago">✅ Pagos</button>
+      <button class="mapa-chip" data-filtro-usuario="vencidas">💳 Aguardando pagamento</button>
       <button class="mapa-chip" data-filtro-usuario="administradores">🛠️ Administradores</button>
     </div>
   </div>
@@ -389,10 +391,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-baloes-certos"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-baloes-certos"></script>
-<script src="js/rota-core.js?v=20261228-levrota-baloes-certos"></script>
-<script src="js/mapa.js?v=20261228-levrota-baloes-certos"></script>
-<script src="js/app.js?v=20261228-levrota-baloes-certos"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-teste-pago"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-teste-pago"></script>
+<script src="js/rota-core.js?v=20261228-levrota-teste-pago"></script>
+<script src="js/mapa.js?v=20261228-levrota-teste-pago"></script>
+<script src="js/app.js?v=20261228-levrota-teste-pago"></script>
 </body>
 </html>

@@ -2,8 +2,12 @@
 
 Planejador de rotas de entrega próprio, feito para o celular, sem limite de paradas.
 **Mensalidade de R$ 29,90/mês por motorista** (administrador isento), vendida para outros
-motoristas: cadastro nasce aguardando liberação e o administrador libera/renova +30 dias
-ao receber o pagamento (Pix manual, sem gateway); mensalidade vencida não entra.
+motoristas: cadastro nasce **em análise** — na tela de análise aparece o contato de
+WhatsApp do administrador clicável, já com os dados da pessoa na mensagem; o
+administrador pode habilitar um **teste de 3 dias** e, depois, o acesso continua só
+com o status **pago**: ao receber o pagamento (Pix manual, sem gateway), ele vira
+pago e a contagem de **30 dias começa no dia da alteração**; vencido, bloqueia até
+pagar e virar pago de novo, com **histórico de pagamentos** por usuário.
 Aplicativo web instalável (PWA): abre pelo navegador, adiciona à tela inicial e funciona offline
 depois da primeira abertura. Os dados ficam só no aparelho (navegador), com backup em JSON.
 
@@ -147,10 +151,9 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   sem piscar a página de login) e
   perfil no Firestore, banco nomeado **`levbase`** (`usuarios/{uid}`; o
   LevRota abre esse banco pelo `databaseId` da configuração — sem o nome, o
-  SDK abriria o banco `(default)`, onde as regras não estão). Cadastro novo nasce **aguardando
-  liberação**; só administrador liberado tem a **gestão completa** no
-  gerenciador: resumo (usuários/aguardando/liberados/administradores), busca,
-  filtros, aguardando primeiro, liberar, bloquear (corta de longe), trocar
+  SDK abriria o banco `(default)`, onde as regras não estão). Cadastro novo nasce **em análise**; só administrador liberado tem a **gestão completa** no
+  gerenciador: resumo (usuários/em análise/em teste/pagos/aguardando pagamento/administradores), busca,
+  filtros, em análise primeiro, habilitar teste, virar pago, bloquear (corta de longe), trocar
   papel, corrigir o nome, enviar redefinição de senha e excluir o perfil
   (sem bloquear/excluir/mudar o próprio papel), **encerrar a sessão** de
   quem está logado e mudar a **quantidade de logins simultâneos** de cada
@@ -171,18 +174,26 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   nas regras do Firestore e no Authentication. Se um dia a configuração
   for removida, volta a valer o controle local anterior (administrador com
   senha neste aparelho, hash com sal PBKDF2, exportar/importar usuário).
-- **Gerenciador de usuários e mensalidade (R$ 29,90/mês)**: com Firebase, o
-  administrador vê resumo (usuários/aguardando/assinaturas ativas/vencidas/
-  receita mensal/administradores), busca e filtros (inclusive **💳 Vencidas**),
-  e por usuário: **💳 Liberar +30 dias** / **💳 Renovar +30 dias** (renovar
-  antes de vencer soma a partir do vencimento), **📅 Vencimento** para ajustar
-  a data, bloquear, trocar papel, nome, senha, limite de logins e excluir.
-  O vencimento fica em `usuarios/{uid}.assinaturaAte` (valor e data da
-  atualização junto); só o administrador grava — ninguém se renova sozinho.
-  Motorista vencido cai na tela **💳 Mensalidade vencida** com a data e o
-  valor; administrador é isento; perfil antigo liberado sem vencimento
-  continua entrando até o administrador definir/renovar. Pagamento é manual
-  (Pix combinado fora do app) — não há gateway/cobrança automática. Sem
+- **Gerenciador de usuários, teste e mensalidade (R$ 29,90/mês)**: com
+  Firebase, o administrador vê resumo (usuários/em análise/em teste/pagos/
+  aguardando pagamento/receita mensal/administradores), busca e filtros
+  (⏳ Em análise, 🧪 Teste, ✅ Pagos, 💳 Aguardando pagamento), e por
+  usuário: **🧪 Habilitar teste de 3 dias** (uma vez, a partir da análise),
+  **✅ Virar pago · +30 dias** (a contagem começa no dia em que ele altera
+  para pago), **📅 Vencimento** para ajustar a data, bloquear, trocar
+  papel, nome, senha, limite de logins e excluir. Status, teste, dia em
+  que virou pago e vencimento ficam em `usuarios/{uid}`
+  (`statusPagamento`, `testeAte`, `pagoEm`, `assinaturaAte`) e cada
+  pagamento entra em `historicoPagamentos` (dia/mês em que virou pago,
+  válido até e valor), visível no card do usuário para controle dos
+  pagamentos anteriores; só o administrador grava — ninguém se dá teste
+  nem vira pago sozinho. Acabou o teste ou venceu a mensalidade, o
+  motorista cai na tela de bloqueio com o **WhatsApp do administrador
+  clicável** (mensagem pronta com nome, e-mail e status dele) para
+  adquirir/renovar; pagando, o administrador vira pago de novo.
+  Administrador é isento; perfil antigo liberado sem vencimento continua
+  entrando até o administrador virar pago. Pagamento é manual (Pix
+  combinado fora do app) — não há gateway/cobrança automática. Sem
   Firebase, cria/edita/redefine senha/exclui/exporta/importa neste aparelho.
 
 ## Ligar o Firebase (uma vez, no console)
@@ -191,8 +202,8 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
    com o usuário do dono criado.
 2. **Firestore Database** → banco nomeado **`levbase`** já criado. As
    regras de `firestore.rules` foram publicadas nele em 28/12/2026, mas
-   **precisam ser republicadas** com a parte da sessão única
-   (`sessoes/{uid}__{sessaoId}` e `limiteSessoes`): Firestore → banco `levbase` → Regras → colar o
+   **precisam ser republicadas** com as partes da sessão única, do teste de 3 dias e do pagamento
+   (`sessoes/{uid}__{sessaoId}`, `limiteSessoes`, `statusPagamento`, `testeAte`, `pagoEm` e `historicoPagamentos`): Firestore → banco `levbase` → Regras → colar o
    `firestore.rules` atual → Publicar (ou
    `firebase deploy --only firestore:rules`, que o `firebase.json` aponta
    para o `levbase`). Sem republicar, o login não abre e mostra o motivo.
