@@ -68,3 +68,9 @@ teste('paginas do menu agrupadas, com descricao e contadores ao vivo',()=>{
  assert(app.includes("badge('pendentes'")&&app.includes("badge('partida'"));
  assert(css.includes('.menu-badge{')&&css.includes('.menu-grupo{'));
 });
+
+teste('tocar no item da rota abre o mapa na ficha da parada',()=>{
+ assert(app.includes('li.dataset.paradaId=p.id'));
+ assert(app.includes("closest('[data-parada-id]')"));
+ assert(app.includes('MapaRota.selecionar(item.dataset.paradaId)'));
+});

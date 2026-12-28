@@ -410,3 +410,5 @@ body.escuro .menu-badge{background:#173a2d;color:#7fe3bb}
 .usuarios-cards{grid-template-columns:repeat(4,1fr)}
 .usuarios-busca input{flex:1}
 @media(max-width:640px){.usuarios-cards{grid-template-columns:repeat(2,1fr)}}
+.parada{cursor:pointer}
+.parada:active{border-color:var(--marca)}

@@ -213,7 +213,7 @@ function renderLista(r){
     const legRotulo=gi===0&&temPonto(estado.partida)?'da partida':'da anterior';
     const selo=p.status==='entregue'?'<span class="selo ok">✅ Entregue</span>':p.status==='falhou'?'<span class="selo erro">✕ Não entregue</span>':'<span class="selo pend">⏳ Pendente</span>';
     const prio=['🔴 Alta','🟡 Normal','🟢 Baixa'][p.priority??1];
-    const li=document.createElement('li');li.className='parada '+p.status;
+    const li=document.createElement('li');li.className='parada '+p.status;li.dataset.paradaId=p.id;li.title='Toque para ver no mapa';
     const links=linksParada(p);
     li.innerHTML=`<div class="cab"><div class="num" title="Posição na rota">${i+1}</div><div>
       <div class="end">${esc(p.enderecoBase||p.address)}</div>${(p.bairro||p.cidade||p.cep)?'<div class="meta">'+esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))+'</div>':''}
@@ -381,7 +381,14 @@ $('btnCompartilhar').onclick=()=>{
 };
 
 $('listaParadas').onclick=e=>{
-  const btn=e.target.closest('[data-acao]');if(!btn)return;
+  const btn=e.target.closest('[data-acao]');
+  if(!btn){
+    // Tocar no item da rota (ex.: o número 1) abre o mapa já na ficha dela.
+    if(e.target.closest('a,input,label,select,textarea'))return;
+    const item=e.target.closest('[data-parada-id]');if(!item)return;
+    if(window.MapaRota){MapaRota.abrirTelaCheia();MapaRota.selecionar(item.dataset.paradaId);}
+    return;
+  }
   const i=estado.paradas.findIndex(p=>p.id===btn.dataset.id);if(i<0)return;
   const p=estado.paradas[i],acao=btn.dataset.acao;
   if(acao==='carregado'){p.carregado=!p.carregado;}

@@ -71,7 +71,8 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   card **Rota de hoje** com estado e progresso, ações grandes **📋 Importar
   lista** (Excel/CSV/ODS ou colar), **＋ Nova rota** e adicionar manualmente,
   card **▶️ Próxima parada** logo abaixo (endereço, pacotes, km, chegada e
-  **Navegar / Entreguei / Mapa / Não deu** em um toque, sem caçar na lista),
+  **Navegar / Entreguei / Mapa / Não deu** em um toque, sem caçar na lista;
+  tocar em qualquer item da lista de paradas abre o mapa já na ficha dele),
   4 cards essenciais coloridos (paradas, faltam, km que falta, chegada),
   **✨ Otimizar rota**, **🗺️ Mostrar no mapa** e a lista de paradas do dia.
   O resumo completo fica no Dashboard.
