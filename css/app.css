@@ -83,7 +83,6 @@ footer{text-align:center;color:var(--muted);padding:10px}
 .mapa-caixa{position:relative;height:380px;border-radius:16px;overflow:hidden;background:#dfe8e2;
   border:1px solid var(--borda);touch-action:none;cursor:grab}
 .mapa-caixa:active{cursor:grabbing}
-body.escuro .mapa-caixa{background:#16211c}
 .mapa-vazio{position:absolute;inset:auto 14px 44%;z-index:15;text-align:center;color:var(--muted);
   background:var(--card);border:1px dashed var(--borda);border-radius:14px;padding:14px;margin:0}
 .mapa-controles{position:absolute;right:10px;top:10px;z-index:45;display:grid;gap:6px}
@@ -617,12 +616,12 @@ body.escuro .mapa-chip[data-filtro-mapa="falhou"]{background:#3d1a1a;color:#ff9d
    proxima parada embaixo. Base clara no modelo do Google Maps (OpenStreetMap
    Voyager) nos dois temas, controles brancos e linha azul; o manuseio
    fluido (inercia, pinca, camera suave) continua por baixo. */
-body.escuro body.escuro .mapa-caixa{background:#e8eaed}
+body.escuro .mapa-caixa{background:#e8eaed} /* base clara nos dois temas: sem faixa preta ao mexer */
 .mapa-caixa{background:#e8eaed}
 /* Superficie unica: um canvas so desenha blocos, linha pelas ruas e
    pins na mesma passada e projecao (refeito 28/12 17:44). O gesto move
    o canvas inteiro; origem 0 0: a pinca escala em torno do meio dos dedos. */
-#mapaCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;transform-origin:0 0;will-change:transform}
+#mapaCanvas{position:absolute;display:block;transform-origin:0 0;will-change:transform;background:#e8eaed} /* tamanho/posicao com margem: JS (overscan) */
 .mapa-controles button{background:#fff;color:#3c4043;border-color:rgba(0,0,0,.08);
  box-shadow:0 1px 6px rgba(60,64,67,.35)}
 .mapa-ampliar{background:#fff;color:#3c4043;border-color:rgba(0,0,0,.08);
@@ -651,3 +650,21 @@ body.escuro .mapa-chip[data-filtro-mapa="todas"].ativa{background:#0b7a55;color:
 .painel-valores{border:1px dashed var(--borda);border-radius:14px;padding:12px 14px;margin-top:8px;background:var(--bg)}
 .painel-valores p{margin:4px 0;line-height:1.5}
 .bloqueio-acoes{justify-content:center}.bloqueio-acoes .btn{flex:1}
+
+/* Folha da parada por cima do mapa (28/12 18:02): abre pela metade ate a
+   borda de baixo, puxar para cima expande os detalhes, puxar para baixo
+   oculta; botao e setinha para baixo, nao X. */
+.mapa-painel{scroll-margin-top:8px}
+.mapa-card{height:min(92dvh,820px);max-height:min(92dvh,820px);display:flex;flex-direction:column;
+ overflow:hidden;animation:none;transition:transform .3s cubic-bezier(.32,.72,.24,1)}
+.mapa-card.meia{transform:translate(-50%,48%)}
+.mapa-card.expandida{transform:translate(-50%,0)}
+.mapa-card.fechando{transform:translate(-50%,105%)}
+.mapa-card.arrastando{transition:none}
+.ficha-puxar{flex:none;padding:4px 0 10px;margin:-4px 0 2px;cursor:grab;touch-action:none}
+.ficha-puxar:active{cursor:grabbing}
+.ficha-puxar .ficha-alca{margin:2px auto 0;width:64px;height:6px}
+.ficha-conteudo{overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;
+ padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+.mapa-card-fechar{font-size:1.5rem;line-height:1;padding-bottom:6px}
+@media(prefers-reduced-motion:reduce){.mapa-card{transition:none}}

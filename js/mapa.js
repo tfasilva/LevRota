@@ -112,8 +112,51 @@
       return pts;
     });
   }
+  // Margem desenhada alem da caixa (overscan): arrastar/pincar move o
+  // canvas por transform e revela a area vizinha — sem margem, aparecia
+  // faixa vazia/preta carregando (print 28/12 17:57). Com margem, o que
+  // aparece ja esta desenhado e os blocos ao redor ja foram pedidos.
+  function margemDesenho(largura,altura){
+    return Math.round(Math.max(256,Math.min(512,Math.max(largura,altura)*0.6)));
+  }
+  // Bloco pai (zoom menor) que cobre este bloco: enquanto o bloco do
+  // zoom atual carrega, desenha o pedaco do pai ja em cache em vez de
+  // deixar buraco no mapa.
+  function blocoPai(tx,ty,nivel){
+    const f=Math.pow(2,nivel),sub=TILE/f;
+    return {tx:Math.floor(tx/f),ty:Math.floor(ty/f),
+      sx:(tx%f)*sub,sy:(ty%f)*sub,sub};
+  }
+  // Lado da rua onde o numero bate (pedido 28/12 17:58): comparando o
+  // ponto da parada com o sentido da rota na rua, diz se a casa fica do
+  // lado esquerdo ou direito de quem vem dirigindo a rota.
+  function ladoDaRua(ponto,a,b){
+    const kx=Math.cos(ponto.lat*Math.PI/180);
+    const dx=(b.lng-a.lng)*kx,dy=b.lat-a.lat;
+    const px=(ponto.lng-a.lng)*kx,py=ponto.lat-a.lat;
+    const cruz=dx*py-dy*px;
+    const comp=Math.hypot(dx,dy);
+    if(!comp||Math.abs(cruz)/comp<1e-7)return 'sobre';
+    return cruz>0?'esquerdo':'direito';
+  }
+  // Ponto mais perto num segmento de tela + lado (para encostar o balao
+  // no lado certo da rua, sem sair do endereco).
+  function pertoDoSegmento(p,a,b){
+    const dx=b.x-a.x,dy=b.y-a.y;
+    const comp2=dx*dx+dy*dy;
+    const t=comp2?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/comp2)):0;
+    const q={x:a.x+dx*t,y:a.y+dy*t};
+    const dist=Math.hypot(p.x-q.x,p.y-q.y);
+    const comp=Math.sqrt(comp2)||1;
+    // Perpendicular apontando para o lado do ponto; ponto sobre a linha
+    // usa a esquerda do sentido da rota como referencia visual.
+    let nx=-dy/comp,ny=dx/comp;
+    if((p.x-q.x)*nx+(p.y-q.y)*ny<0){nx=-nx;ny=-ny;}
+    return {q,dist,nx,ny};
+  }
   const api={projetar,desprojetar,zoomParaCaber,interpolarCamera,centroValido,
-    pontoTela,dividirTrechos,assinaturaPontos,urlRotaOsrm,pernasDaRespostaOsrm};
+    pontoTela,dividirTrechos,assinaturaPontos,urlRotaOsrm,pernasDaRespostaOsrm,
+    margemDesenho,blocoPai,ladoDaRua,pertoDoSegmento};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   global.MapaRotaCore=api;
 
@@ -123,6 +166,7 @@
 
   let estado=null, centro=null, zoom=14, jaEnquadrou=false;
   let filtroMapa='todas', selecionadaId=null, posicaoGps=null;
+  let fichaExpandida=false, fichaAbertaId=null;
   // Sem movimentação do usuário, o mapa fica enquadrado na rota geral.
   // Arrastou/pinçou/zoom: destrava e preserva a vista dele (não volta sozinho).
   let movimentouMapa=false, chaveRotaAtual='';
@@ -130,6 +174,7 @@
   // Fluidez: arrastar/pinçar só move as camadas por transform (GPU), sem
   // redesenhar blocos/pins a cada movimento; o redesenho é um só, ao soltar.
   let deslocamento={x:0,y:0}, escalaPinca=1, centroPinca=null, quadroPendente=false;
+  let margemCanvas=0; // overscan do ultimo desenho (px alem da caixa)
   const tilesCache=new Map();const falhasTile=new Map();
   // Geometria pelas ruas da rota atual e posições dos pins no último
   // desenho (o toque usa exatamente onde o pin foi desenhado).
@@ -284,24 +329,34 @@
     // da linha e sobre a rua do bloco (refeito 28/12 17:44).
     const canvas=$('mapaCanvas');if(!canvas)return;
     const dpr=Math.min(2,window.devicePixelRatio||1);
-    const larguraPx=Math.round(r.width*dpr),alturaPx=Math.round(r.height*dpr);
+    // Overscan: o canvas e maior que a caixa e ja nasce com o entorno
+    // desenhado. Arrastar/pincar (transform) revela mapa de verdade, nao
+    // faixa preta/vazia esperando bloco carregar (print 28/12 17:57).
+    const margem=margemDesenho(r.width,r.height);margemCanvas=margem;
+    canvas.style.left=-margem+'px';canvas.style.top=-margem+'px';
+    canvas.style.width=(r.width+2*margem)+'px';
+    canvas.style.height=(r.height+2*margem)+'px';
+    const larguraPx=Math.round((r.width+2*margem)*dpr);
+    const alturaPx=Math.round((r.height+2*margem)*dpr);
     if(canvas.width!==larguraPx||canvas.height!==alturaPx){
       canvas.width=larguraPx;canvas.height=alturaPx;}
     const ctx=canvas.getContext('2d');
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.fillStyle='#e8eaed';ctx.fillRect(0,0,r.width,r.height);
+    // Origem nas coordenadas da caixa: pontoTela/pins nao mudam.
+    ctx.setTransform(dpr,0,0,dpr,margem*dpr,margem*dpr);
+    ctx.fillStyle='#e8eaed';
+    ctx.fillRect(-margem,-margem,r.width+2*margem,r.height+2*margem);
     const c=projetar(centro.lat,centro.lng,zoom);
     const x0=c.x-r.width/2,y0=c.y-r.height/2;
     // --- blocos das ruas (OpenStreetMap, sem chave) ---
+    // Faixa cobre a caixa + margem: os blocos vizinhos sao pedidos antes
+    // de o dedo chegar neles (pre-carregamento ao redor da vista).
     const zoomTile=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.round(zoom)));
     const tamTile=TILE*Math.pow(2,zoom-zoomTile);
-    const tx0=Math.floor(x0/tamTile)-1,tx1=Math.floor((x0+r.width)/tamTile)+1;
-    const ty0=Math.floor(y0/tamTile)-1,ty1=Math.floor((y0+r.height)/tamTile)+1;
+    const tx0=Math.floor((x0-margem)/tamTile),tx1=Math.floor((x0+r.width+margem)/tamTile);
+    const ty0=Math.floor((y0-margem)/tamTile),ty1=Math.floor((y0+r.height+margem)/tamTile);
     const maxTile=Math.pow(2,zoomTile);
-    for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++){
-      if(ty<0||ty>=maxTile)continue;
-      const txNorm=((tx%maxTile)+maxTile)%maxTile;
-      const chave=zoomTile+'/'+txNorm+'/'+ty;
+    const pedirBloco=(z,bx,by)=>{
+      const chave=z+'/'+bx+'/'+by;
       let img=tilesCache.get(chave);
       if(!img){
         img=new Image();img.alt='';img.decoding='async';
@@ -309,13 +364,32 @@
         img.onerror=()=>{tilesCache.delete(chave);
           const n=(falhasTile.get(chave)||0)+1;falhasTile.set(chave,n);
           if(n<=3)setTimeout(desenhar,700*n);};
-        img.src='https://tile.openstreetmap.org/'+zoomTile+'/'+txNorm+'/'+ty+'.png';
+        img.src='https://tile.openstreetmap.org/'+z+'/'+bx+'/'+by+'.png';
         tilesCache.set(chave,img);
       }else{tilesCache.delete(chave);tilesCache.set(chave,img);} // LRU
-      if(img.complete&&img.naturalWidth)
-        ctx.drawImage(img,tx*tamTile-x0,ty*tamTile-y0,tamTile,tamTile);
+      return img;
+    };
+    for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++){
+      if(ty<0||ty>=maxTile)continue;
+      const txNorm=((tx%maxTile)+maxTile)%maxTile;
+      const img=pedirBloco(zoomTile,txNorm,ty);
+      const dx=tx*tamTile-x0,dy=ty*tamTile-y0;
+      if(img.complete&&img.naturalWidth){
+        ctx.drawImage(img,dx,dy,tamTile,tamTile);continue;
+      }
+      // Bloco ainda carregando: desenha o pedaco do bloco pai (zoom
+      // menor) ja em cache — rua borrada por um instante, nunca buraco
+      // preto/vazio. Sem pai em cache, pede o pai para a proxima vez.
+      for(let nivel=1;nivel<=3&&zoomTile-nivel>=ZOOM_MIN;nivel++){
+        const pai=blocoPai(txNorm,ty,nivel);
+        const imgPai=pedirBloco(zoomTile-nivel,pai.tx,pai.ty);
+        if(imgPai.complete&&imgPai.naturalWidth){
+          ctx.drawImage(imgPai,pai.sx,pai.sy,pai.sub,pai.sub,dx,dy,tamTile,tamTile);
+          break;
+        }
+      }
     }
-    while(tilesCache.size>160){
+    while(tilesCache.size>384){
       const chave=tilesCache.keys().next().value;tilesCache.delete(chave);
     }
     // --- linha da rota seguindo as ruas ---
@@ -376,9 +450,38 @@
     const ordemDesenho=paradas.map((p,i)=>({p,i}))
       .filter(({p})=>temPonto(p)&&(filtroMapa==='todas'||p.status===filtroMapa))
       .sort((a,b)=>(a.p.status==='pendente'?1:0)-(b.p.status==='pendente'?1:0));
+    const seqPorParada={};
+    sequencia.forEach((x,idx)=>{if(x.i>=0)seqPorParada[x.i]=idx;});
     ordemDesenho.forEach(({p,i})=>{
       const t=paraTela(p.lat,p.lng,r);
-      if(t.x<-60||t.y<-60||t.x>r.width+60||t.y>r.height+60)return;
+      if(t.x<-margem-60||t.y<-margem-60||t.x>r.width+margem+60||t.y>r.height+margem+60)return;
+      // Balao encostado no lado da rua onde o numero bate: afasta o
+      // balao da linha da rua para o lado do endereco (ponto exato fica
+      // marcado com bolinha e ligacao), para ele ver se e esquerdo ou
+      // direito sem o balao tampar a rua.
+      let balao={x:t.x,y:t.y};
+      const idxSeq=seqPorParada[i];
+      if(idxSeq!=null){
+        let perto=null;
+        [idxSeq-1,idxSeq].forEach(li=>{
+          const pts=pernas[li];if(!pts)return;
+          for(let s=0;s<pts.length-1;s++){
+            const cand=pertoDoSegmento(t,pts[s],pts[s+1]);
+            if(!perto||cand.dist<perto.dist)perto=cand;
+          }
+        });
+        if(perto&&perto.dist<70){
+          const afastar=Math.max(0,17-perto.dist);
+          balao={x:t.x+perto.nx*afastar,y:t.y+perto.ny*afastar};
+          if(afastar>2){
+            ctx.beginPath();ctx.moveTo(t.x,t.y);ctx.lineTo(balao.x,balao.y);
+            ctx.strokeStyle='rgba(60,64,67,.65)';ctx.lineWidth=1.6;ctx.stroke();
+            ctx.beginPath();ctx.arc(t.x,t.y,3.2,0,Math.PI*2);
+            ctx.fillStyle='#fff';ctx.fill();
+            ctx.lineWidth=1.6;ctx.strokeStyle='#3c4043';ctx.stroke();
+          }
+        }
+      }
       const grupo=porPonto[p.lat.toFixed(6)+','+p.lng.toFixed(6)]||[];
       const extras=grupo.filter(v=>v.status==='pendente').length-1;
       const rotulo=p.status==='entregue'?'✓':p.status==='falhou'?'✕'
@@ -386,8 +489,8 @@
       const cor=p.status==='entregue'?'#9aa7a0':p.status==='falhou'?'#c62828':'#0b6e4f';
       const anel=p.id===selecionadaId?'rgba(242,169,0,.55)'
         :(proxima&&p.id===proxima.id&&p.status==='pendente'?'rgba(26,115,232,.30)':null);
-      desenharPin(t.x,t.y,cor,rotulo,anel);
-      pinsNaTela.push({id:p.id,x:t.x,y:t.y-17});
+      desenharPin(balao.x,balao.y,cor,rotulo,anel);
+      pinsNaTela.push({id:p.id,x:balao.x,y:balao.y-17});
     });
     if(posicaoGps){
       const t=paraTela(posicaoGps.lat,posicaoGps.lng,r);
@@ -415,24 +518,58 @@
   function avisarApp(){document.dispatchEvent(new CustomEvent('levrota:atualizar'));}
   // Ficha da parada em folha inferior, limpa e prática: endereço grande,
   // o essencial em chips e linhas, e confirmar em um toque no rodapé.
+  function fecharFicha(){
+    const card=$('mapaCard');
+    selecionadaId=null;fichaAbertaId=null;fichaExpandida=false;
+    const seloProxima=$('mapaProxima');
+    if(seloProxima)seloProxima.classList.toggle('oculto',!proximaPendente());
+    if(card.classList.contains('oculto')){desenhar();return;}
+    // Desce e some, fluido (botao setinha para baixo / puxar para baixo).
+    card.classList.remove('expandida','meia');card.classList.add('fechando');
+    card.style.transform='';
+    setTimeout(()=>{if(!fichaAbertaId){card.classList.add('oculto');
+      card.classList.remove('fechando');}},300);
+    desenhar();
+  }
   function mostrarCard(p){
-    selecionadaId=p?p.id:null;
     const card=$('mapaCard'),seloProxima=$('mapaProxima');
-    if(seloProxima)seloProxima.classList.toggle('oculto',!!p||!proximaPendente());
-    if(!p){card.classList.add('oculto');desenhar();return;}
+    if(!p){fecharFicha();return;}
+    const mesmaFicha=fichaAbertaId===p.id&&!card.classList.contains('oculto');
+    selecionadaId=p.id;fichaAbertaId=p.id;
+    if(!mesmaFicha)fichaExpandida=false;
+    if(seloProxima)seloProxima.classList.add('oculto');
+    // Mapa alinhado no topo da pagina e balao na metade de cima, com a
+    // folha abrindo por cima ate a borda de baixo.
+    const painel=$('mapaPainel');
+    if(painel&&!painel.classList.contains('tela-cheia'))
+      painel.scrollIntoView({behavior:'smooth',block:'start'});
+    if(centro&&temPonto(p)){
+      const caixa=$('mapaCaixa'),r=caixa.getBoundingClientRect();
+      if(r.height>80){
+        // Aproxima na setinha/balao para ver o lado da rua onde ela
+      // fica, com os detalhes na folha embaixo.
+      const zoomPerto=Math.max(zoom,17);
+      const pp=projetar(p.lat,p.lng,zoomPerto);
+        movimentouMapa=true;
+        animarCamera(zoomPerto,desprojetar(pp.x,pp.y+r.height*0.2,zoomPerto),420);
+      }
+    }
     const i=estado.paradas.findIndex(x=>x.id===p.id);
     const cfg=estado.cfg||{};
     const destino=encodeURIComponent((typeof RotaCore!=='undefined'&&RotaCore.enderecoBusca)?RotaCore.enderecoBusca(p,cfg.cidade):(p.address||p.lat+','+p.lng));
     const codigos=(p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[]));
     const ordens=(typeof RotaCore!=='undefined'&&RotaCore.ordensPacote)?RotaCore.ordensPacote(p):[];
+    const lado=ladoParada(p);
     card.innerHTML=`
-      <div class="ficha-alca" aria-hidden="true"></div>
-      <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Fechar">✕</button>
+      <div class="ficha-puxar" id="fichaPuxar" role="button" aria-label="Puxar para ver mais detalhes ou ocultar"><div class="ficha-alca" aria-hidden="true"></div></div>
+      <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Ocultar">⌄</button>
+      <div class="ficha-conteudo">
       <strong class="ficha-end">${esc(p.enderecoBase||p.address)}</strong>
       ${(p.bairro||p.cidade||p.cep)?`<span class="ficha-bairro">${esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))}</span>`:''}
       <div class="ficha-chips">
         <span class="ficha-chip destaque">● ${i+1}/${estado.paradas.length}</span>
         <span class="ficha-chip">${p.status==='entregue'?'✅ Entregue':p.status==='falhou'?'✕ Não entregue':'⏳ Pendente'}</span>
+        ${lado?`<span class="ficha-chip">${lado==='esquerdo'?'⬅️ Lado esquerdo da rua':'➡️ Lado direito da rua'}</span>`:''}
         ${p.window?`<span class="ficha-chip">🕐 ${esc(p.window)}</span>`:''}
         ${ordens.length?`<span class="ficha-chip">📦 Ordem do pacote ${ordens.map(n=>'#'+n).join(', ')}</span>`:''}
         ${codigos.length?`<span class="ficha-chip">🏷️ ${esc(codigos[0])}${codigos.length>1?' +'+(codigos.length-1):''}</span>`:''}
@@ -477,8 +614,13 @@
         ${p.status==='pendente'
           ?'<button class="btn primario ficha-confirmar" id="fichaConfirmar">✅ Confirmar entrega</button>'
           :'<button class="btn primario ficha-confirmar" id="fichaReabrir">↩️ Reabrir parada</button>'}
+      </div>
       </div>`;
-    card.classList.remove('oculto');
+    card.classList.remove('oculto','fechando');
+    card.classList.toggle('expandida',fichaExpandida);
+    card.classList.toggle('meia',!fichaExpandida);
+    card.style.transform='';
+    ligarArrastoFicha(card);
     const atualizar=()=>{avisarApp();mostrarCard(estado.paradas.find(x=>x.id===p.id));};
     $('mapaCardFechar').onclick=()=>mostrarCard(null);
     card.querySelectorAll('.ficha-aba').forEach(aba=>aba.onclick=()=>{
@@ -532,6 +674,59 @@
         el.style.outline='3px solid var(--marca)';setTimeout(()=>el.style.outline='',2500);}
     };
     desenhar();
+  }
+  // Lado da rua da parada no sentido da rota, pela geometria das ruas
+  // (trecho que chega e que sai). Sem geometria, nao chuta.
+  function ladoParada(p){
+    if(!geometriaRuas||!temPonto(p))return null;
+    const sequencia=sequenciaRota();
+    const idx=sequencia.findIndex(x=>x.p===p);
+    if(idx<0)return null;
+    let melhor=null;
+    [idx-1,idx].forEach(li=>{
+      const geo=geometriaRuas.pernas[li];if(!geo)return;
+      for(let s=0;s<geo.length-1;s++){
+        const a=geo[s],b=geo[s+1];
+        const kx=Math.cos(p.lat*Math.PI/180);
+        const dx=(b.lng-a.lng)*kx,dy=b.lat-a.lat;
+        const comp2=dx*dx+dy*dy;if(!comp2)continue;
+        const t=Math.max(0,Math.min(1,(((p.lng-a.lng)*kx)*dx+(p.lat-a.lat)*dy)/comp2));
+        const q={lat:a.lat+dy*t,lng:a.lng+(b.lng-a.lng)*t};
+        const dist=Math.hypot((p.lat-q.lat)*111.32,(p.lng-q.lng)*102);
+        if(!melhor||dist<melhor.dist)melhor={dist,lado:ladoDaRua(p,a,b)};
+      }
+    });
+    return melhor&&melhor.lado!=='sobre'?melhor.lado:null;
+  }
+  // Folha por cima do mapa: abre pela metade, puxar para cima expande
+  // (detalhes de baixo), puxar para baixo volta a metade ou oculta.
+  function ligarArrastoFicha(card){
+    const puxar=$('fichaPuxar');if(!puxar)return;
+    let inicioY=null,inicioTrans=0,ultimoY=0,ultimoT=0,vel=0;
+    const base=()=>fichaExpandida?0:card.offsetHeight*0.48;
+    puxar.onpointerdown=e=>{
+      inicioY=ultimoY=e.clientY;ultimoT=performance.now();vel=0;
+      inicioTrans=base();card.classList.add('arrastando');
+      try{puxar.setPointerCapture(e.pointerId);}catch(_){}
+    };
+    puxar.onpointermove=e=>{
+      if(inicioY==null)return;
+      const agora=performance.now(),dt=Math.max(1,agora-ultimoT);
+      vel=vel*.6+((e.clientY-ultimoY)/dt)*.4;ultimoY=e.clientY;ultimoT=agora;
+      const trans=Math.max(0,Math.min(card.offsetHeight,inicioTrans+e.clientY-inicioY));
+      card.style.transform=`translate(-50%,${trans}px)`;
+    };
+    const soltar=e=>{
+      if(inicioY==null)return;
+      const trans=Math.max(0,Math.min(card.offsetHeight,inicioTrans+e.clientY-inicioY));
+      inicioY=null;card.classList.remove('arrastando');card.style.transform='';
+      const h=card.offsetHeight;
+      if(trans>h*0.72||(vel>0.9&&trans>h*0.3)){fecharFicha();return;}
+      fichaExpandida=trans<h*0.24||vel<-0.5;
+      card.classList.toggle('expandida',fichaExpandida);
+      card.classList.toggle('meia',!fichaExpandida);
+    };
+    puxar.onpointerup=soltar;puxar.onpointercancel=soltar;
   }
   function proximaPendente(){
     return estado?estado.paradas.find(p=>p.status==='pendente'&&temPonto(p)):null;
@@ -610,8 +805,11 @@
       // Quadro agendado antes de soltar/limpar nao reaplica o gesto
       // velho sobre o desenho novo.
       if(geracao!==geracaoTransform)return;
+      // Canvas comeca -margemCanvas fora da caixa: o centro da pinca
+      // (coordenadas da caixa) entra somado da margem, senao a escala
+      // gira em torno do ponto errado e o mapa pula ao pincar.
       const t=centroPinca
-        ?`translate3d(${deslocamento.x}px,${deslocamento.y}px,0) translate(${centroPinca.x}px,${centroPinca.y}px) scale(${escalaPinca}) translate(${-centroPinca.x}px,${-centroPinca.y}px)`
+        ?`translate3d(${deslocamento.x}px,${deslocamento.y}px,0) translate(${centroPinca.x+margemCanvas}px,${centroPinca.y+margemCanvas}px) scale(${escalaPinca}) translate(${-(centroPinca.x+margemCanvas)}px,${-(centroPinca.y+margemCanvas)}px)`
         :`translate3d(${deslocamento.x}px,${deslocamento.y}px,0)`;
       const canvas=$('mapaCanvas');if(canvas)canvas.style.transform=t;
     });
