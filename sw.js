@@ -1,6 +1,14 @@
-const CACHE='levrota-20261228-mapa-google';
-const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-mapa-google','js/firebase-config.js?v=20261228-levrota-mapa-google','js/firebase-acesso.js?v=20261228-levrota-mapa-google','js/rota-core.js?v=20261228-levrota-mapa-google','js/mapa.js?v=20261228-levrota-mapa-google','js/app.js?v=20261228-levrota-mapa-google','manifest.webmanifest','icon.svg'];
+const CACHE='levrota-20261228-mapa-sem-bug';
+const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-mapa-sem-bug','js/firebase-config.js?v=20261228-levrota-mapa-sem-bug','js/firebase-acesso.js?v=20261228-levrota-mapa-sem-bug','js/rota-core.js?v=20261228-levrota-mapa-sem-bug','js/mapa.js?v=20261228-levrota-mapa-sem-bug','js/app.js?v=20261228-levrota-mapa-sem-bug','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('basemaps.cartocdn.com'))return;
- e.respondWith(fetch(e.request).then(r=>{const copia=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copia));return r;}).catch(()=>caches.match(e.request)));});
+// Rede primeiro, sem cache HTTP: versao nova nunca mistura HTML novo com
+// JS/CSS antigos (mapa bugado do print). Cache so como reserva offline.
+self.addEventListener('fetch',e=>{
+ const url=new URL(e.request.url);
+ if(e.request.method!=='GET'||url.origin!==self.location.origin)return;
+ e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{
+  if(r.ok){const copia=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copia));}
+  return r;
+ }).catch(()=>caches.match(e.request,{ignoreSearch:e.request.mode==='navigate'})));
+});
