@@ -80,33 +80,32 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   Maps primeiro), evitar pedágios/balsas no Maps, vibrar ao entregar e manter a
   tela ligada durante a rota.
 - **Página inicial em dois estados**: sem rota para o dia, ela só pede
-  **📋 Importar lista** ou **➕ Inserir manualmente**. Assim que importa, a
-  rota **já nasce otimizada** e a página mostra, nesta ordem: cards no topo
-  (**🛣️ Percurso total km**, **📦 Quantidade total**, **⏳ Quantos faltam** e
-  **⏱️ Tempo estimado total**), botão **🧺 Organização dos pacotes** (com
-  **✨ Otimizar rota** e mapa em tela cheia ao lado), card **▶️ Próxima
-  parada**, o **mapa embutido com a rota formada e otimizada** (enquadrado,
-  pins numerados; tocar num item da lista abre a ficha dele) e embaixo os
-  **cards na ordem otimizada: um card separado para cada pacote** (se a parada
-  tem mais de um, os cards ficam agrupados nela, cada um indicando a **ordem
-  do pacote** e o **ID/código** dele, além da parada na rota e do saco), com
-  endereço e ações da parada. Importar mais, inserir manual e
-  **＋ Nova rota** ficam compactos no topo. O resumo completo fica no
-  Dashboard.
-- **🧺 Organização dos pacotes**: janela própria com **← Sair** para voltar à
-  página inicial. No topo, a seleção da separação (**de 5, 10, 15, 20, 25 ou
-  30 em 30 pacotes**, ou outro número de pacotes por saco); abaixo, a
-  quantidade de sacos. Cada saco **nasce fechado** com o cabeçalho
-  **🧺 Saco 1 / Ordem 1 a 10 | Paradas 1 a 10** (sucessivamente por saco) e
-  o **+** abre os pacotes dentro dele. Quando as **ordens do pacote
-  (Sequence) vêm variadas** no saco — comum depois de otimizar — o saco
-  avisa com as ordens reais, para conferir ordem e ID e **não colocar
-  pacote em saco errado**. Dentro, os pacotes **na ordem da rota
-  otimizada**, cada pacote com seu card (ordem do pacote e ID), com
-  **🚚 Carregar/✅ Carregado** por parada e filtro todos/só pendentes. A
-  parada não divide entre sacos — pacotes do mesmo endereço ficam juntos,
-  então um saco pode fechar um pouco abaixo do limite. Dica de carregamento
-  na tela: começar pelo último saco e deixar o Saco 1 por cima, na frente.
+  **📋 Importar lista** ou **➕ Inserir manualmente** — esses botões só
+  aparecem antes de importar; com a rota do dia importada, importar/editar
+  e adicionar manualmente ficam no menu ☰ (**Editar rota** / **Adicionar
+  manualmente** / **Nova rota**). Assim que importa, a rota **já nasce
+  otimizada**. As **informações de Rota de hoje nascem fechadas** (estado,
+  progresso e cards de percurso/quantidade/faltam/tempo) e o **+** expande.
+  Na frente ficam só **🧺 Organização dos Sacos** e **✨ Otimizar rota**,
+  o card **▶️ Próxima parada**, o **mapa embutido com a rota formada e
+  otimizada** (o botão de **tela cheia fica dentro do card do mapa**) e
+  embaixo os **cards na ordem otimizada: um card separado para cada
+  pacote** (ordem do pacote e ID/código).
+- **🧺 Organização dos Sacos**: janela própria com **← Sair**. A separação
+  é **por parada** (de 5, 10, 15, 20, 25 ou 30 em 30 **paradas**, ou outro
+  número de paradas por saco) — todos os pacotes de cada parada vão juntos
+  no saco dela. Cada saco **nasce fechado** com o cabeçalho **🧺 Saco 1 /
+  Ordem 1 a 10 | Paradas 1 a 10** e o **+** abre os pacotes dentro dele.
+  Ordens do pacote (Sequence) variadas geram alerta para **não colocar
+  pacote em saco errado**. Dentro, pacotes na ordem da rota, com
+  **🚚 Carregar/✅ Carregado** por parada e filtro todos/só pendentes.
+- **Concluir e virada do dia**: rota concluída vai para os **relatórios**
+  (Dashboard, com as paradas) e a página inicial fica livre para uma nova
+  importação. Se a rota começou e não terminou, no outro dia, ao entrar no
+  app, ele pergunta se **continua a rota anterior** (mantém todo o fluxo)
+  ou **devolve os não entregues** — devolvendo, eles fecham como
+  **🏭 Devolvidos Galpão**, a rota vai aos relatórios e a inicial volta
+  para inserir nova rota.
 - **Montar a rota**: passos 1 Importar → 2 Conferir colunas → 3 Otimizar;
   área de upload grande para tocar ou arrastar e soltar o arquivo, formatos
   Excel/CSV/ODS, nome do arquivo escolhido, colar lista recolhível,
@@ -175,7 +174,7 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 1. Abra o endereço do GitHub Pages deste repositório no Chrome do celular.
 2. Menu ⋮ → **Adicionar à tela inicial / Instalar aplicativo**.
 3. Toque no usuário no topo para criar/trocar usuários, se for compartilhar o aparelho.
-4. Defina o ponto de partida (🎯 Meu GPS) e importe as paradas — a rota já nasce otimizada. Toque em **🧺 Organização dos pacotes** para separar os sacos antes de carregar.
+4. Defina o ponto de partida (🎯 Meu GPS) e importe as paradas — a rota já nasce otimizada. Toque em **🧺 Organização dos Sacos** para separar os sacos por parada antes de carregar.
 5. Em cada parada: **Waze/Maps** para navegar e **✅ Entreguei** ao concluir.
 
 ## O que os similares têm e o LevRota não promete

@@ -7,7 +7,7 @@ const app=fs.readFileSync(path.join(raiz,'js/app.js'),'utf8');
 let total=0,passando=0;
 function teste(nome,fn){total++;try{fn();passando++;console.log('ok -',nome);}catch(e){console.error('falhou -',nome,e.message);process.exitCode=1;}}
 teste('primeira pagina objetiva: menu, importar, nova rota, otimizar, mapa e paradas',()=>{
- for(const id of ['btnMenu','btnInicioImportar','btnNovaRota','btnOtimizar','btnMostrarMapa','listaParadas','cardsResumo'])
+ for(const id of ['btnMenu','btnInicioImportar','btnNovaRota','btnOtimizar','btnMapaTelaCheia','listaParadas','cardsResumo'])
   assert(html.includes('id="'+id+'"'),id);
  assert(html.includes('☰'));
  // detalhes nao ficam soltos na primeira pagina: nascem ocultos como vista
@@ -16,7 +16,7 @@ teste('primeira pagina objetiva: menu, importar, nova rota, otimizar, mapa e par
 });
 teste('menu lateral tem dashboard/relatorios, configuracoes e demais detalhes',()=>{
  for(const trecho of ['menuLateral','menuFundo','btnFecharMenu','Dashboard e relatórios','Configurações',
-  'Adicionar / importar paradas','Ponto de partida e GPS','Mostrar no mapa','Ações da rota',
+  'Editar rota','Adicionar manualmente','Ponto de partida e GPS','Mostrar no mapa','Ações da rota',
   'Gerenciador de usuários','Bloquear agora','btnInicioAjustes','btnTema','btnInstalar'])
   assert(html.includes(trecho),trecho);
 });
@@ -113,9 +113,9 @@ teste('sem rota so importar/manual; com rota cards no topo',()=>{
 
 teste('organizacao dos pacotes: janela, separacao, sacos e sair',()=>{
  for(const id of ['btnOrganizacao','organizacaoPacotes','btnSairOrganizacao','separacaoSacos',
-   'pacotesPorSaco','listaSacos','organizacaoResumo','btnSairOrganizacaoFim'])
+   'paradasPorSaco','listaSacos','organizacaoResumo','btnSairOrganizacaoFim'])
   assert(html.includes('id="'+id+'"'),id);
- for(const trecho of ['De 10 em 10 pacotes','Voltar à página inicial','último saco',
+ for(const trecho of ['De 10 em 10 paradas','Voltar à página inicial','último saco',
    'function abrirOrganizacao','function fecharOrganizacao','function renderOrganizacao',
    'RotaCore.organizarSacos','data-saco-carregado','🧺 Saco '])
   assert((html+app).includes(trecho),trecho);
@@ -142,4 +142,31 @@ teste('card separado para cada pacote, com ordem e ID',()=>{
    'Ordem do pacote','ID / código','pacotes nesta parada — um card para cada pacote',
    'Sem código na lista','saco-pacote-card'])
   assert((app+css).includes(trecho),trecho);
+});
+
+teste('inicial limpa: rota de hoje fechada, importar/manual so antes, mapa no card',()=>{
+ for(const id of ['btnAlternarRotaHoje','rotaHojeDetalhes','viradaDia',
+   'btnContinuarRotaAnterior','btnDevolverGalpao'])
+  assert(html.includes('id="'+id+'"'),id);
+ assert(html.includes('id="rotaHojeDetalhes" class="rota-hoje-detalhes" hidden'),'info nasce fechada');
+ assert(html.includes('aria-expanded="false"'),'botao + recolhido');
+ assert(html.includes('🧺 Organização dos Sacos</button>'),'so o nome no botao');
+ assert(html.includes('✨ Otimizar rota</button>'),'otimizar so o nome');
+ assert(!html.includes('btnMostrarMapa'),'sem mapa em tela cheia no topo');
+ assert(html.indexOf('btnMapaTelaCheia')>html.indexOf('id="mapaPainel"'),'tela cheia dentro do card do mapa');
+ assert(html.includes('inicio-botoes so-sem-rota'),'importar/manual so sem rota');
+ assert(css.includes('body.tem-rota .so-sem-rota{display:none!important}'));
+ for(const trecho of ["data-acao=\"editar-rota\"","data-acao=\"adicionar-manual\"",
+   'Editar rota','Adicionar manualmente'])
+  assert(html.includes(trecho),trecho);
+ assert(html.indexOf('id="btnNovaRota"')>html.indexOf('id="menuLateral"'),'nova rota no menu');
+});
+
+teste('virada do dia: concluida vai aos relatorios, pendente pergunta continuar/devolver',()=>{
+ for(const trecho of ['function verificarViradaDia','function arquivarRotaAtual',
+   'Devolvidos Galpão','Continuar a rota anterior','btnDevolverGalpao',
+   'Encerrar rota e liberar nova importação','Relatórios de rotas anteriores',
+   'viradaPerguntadaEm','setTimeout(verificarViradaDia,60)'])
+  assert((html+app).includes(trecho),trecho);
+ assert(css.includes('.virada-dia{'));
 });

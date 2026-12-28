@@ -364,17 +364,16 @@ function agruparParadas(paradas){
  }
  return saida;
 }
-// Organização dos pacotes em sacos, na ordem da rota (já otimizada):
-// separa de N em N pacotes (ex.: 10 em 10). A parada NÃO divide entre
-// sacos — os pacotes do mesmo endereço ficam juntos, então um saco pode
-// fechar um pouco abaixo do limite (ou passar, se uma parada sozinha já
-// tem mais pacotes que o limite). Não muda a ordem nem as paradas.
+// Organização dos sacos POR PARADA, na ordem da rota (já otimizada):
+// separa de N em N paradas (ex.: 10 em 10 paradas). Todos os pacotes de
+// cada parada vão juntos no saco dela — a quantidade de pacotes por saco
+// varia conforme as paradas. Não muda a ordem nem as paradas.
 function organizarSacos(paradas,porSaco){
  const limite=Math.max(1,Math.min(500,Math.floor(+porSaco)||10));
  const sacos=[];let atual=null,pacoteCorrente=0;
  (paradas||[]).forEach((parada,i)=>{
   const pacotes=Math.max(1,+parada.packages||1);
-  if(!atual||(atual.pacotes>0&&atual.pacotes+pacotes>limite)){
+  if(!atual||atual.itens.length>=limite){
    atual={numero:sacos.length+1,itens:[],pacotes:0,
     posicaoInicial:i+1,posicaoFinal:i+1,
     pacoteInicial:pacoteCorrente+1,pacoteFinal:pacoteCorrente,

@@ -161,22 +161,24 @@ t('zip com descritor de dados: entradas pelo diretório central',()=>{
   assert.strictEqual(e[0].tamComp,dados.length);
   assert.strictEqual(Buffer.from(buf.slice(e[0].inicio,e[0].inicio+e[0].tamComp)).toString(),'CONTEUDO-DA-ABA');});
 
-t('organizacao em sacos: 10 em 10, parada nao divide, ordem preservada',()=>{
+t('organizacao em sacos POR PARADA: 10 em 10 paradas, ordem preservada',()=>{
   const paradas=Array.from({length:80},(_,i)=>({id:String(i),packages:i<27?2:1,status:'pendente'}));
   const sacos=R.organizarSacos(paradas,10);
   assert.strictEqual(sacos.reduce((a,x)=>a+x.pacotes,0),107);
-  assert.ok(sacos.every(x=>x.pacotes<=10),'nenhum saco passa de 10');
+  assert.strictEqual(sacos.length,8,'80 paradas de 10 em 10 = 8 sacos');
+  assert.ok(sacos.every(x=>x.itens.length<=10),'nenhum saco passa de 10 paradas');
   assert.deepStrictEqual(sacos.flatMap(x=>x.itens.map(i=>i.posicao)),
     Array.from({length:80},(_,i)=>i+1));
   assert.strictEqual(sacos[0].posicaoInicial,1);
   assert.strictEqual(sacos[sacos.length-1].posicaoFinal,80);
-  const juntos=R.organizarSacos([{packages:4},{packages:4},{packages:4},{packages:1}],10);
-  assert.deepStrictEqual(juntos.map(x=>x.pacotes),[8,5],'mesmo endereco nao divide');
+  const juntos=R.organizarSacos([{packages:4},{packages:4},{packages:4},{packages:1}],2);
+  assert.deepStrictEqual(juntos.map(x=>x.itens.length),[2,2],'separa por parada, nao por pacote');
+  assert.deepStrictEqual(juntos.map(x=>x.pacotes),[8,5],'pacotes de cada parada vao juntos');
   const grande=R.organizarSacos([{packages:12},{packages:1}],10);
-  assert.deepStrictEqual(grande.map(x=>x.pacotes),[12,1],'parada maior que o saco vai sozinha');
+  assert.strictEqual(grande.length,1,'parada com muitos pacotes nao divide o saco');
   assert.strictEqual(sacos[0].pacoteInicial,1);
-  assert.strictEqual(sacos[0].pacoteFinal,10,'Saco 1: Ordem 1 a 10');
-  assert.strictEqual(sacos[1].pacoteInicial,11);
+  assert.strictEqual(sacos[0].posicaoFinal,10,'Saco 1: Paradas 1 a 10');
+  assert.strictEqual(sacos[1].posicaoInicial,11);
   assert.strictEqual(sacos[sacos.length-1].pacoteFinal,107);
   const variados=R.organizarSacos([
    {packages:1,ordemPacote:48},{packages:1,ordemPacote:3},

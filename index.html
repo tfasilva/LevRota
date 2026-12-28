@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-sacos-fechados">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-inicio-dia">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -49,20 +49,20 @@
 
 <section class="inicio-acoes" aria-label="Ações principais">
   <div class="inicio-cab">
-    <div><h2>🚚 Rota de hoje</h2><p id="inicioEstado" class="inicio-estado">Importe a lista do dia ou comece uma rota nova.</p></div>
+    <div><h2>🚚 Rota de hoje</h2></div>
     <span class="inicio-selo-rota">Sem limite de paradas</span>
+    <button id="btnAlternarRotaHoje" class="btn rota-hoje-alternar" aria-expanded="false" aria-controls="rotaHojeDetalhes" aria-label="Expandir informações da rota de hoje">+</button>
   </div>
-  <div class="progresso so-com-rota" aria-hidden="true"><div id="barraProgresso"></div></div>
-  <div class="cards cards-essenciais so-com-rota" id="cardsResumo" aria-label="Resumo da rota: percurso, quantidade, faltam e tempo"></div>
+  <div id="rotaHojeDetalhes" class="rota-hoje-detalhes" hidden>
+    <p id="inicioEstado" class="inicio-estado">Importe a lista do dia ou comece uma rota nova.</p>
+    <div class="progresso so-com-rota" aria-hidden="true"><div id="barraProgresso"></div></div>
+    <div class="cards cards-essenciais so-com-rota" id="cardsResumo" aria-label="Resumo da rota: percurso, quantidade, faltam e tempo"></div>
+  </div>
   <div class="inicio-organizacao so-com-rota">
-    <button id="btnOrganizacao" class="btn primario grande organizacao-btn">
-      <span aria-hidden="true">🧺</span>
-      <span><strong>Organização dos pacotes</strong><small id="organizacaoResumoBotao">Separar em sacos na ordem da rota</small></span>
-    </button>
-    <button id="btnOtimizar" class="btn grande organizacao-secundario"><span aria-hidden="true">✨</span><span><strong>Otimizar rota</strong><small>Melhor ordem, sem voltar à mesma rua</small></span></button>
-    <button id="btnMostrarMapa" class="btn grande organizacao-secundario"><span aria-hidden="true">🗺️</span><span><strong>Mapa em tela cheia</strong><small>Confira os pins antes de sair</small></span></button>
+    <button id="btnOrganizacao" class="btn primario grande organizacao-btn">🧺 Organização dos Sacos</button>
+    <button id="btnOtimizar" class="btn grande organizacao-secundario">✨ Otimizar rota</button>
   </div>
-  <div class="inicio-botoes">
+  <div class="inicio-botoes so-sem-rota">
     <button id="btnInicioImportar" class="btn primario inicio-acao-principal">
       <span class="inicio-acao-icone" aria-hidden="true">📋</span>
       <span><strong>Importar lista</strong><small>Excel, CSV, ODS ou colar</small></span>
@@ -71,31 +71,27 @@
       <span class="inicio-acao-icone" aria-hidden="true">➕</span>
       <span><strong>Inserir manualmente</strong><small>Parada por parada</small></span>
     </button>
-    <button id="btnNovaRota" class="btn inicio-acao-principal inicio-btn-nova so-com-rota">
-      <span class="inicio-acao-icone" aria-hidden="true">＋</span>
-      <span><strong>Nova rota</strong><small>Começar do zero</small></span>
-    </button>
   </div>
 </section>
 
-<section class="organizacao oculto" id="organizacaoPacotes" aria-label="Organização dos pacotes em sacos">
+<section class="organizacao oculto" id="organizacaoPacotes" aria-label="Organização dos Sacos">
   <div class="organizacao-topo">
     <button id="btnSairOrganizacao" class="btn organizacao-sair">← Sair</button>
-    <div><h2>🧺 Organização dos pacotes</h2>
-    <p class="muted">Sacos na ordem da rota otimizada. A parada não divide entre sacos.</p></div>
+    <div><h2>🧺 Organização dos Sacos</h2>
+    <p class="muted">Sacos por parada, na ordem da rota otimizada: cada saco leva o número de paradas da separação, com todos os pacotes de cada parada.</p></div>
   </div>
   <div class="organizacao-controles">
     <label class="campo-rotulo">Separação
       <select id="separacaoSacos">
-        <option value="5">De 5 em 5 pacotes</option>
-        <option value="10" selected>De 10 em 10 pacotes</option>
-        <option value="15">De 15 em 15 pacotes</option>
-        <option value="20">De 20 em 20 pacotes</option>
-        <option value="25">De 25 em 25 pacotes</option>
-        <option value="30">De 30 em 30 pacotes</option>
+        <option value="5">De 5 em 5 paradas</option>
+        <option value="10" selected>De 10 em 10 paradas</option>
+        <option value="15">De 15 em 15 paradas</option>
+        <option value="20">De 20 em 20 paradas</option>
+        <option value="25">De 25 em 25 paradas</option>
+        <option value="30">De 30 em 30 paradas</option>
       </select></label>
-    <label class="campo-rotulo">Ou pacotes por saco
-      <input id="pacotesPorSaco" type="number" min="1" max="100" value="10" inputmode="numeric"></label>
+    <label class="campo-rotulo">Ou paradas por saco
+      <input id="paradasPorSaco" type="number" min="1" max="100" value="10" inputmode="numeric"></label>
     <div class="mapa-legenda organizacao-filtro" id="filtroOrganizacao" role="group" aria-label="Filtrar sacos">
       <button class="mapa-chip ativa" data-filtro-organizacao="todos">📦 Todos os pacotes</button>
       <button class="mapa-chip" data-filtro-organizacao="pendente">⏳ Só pendentes</button>
@@ -117,7 +113,9 @@
   <nav class="menu-itens" aria-label="Detalhes e configurações">
     <p class="menu-grupo">Rota do dia</p>
     <button class="menu-item" data-vista="inicio" data-titulo="Início">🏠 <span><strong>Início</strong><small>Próxima parada e ações rápidas</small></span><em class="menu-badge" data-badge="inicio"></em></button>
-    <button class="menu-item" data-vista="adicionar" data-titulo="➕ Adicionar paradas">➕ <span><strong>Adicionar / importar paradas</strong><small>Arquivo, colar lista ou manual</small></span><em class="menu-badge" data-badge="paradas"></em></button>
+    <button class="menu-item" data-acao="editar-rota">📋 <span><strong>Editar rota</strong><small>Importar ou trocar a lista do dia</small></span><em class="menu-badge" data-badge="paradas"></em></button>
+    <button class="menu-item" data-acao="adicionar-manual">➕ <span><strong>Adicionar manualmente</strong><small>Inserir uma parada por vez</small></span></button>
+    <button class="menu-item" id="btnNovaRota">＋ <span><strong>Nova rota</strong><small>Arquiva a atual nos relatórios e limpa</small></span></button>
     <button class="menu-item" data-acao="mapa">🗺️ <span><strong>Mostrar no mapa</strong><small>Pins, linha da rota e ficha da parada</small></span><em class="menu-badge" data-badge="pendentes"></em></button>
     <button class="menu-item" data-vista="partida" data-titulo="📍 Ponto de partida">📍 <span><strong>Ponto de partida e GPS</strong><small>De onde a rota começa</small></span><em class="menu-badge" data-badge="partida"></em></button>
     <button class="menu-item" data-vista="acoes" data-titulo="🧭 Ações da rota">🧭 <span><strong>Ações da rota</strong><small>Localizar, Maps e resumo</small></span></button>
@@ -324,7 +322,7 @@
     <h2>📦 Pacotes na ordem da rota <span class="selo ok" id="seloOrdemLista">otimizada</span></h2>
     <select id="filtro">
       <option value="todas">Todas</option><option value="pendente">Pendentes</option>
-      <option value="entregue">Entregues</option><option value="falhou">Não entregues</option><option value="entrega">Só entregas</option><option value="coleta">Só coletas</option><option value="nao-carregado">Não carregados</option>
+      <option value="entregue">Entregues</option><option value="falhou">Não entregues</option><option value="devolvido">Devolvidos Galpão</option><option value="entrega">Só entregas</option><option value="coleta">Só coletas</option><option value="nao-carregado">Não carregados</option>
     </select>
   </div>
   <input id="busca" type="search" placeholder="🔎 Buscar por endereço, nome, código ou ordem do pacote">
@@ -365,12 +363,21 @@
   </details>
 </section>
 
+<section id="viradaDia" class="virada-dia oculto" role="dialog" aria-modal="true" aria-labelledby="viradaDiaTitulo">
+  <div class="virada-dia-card">
+    <h2 id="viradaDiaTitulo">🌅 Rota do dia anterior</h2>
+    <p id="viradaDiaTexto"></p>
+    <button id="btnContinuarRotaAnterior" class="btn primario grande">▶️ Continuar a rota anterior</button>
+    <button id="btnDevolverGalpao" class="btn grande">🏭 Devolver os não entregues ao galpão</button>
+  </div>
+</section>
+
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-sacos-fechados"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-sacos-fechados"></script>
-<script src="js/rota-core.js?v=20261228-levrota-sacos-fechados"></script>
-<script src="js/mapa.js?v=20261228-levrota-sacos-fechados"></script>
-<script src="js/app.js?v=20261228-levrota-sacos-fechados"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-inicio-dia"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-inicio-dia"></script>
+<script src="js/rota-core.js?v=20261228-levrota-inicio-dia"></script>
+<script src="js/mapa.js?v=20261228-levrota-inicio-dia"></script>
+<script src="js/app.js?v=20261228-levrota-inicio-dia"></script>
 </body>
 </html>
