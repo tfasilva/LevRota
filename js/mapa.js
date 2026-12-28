@@ -352,7 +352,13 @@
   function iniciar(){
     const caixa=$('mapaCaixa');if(!caixa)return;
     caixa.addEventListener('pointerdown',e=>{
-      caixa.setPointerCapture(e.pointerId);
+      // Causa do item bugado: capturar o ponteiro na caixa roubava o
+      // clique do pin (e dos botões da ficha/controles) — o toque era
+      // redirecionado para a caixa e a informação não abria. Só captura
+      // arrastando pelo fundo do mapa; pin/controle/ficha recebem o
+      // clique normalmente e arrastar a partir do pin continua movendo.
+      const interativo=e.target.closest('[data-pin],button,a,.mapa-card,.mapa-proxima');
+      if(!interativo){try{caixa.setPointerCapture(e.pointerId);}catch(_){}}
       ponteiros.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(ponteiros.size===1){arrastou=false;deslocamento={x:0,y:0};pincaAtiva=false;}
       if(ponteiros.size===2)pincaAtiva=true;
@@ -376,7 +382,7 @@
       const dx=e.clientX-anterior.x,dy=e.clientY-anterior.y;
       if(Math.abs(dx)+Math.abs(dy)>0){
         deslocamento.x+=dx;deslocamento.y+=dy;
-        if(Math.abs(deslocamento.x)+Math.abs(deslocamento.y)>4)arrastou=true;
+        if(Math.abs(deslocamento.x)+Math.abs(deslocamento.y)>12)arrastou=true;
         aplicarTransformacao();
       }
     });
@@ -414,12 +420,21 @@
       aplicarZoom(zoom+(e.deltaY<0?1:-1),{x:e.clientX-r.left,y:e.clientY-r.top});
     },{passive:false});
     caixa.addEventListener('dblclick',e=>{
+      if(e.target.closest('[data-pin],button,a,.mapa-card'))return;
       const r=caixa.getBoundingClientRect();
       aplicarZoom(zoom+1,{x:e.clientX-r.left,y:e.clientY-r.top});
     });
     $('mapaPins').addEventListener('click',e=>{
       if(arrastou)return;
-      const btn=e.target.closest('[data-pin]');if(!btn)return;
+      // Pins densos se sobrepõem: vale o item cujo centro está mais
+      // perto do toque, não o que ficou por cima no desenho.
+      let btn=e.target.closest('[data-pin]'),melhor=Infinity;
+      $('mapaPins').querySelectorAll('[data-pin]').forEach(candidato=>{
+        const r=candidato.getBoundingClientRect();
+        const d=Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2));
+        if(d<melhor){melhor=d;btn=candidato;}
+      });
+      if(!btn||melhor>44)return;
       const p=estado.paradas.find(x=>x.id===btn.dataset.pin);
       if(p)mostrarCard(p);
     });

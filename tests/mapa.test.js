@@ -73,6 +73,19 @@ t('ficha do item ampla na tela, sem informacao espremida no mapa',()=>{
   assert.ok(css.includes('.mapa-card .ficha-chip{white-space:normal'),'chip nao corta');
   assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'),'navegar sem espremer');
   assert.ok(css.includes('@media(max-width:640px)')&&css.includes('.mapa-card .ficha-nav-btns{grid-template-columns:1fr 1fr}'),'celular em 2 colunas');});
+t('tocar no item do mapa abre a informacao dele, sem clique roubado',()=>{
+ const fs=require('fs'),path=require('path');
+ const mapa=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+ // Causa raiz: setPointerCapture na caixa redirecionava o clique do pin.
+ assert.ok(mapa.includes("const interativo=e.target.closest('[data-pin],button,a,.mapa-card,.mapa-proxima')"));
+ assert.ok(mapa.includes('if(!interativo){try{caixa.setPointerCapture(e.pointerId);}'));
+ assert.ok(!mapa.includes("caixa.addEventListener('pointerdown',e=>{\n      caixa.setPointerCapture"));
+ // Tremida do dedo nao cancela o toque; pins densos: o mais perto vence.
+ assert.ok(mapa.includes('>12)arrastou=true'));
+ assert.ok(mapa.includes('melhor>44'));
+ assert.ok(css.includes('.mapa-pin::after{')&&css.includes('inset:-7px'));
+});
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
 

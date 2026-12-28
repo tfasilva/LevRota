@@ -28,6 +28,12 @@ let bancoUsuarios=carregarUsuarios();
 const firebaseAtivo=!!(window.LevRotaFirebase&&LevRotaFirebase.configurado());
 let perfilFirebase=null,usuariosFirebase=[],sessoesFirebase={},carregandoUsuariosFirebase=false,modoCadastroFirebase=false,filtroUsuariosFirebase='todos';
 let sessaoFirebaseId=null,pararObservarSessao=null,batimentoSessao=null,avisoSessaoEncerrada='';
+let temporizadorVerificacaoAcesso=null;
+// A página nasce em verificando-acesso (tela neutra): o formulário de
+// login só aparece depois que a sessão é conferida e não há login
+// válido — atualizar logado abre direto na página inicial, sem piscar.
+function concluirVerificacaoAcesso(){clearTimeout(temporizadorVerificacaoAcesso);temporizadorVerificacaoAcesso=null;
+ document.body.classList.remove('verificando-acesso');}
 let estado=bancoUsuarios.dados[bancoUsuarios.atualId];
 function usuarioAtual(){return bancoUsuarios.usuarios.find(u=>u.id===bancoUsuarios.atualId)||bancoUsuarios.usuarios[0];}
 function salvar(){bancoUsuarios.dados[bancoUsuarios.atualId]=estado;
@@ -685,7 +691,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-maior').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-login-mapa').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -1212,7 +1218,7 @@ async function derrubarSessaoAnterior(){
  pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=null;usuariosFirebase=[];sessoesFirebase={};
  avisoSessaoEncerrada='📱 Sessão encerrada: o limite de logins simultâneos deste usuário foi atingido em outro aparelho (ou o administrador encerrou). Este aparelho foi desconectado.';
  sessionStorage.removeItem(CHAVE_SESSAO);
- document.body.classList.add('bloqueado');prepararBloqueio();esconderSenhas();
+ document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();esconderSenhas();
  try{await LevRotaFirebase.sair();}catch(_){}
  erroLogin(avisoSessaoEncerrada);}
 async function ativarSessaoUnica(user,perfil){
@@ -1344,7 +1350,7 @@ function sessaoValida(){
   return !!(s&&s.usuarioId===bancoUsuarios.atualId&&s.expira>Date.now()&&usuarioAtual().pinHash);}catch(_){return false;}}
 function abrirSessao(){sessionStorage.setItem(CHAVE_SESSAO,
  JSON.stringify({usuarioId:bancoUsuarios.atualId,expira:Date.now()+12*60*60*1000}));
- document.body.classList.remove('bloqueado');reiniciarInatividade();
+ concluirVerificacaoAcesso();document.body.classList.remove('bloqueado');reiniciarInatividade();
  setTimeout(verificarViradaDia,60);}
 function esconderSenhas(){document.querySelectorAll('[data-olho-senha]').forEach(btn=>{
   const campo=$(btn.dataset.olhoSenha);if(campo)campo.type='password';
@@ -1361,7 +1367,7 @@ function bloquearAgora(){sessionStorage.removeItem(CHAVE_SESSAO);
   pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=null;usuariosFirebase=[];sessoesFirebase={};
   (async()=>{try{if(minha)await LevRotaFirebase.encerrarMinhaSessao(uid,minha);}catch(_){}
    try{await LevRotaFirebase.sair();}catch(_){}})();}
- document.body.classList.add('bloqueado');prepararBloqueio();esconderSenhas();
+ document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();esconderSenhas();
  $('bloqueioSenha').value='';$('bloqueioConfirmar').value='';}
 function reiniciarInatividade(){clearTimeout(temporizadorInatividade);
  temporizadorInatividade=setTimeout(()=>{if(!document.body.classList.contains('bloqueado')){
@@ -1460,9 +1466,14 @@ $('btnRecuperarSenha').onclick=async()=>{
 $('btnSairFirebase').onclick=()=>{bloquearAgora();toast('🔒 Você saiu.');};
 if(firebaseAtivo){
  document.body.classList.add('bloqueado');prepararBloqueio();
+ // Se a conferência demorar demais (sem conexão), mostra o login com o
+ // motivo em vez de ficar na tela de carregamento para sempre.
+ temporizadorVerificacaoAcesso=setTimeout(()=>{if(document.body.classList.contains('verificando-acesso')){
+  concluirVerificacaoAcesso();
+  erroLogin('🔒 Demorando para conferir o acesso — confira a conexão e tente entrar de novo.');}},12000);
  LevRotaFirebase.aoMudar(async user=>{
   if(!user){pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=null;usuariosFirebase=[];sessoesFirebase={};
-   document.body.classList.add('bloqueado');prepararBloqueio();
+   document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();
    if(avisoSessaoEncerrada)erroLogin(avisoSessaoEncerrada);return;}
   try{
    const perfil=await LevRotaFirebase.garantirPerfil(user);
@@ -1473,10 +1484,10 @@ if(firebaseAtivo){
     aplicarUsuarioFirebase(user,perfil);
     toast('👤 Bem-vindo, '+(perfil.nome||perfil.email)+'.');}
    else{pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=perfil;usuariosFirebase=[];
-    document.body.classList.add('bloqueado');prepararBloqueio();}
+    document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();}
   }catch(e){pararSessaoUnica();sessaoFirebaseId=null;
-   document.body.classList.add('bloqueado');prepararBloqueio();
+   document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();
    erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));
    LevRotaFirebase.sair().catch(()=>{});}
- }).catch(e=>erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e)));
+ }).catch(e=>{concluirVerificacaoAcesso();erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));});
 }else if(sessaoValida())abrirSessao();else bloquearAgora();
