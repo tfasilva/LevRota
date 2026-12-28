@@ -72,7 +72,7 @@
   async function criarPerfil(user, nome) {
     const { db, fsMod } = await carregar();
     const dados = {
-      nome: nome || user.email,
+      nome: nome || user.displayName || 'Motorista',
       email: user.email,
       papel: 'motorista',
       liberado: false,
