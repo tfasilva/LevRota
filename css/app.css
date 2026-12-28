@@ -650,3 +650,4 @@ body.escuro .mapa-chip[data-filtro-mapa="todas"].ativa{background:#0b7a55;color:
 .valores-btn{font-size:.88rem;padding:8px 14px;color:var(--muted)}
 .painel-valores{border:1px dashed var(--borda);border-radius:14px;padding:12px 14px;margin-top:8px;background:var(--bg)}
 .painel-valores p{margin:4px 0;line-height:1.5}
+.bloqueio-acoes{justify-content:center}.bloqueio-acoes .btn{flex:1}

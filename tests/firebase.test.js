@@ -151,5 +151,6 @@ teste('valores discretos: botao Valores no cadastro, preco fora do menu',()=>{
  for(const trecho of ['id="btnValores"','id="painelValores"','aria-label="Valores"','Receita mensal'])
   assert((html+app).includes(trecho),trecho);
  assert(!html.includes('Mensalidade R$ 29,90'),'menu sem preco explicito');
- assert(app.includes('modoCadastroFirebase?')&&app.includes('Crie sua conta. Mensalidade de R$ 29,90'),'preco no cadastro');
+ assert(html.includes('id="btnValoresLogin"')&&html.indexOf('btnRecuperarSenha')<html.indexOf('btnValoresLogin'),'Valores ao lado do esqueci a senha');
+ assert(html.includes('painelValoresLogin')&&html.includes('R$ 29,90/mês'),'valor atras do card Valores');
 });
