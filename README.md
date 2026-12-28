@@ -30,7 +30,7 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   da lista importada (mesmo endereço soma os pacotes numa parada só).
 - **Km e tempo**: km total estimado, já percorrido, que falta, tempo que falta e chegada estimada,
   recalculando ao marcar entregue/não entregue. Km real pelo GPS com "Iniciar percurso".
-- **Mostrar no mapa**: mapa da rota inteira (base OpenStreetMap, escuro no tema escuro)
+- **Mostrar no mapa**: mapa da rota inteira no modelo anterior (pins em gota numerados, filtros acima do mapa) com base clara no estilo do Google Maps (blocos CARTO Voyager sobre dados OpenStreetMap) e zoom/manuseio fluido (inércia, pinça, câmera suave)
   com pin numerado por parada na ordem, ✓ cinza nas entregues, ✕ vermelha nas não
   entregues, 🏠 na partida, linha ligando a rota, arrastar/pinça para zoom, tela cheia,
   botão ◎ de GPS, filtro Todas/Pendentes/Entregues/Não entregues, selo da

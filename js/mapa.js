@@ -1,6 +1,9 @@
 'use strict';
 /* LevRota — mapa da rota (renderizador próprio, sem biblioteca).
-   Base cartográfica: OpenStreetMap (atribuição visível no mapa).
+   Modelo anterior de volta (pedido dele 28/12): pins em gota numerados,
+   filtros acima do mapa e controles separados — base clara no modelo do
+   Google Maps (blocos CARTO Voyager sobre dados OpenStreetMap, atribuição
+   visível; bloco do Google em si exige chave/contrato, não se usa).
    Pins numerados na ordem da rota, ✓ cinza nas entregues, ✕ vermelha nas
    não entregues, linha da rota, arrastar, pinça/roda para zoom, tela cheia,
    botão de GPS e card da parada ao tocar no pin. */
@@ -34,24 +37,7 @@
     if(!isFinite(escala))return 16;
     return Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.log2(escala)));
   }
-  // Agrupa pins que se sobreporiam na tela (celular, 80 paradas): um balão
-  // com a contagem/faixa no lugar de dezenas de pins um em cima do outro.
-  // Tocar no balão aproxima e os pins se separam, como num mapa de verdade.
-  function agruparPins(itens,raio){
-    raio=raio||38;const grupos=[];
-    for(const item of itens){
-      let g=null;
-      for(const cand of grupos){
-        if(Math.hypot(item.x-cand.x,item.y-cand.y)<=raio){g=cand;break;}
-      }
-      if(!g){g={x:item.x,y:item.y,itens:[]};grupos.push(g);}
-      g.itens.push(item);
-      g.x=g.itens.reduce((a,i)=>a+i.x,0)/g.itens.length;
-      g.y=g.itens.reduce((a,i)=>a+i.y,0)/g.itens.length;
-    }
-    return grupos;
-  }
-  const api={projetar,desprojetar,zoomParaCaber,agruparPins};
+  const api={projetar,desprojetar,zoomParaCaber};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   global.MapaRotaCore=api;
 
@@ -128,7 +114,7 @@
         img=document.createElement('img');img.className='mapa-tile';img.alt='';
         img.draggable=false;img.decoding='async';
         img.onload=()=>img.classList.add('carregado');
-        img.src='https://tile.openstreetmap.org/'+zoomTile+'/'+txNorm+'/'+ty+'.png';
+        img.src='https://basemaps.cartocdn.com/rastertiles/voyager/'+zoomTile+'/'+txNorm+'/'+ty+'.png';
         if(img.complete)img.classList.add('carregado');
         tilesCache.set(chave,img);camadaTiles.appendChild(img);
       }else{tilesCache.delete(chave);tilesCache.set(chave,img);} // LRU
@@ -141,7 +127,7 @@
       const [chave,img]=tilesCache.entries().next().value;
       img.remove();tilesCache.delete(chave);
     }
-    // --- linha da rota: contorno branco, restante verde, próximo trecho âmbar ---
+    // --- linha da rota no modelo Google Maps: azul, feito cinza ---
     const paradas=estado?estado.paradas:[];
     const sequencia=[];
     if(estado&&temPonto(estado.partida))sequencia.push({p:estado.partida,status:'partida'});
@@ -154,9 +140,9 @@
     svg.setAttribute('viewBox',`0 0 ${r.width} ${r.height}`);
     svg.innerHTML=sequencia.length>1
       ?`<polyline points="${linhaTudo}" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
-        ${idxProxima>0?`<polyline points="${trecho(0,idxProxima)}" fill="none" stroke="#8fa39a" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}
-        <polyline points="${idxProxima>=0?trecho(Math.max(0,idxProxima),pts.length-1):linhaTudo}" fill="none" stroke="#0b6e4f" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
-        ${idxProxima>0?`<polyline points="${trecho(idxProxima-1,idxProxima)}" fill="none" stroke="#f2a900" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}`
+        ${idxProxima>0?`<polyline points="${trecho(0,idxProxima)}" fill="none" stroke="#9aa0a6" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}
+        <polyline points="${idxProxima>=0?trecho(Math.max(0,idxProxima),pts.length-1):linhaTudo}" fill="none" stroke="#1a73e8" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+        ${idxProxima>0?`<polyline points="${trecho(idxProxima-1,idxProxima)}" fill="none" stroke="#1557b0" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}`
       :'';
     // --- pins reaproveitados (sem recriar 80 botões a cada redesenho) ---
     const camadaPins=$('mapaPins'),usados=new Set();
@@ -172,10 +158,9 @@
       if(t.x<-70||t.y<-70||t.x>r.width+70||t.y>r.height+70)return;
       itens.push({p,i,x:t.x,y:t.y,fixo:p.id===selecionadaId||(proxima&&p.id===proxima.id)});
     });
-    // Longe, pins vizinhos viram balão de grupo; perto, cada um aparece.
-    const grupos=zoom<16.5
-      ?[...agruparPins(itens.filter(x=>!x.fixo),38),...itens.filter(x=>x.fixo).map(x=>({x:x.x,y:x.y,itens:[x]}))]
-      :itens.map(x=>({x:x.x,y:x.y,itens:[x]}));
+    // Modelo anterior: cada parada aparece com o seu pin numerado,
+    // sem balão de grupo escondendo paradas.
+    const grupos=itens.map(x=>({x:x.x,y:x.y,itens:[x]}));
     const porNaTela=(chave,criar)=>{let el=pinsCache.get(chave);
       if(!el){el=criar();pinsCache.set(chave,el);camadaPins.appendChild(el);}
       usados.add(chave);return el;};
@@ -187,18 +172,6 @@
       el.style.transform=`translate3d(${t.x}px,${t.y}px,0) translate(-50%,-100%)`;
     }
     grupos.forEach(g=>{
-      if(g.itens.length>1){
-        const indices=g.itens.map(x=>x.i+1).sort((a,b)=>a-b);
-        const consecutiva=indices.every((n,j)=>j===0||n===indices[j-1]+1);
-        const chave='grupo:'+g.itens.map(x=>x.p.id).join(',');
-        const el=porNaTela(chave,()=>{const b=document.createElement('button');
-          b.className='mapa-grupo';return b;});
-        el.dataset.grupo=g.itens.map(x=>x.p.id).join(',');
-        el.innerHTML=`<strong>${g.itens.length}</strong><small>${consecutiva?indices[0]+'–'+indices[indices.length-1]:'paradas'}</small>`;
-        el.setAttribute('aria-label',g.itens.length+' paradas agrupadas, toque para aproximar');
-        el.style.transform=`translate3d(${g.x}px,${g.y}px,0) translate(-50%,-50%)`;
-        return;
-      }
       const {p,i,x,y}=g.itens[0];
       const grupo=porPonto[p.lat.toFixed(6)+','+p.lng.toFixed(6)]||[];
       const extras=grupo.filter(v=>v.status==='pendente').length-1;
@@ -221,16 +194,7 @@
     }
     for(const [chave,el] of pinsCache)
       if(!usados.has(chave)){el.remove();pinsCache.delete(chave);}
-    atualizarEscala(r);
     atualizarLegenda();
-  }
-  function atualizarEscala(r){
-    const el=$('mapaEscala');if(!el||!centro)return;
-    // Metros por pixel na latitude atual; barra com distância redonda.
-    const mpp=156543.03392*Math.cos(centro.lat*Math.PI/180)/Math.pow(2,zoom);
-    const opcoes=[10,20,50,100,200,500,1000,2000,5000,10000,20000,50000];
-    const alvo=opcoes.find(m=>m/mpp>=56)||50000;
-    el.innerHTML=`<span style="width:${Math.round(alvo/mpp)}px"></span>${alvo>=1000?(alvo/1000)+' km':alvo+' m'}`;
   }
   function atualizarLegenda(){
     const paradas=estado?estado.paradas:[];
@@ -550,17 +514,6 @@
     });
     $('mapaPins').addEventListener('click',e=>{
       if(arrastou)return;
-      const grupoBtn=e.target.closest('[data-grupo]');
-      if(grupoBtn){
-        const ids=grupoBtn.dataset.grupo.split(',');
-        const pts=estado.paradas.filter(x=>ids.includes(x.id)&&temPonto(x));
-        if(pts.length){
-          const lat=pts.reduce((a,x)=>a+x.lat,0)/pts.length;
-          const lng=pts.reduce((a,x)=>a+x.lng,0)/pts.length;
-          movimentouMapa=true;animarCamera(Math.min(ZOOM_MAX,zoom+1.7),{lat,lng},420);
-        }
-        return;
-      }
       // Pins densos se sobrepõem: vale o item cujo centro está mais
       // perto do toque, não o que ficou por cima no desenho.
       let btn=e.target.closest('[data-pin]'),melhor=Infinity;

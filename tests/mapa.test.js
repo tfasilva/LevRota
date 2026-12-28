@@ -99,28 +99,28 @@ t('pendentes amarelo, entregues verde, nao entregue vermelho nos cards e no filt
  assert.ok(css.includes('.mapa-legenda{flex-wrap:nowrap}'));
  assert.ok(app.includes("'pendentes']")&&app.includes("'entregues']")&&app.includes("'nao-entregues']"));
 });
-t('mapa fluido de verdade: inercia, pinca com arrasto, camera suave e pins reaproveitados',()=>{
+t('mapa modelo anterior + base estilo Google Maps, zoom fluido',()=>{
  const fs=require('fs'),path=require('path');
  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ // manuseio fluido continua: inercia, pinca com arrasto, camera suave
  for(const trecho of ['animarCamera','animarZoom','velocidade.x*.65','pincaInicio.meio',
-   'pinsCache','tilesCache.size>160','agruparPins(itens','data-grupo','atualizarEscala',
-   "img.classList.add('carregado')",'translate3d(${x}px,${y}px,0)'])
+   'pinsCache','tilesCache.size>160',"img.classList.add('carregado')",
+   'translate3d(${x}px,${y}px,0)'])
   assert.ok(js.includes(trecho),trecho);
- assert.ok(!js.includes("$('mapaPins').innerHTML=pins"),'pins nao recriados');
- assert.ok(!js.includes('paraTela(p.lat,p.lng);'),'sem medir caixa por pin');
- for(const trecho of ['.mapa-grupo{','.mapa-escala{','backdrop-filter:blur(8px)',
-   'body.escuro #mapaTiles{filter:','.mapa-pin.proxima{','.mapa-tile.carregado{opacity:1}'])
-  assert.ok(css.includes(trecho),trecho);
- assert.ok(html.indexOf('id="mapaLegenda"')>html.indexOf('id="mapaCaixa"'),'filtros flutuando no mapa');
- assert.ok(html.includes('id="mapaEscala"'),'escala no mapa');
+ // modelo anterior: sem balao de grupo nem escala, cada parada com seu pin
+ for(const fora of ['agruparPins','data-grupo','atualizarEscala','tile.openstreetmap.org'])
+  assert.ok(!js.includes(fora),'sem '+fora);
+ assert.ok(js.includes('basemaps.cartocdn.com/rastertiles/voyager'),'base estilo Google Maps');
+ assert.ok(js.includes('stroke="#1a73e8"'),'linha azul modelo Google');
+ for(const fora of ['.mapa-grupo{','.mapa-escala{','backdrop-filter:blur(8px)'])
+  assert.ok(!css.includes(fora),'css sem '+fora);
+ assert.ok(css.includes('body.escuro .mapa-tile{filter:none}'),'base clara nos dois temas');
+ assert.ok(html.indexOf('id="mapaLegenda"')<html.indexOf('id="mapaCaixa"'),'filtros acima do mapa');
+ assert.ok(!html.includes('id="mapaEscala"'),'sem barra de escala');
+ assert.ok(html.includes('© CARTO'),'atribuicao da base');
 });
-t('agruparPins junta vizinhos e separa distantes',()=>{
- const itens=[{x:0,y:0},{x:10,y:5},{x:200,y:200},{x:210,y:205},{x:400,y:0}];
- const g=M.agruparPins(itens,38);
- assert.strictEqual(g.length,3);
- assert.deepStrictEqual(g.map(x=>x.itens.length).sort(),[1,2,2]);
-});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
