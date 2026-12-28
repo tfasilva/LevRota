@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-firebase">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-layout-rota">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -47,11 +47,22 @@
 </section>
 
 <section class="inicio-acoes" aria-label="Ações principais">
-  <div class="inicio-botoes">
-    <button id="btnInicioImportar" class="btn inicio-btn-ajustes">📋 Importar lista</button>
-    <button id="btnNovaRota" class="btn primario inicio-btn-nova"><span aria-hidden="true">＋</span> Nova rota</button>
+  <div class="inicio-cab">
+    <div><h2>🚚 Rota de hoje</h2><p id="inicioEstado" class="inicio-estado">Importe a lista do dia ou comece uma rota nova.</p></div>
+    <span class="inicio-selo-rota">Sem limite de paradas</span>
   </div>
-  <p id="inicioEstado" class="inicio-estado">Toque em “Nova rota” para criar uma rota e adicionar suas paradas.</p>
+  <div class="progresso" aria-hidden="true"><div id="barraProgresso"></div></div>
+  <div class="inicio-botoes">
+    <button id="btnInicioImportar" class="btn primario inicio-acao-principal">
+      <span class="inicio-acao-icone" aria-hidden="true">📋</span>
+      <span><strong>Importar lista</strong><small>Excel, CSV, ODS ou colar</small></span>
+    </button>
+    <button id="btnNovaRota" class="btn inicio-acao-principal inicio-btn-nova">
+      <span class="inicio-acao-icone" aria-hidden="true">＋</span>
+      <span><strong>Nova rota</strong><small>Começar do zero</small></span>
+    </button>
+  </div>
+  <button id="btnInicioAdicionar" class="btn inicio-adicionar">➕ Adicionar uma parada manualmente</button>
 </section>
 
 <div id="menuFundo" class="menu-fundo oculto"></div>
@@ -121,8 +132,7 @@
   </div>
 </section>
 
-<section class="cards vista-inicio" id="cardsResumo"></section>
-<div class="progresso vista-inicio"><div id="barraProgresso"></div></div>
+<section class="cards cards-essenciais vista-inicio" id="cardsResumo" aria-label="Resumo essencial da rota"></section>
 
 <section class="painel vista-detalhe oculto" id="painelPartida" data-vista-nome="partida">
   <h2>📍 Ponto de partida</h2>
@@ -138,52 +148,86 @@
   </div>
 </section>
 
-<section class="painel vista-detalhe oculto" id="painelAdicionar" data-vista-nome="adicionar">
-  <h2>➕ Adicionar paradas <span class="muted" id="contadorParadas"></span></h2>
-  <div class="grade-form">
-    <input id="fEndereco" type="text" placeholder="Endereço completo (rua, nº, bairro, cidade)" autocomplete="off">
-    <input id="fNome" type="text" placeholder="Nome do cliente (opcional)">
-    <input id="fTelefone" type="tel" placeholder="Telefone/WhatsApp (opcional)">
-    <input id="fPacotes" type="number" min="1" value="1" title="Quantidade de pacotes">
-    <select id="fPrioridade" title="Prioridade">
-      <option value="0">🔴 Prioridade alta</option>
-      <option value="1" selected>🟡 Prioridade normal</option>
-      <option value="2">🟢 Prioridade baixa</option>
-    </select>
-    <input id="fJanela" type="text" placeholder="Horário/janela (ex.: até 12:00)">
-    <input id="fObs" type="text" placeholder="Observação (ex.: portaria, fundos)">
-    <select id="fTipo" title="Tipo de parada"><option value="entrega">📦 Entrega</option><option value="coleta">🔙 Coleta</option></select>
-    <button id="btnAdicionar" class="btn primario">Adicionar parada</button>
+<section class="painel vista-detalhe oculto painel-rota" id="painelAdicionar" data-vista-nome="adicionar">
+  <div class="rota-cab">
+    <div><h2>📋 Montar a rota <span class="muted" id="contadorParadas"></span></h2>
+    <p class="muted">Importe o arquivo do dia, confira as colunas e otimize. Sem arquivo, adicione parada por parada.</p></div>
   </div>
-  <details id="importarDetalhes">
-    <summary>📋 Importar lista (colar, Excel, CSV, ODS ou arquivo) — sem limite de paradas</summary>
-    <p class="muted">Arquivo de rota em Excel/CSV/ODS: reconhece as colunas <code>AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City, Zipcode/Postal code, Latitude, Longitude</code> — ao abrir, você indica em qual coluna está cada informação (endereço, bairro, cidade, CEP, código do pacote, Stop, número da ordem do pacote (Sequence), latitude/longitude…) — as colunas conhecidas já vêm pré-selecionadas para conferir (e o que você indicar fica salvo para a próxima planilha do mesmo formato), e serve para qualquer planilha, não só um modelo. Cada linha/pacote vira uma parada, inicialmente na ordem do pacote (Sequence) — otimizar muda a posição na rota, mas o número do pacote continua visível —, com o ponto do mapa da planilha. Também aceita colar <code>Nome; Endereço; Telefone; Pacotes</code>, endereço puro ou coordenadas.</p>
-    <textarea id="importTexto" rows="6" placeholder="Cole aqui a lista de entregas do dia…"></textarea>
-    <div class="linha">
-      <button id="btnImportar" class="btn primario">Importar colado</button>
-      <label class="btn arquivo">📁 Abrir arquivo Excel/CSV/ODS<input id="importArquivo" type="file" accept=".csv,.txt,.tsv,.xlsx,.ods" hidden></label>
-      <button id="btnEtiqueta" class="btn">📷 Ler etiqueta/código</button>
-      <button id="btnVoz" class="btn">🎤 Adicionar por voz</button>
-      <button id="btnModelo" class="btn">📄 Modelo de planilha</button>
-      <button id="btnLocalizarPacote" class="btn">🔦 Localizar pacote</button>
+  <ol class="passos-rota" aria-label="Passos para montar a rota">
+    <li><strong>1</strong><span>Importar</span></li>
+    <li><strong>2</strong><span>Conferir colunas</span></li>
+    <li><strong>3</strong><span>Otimizar rota</span></li>
+  </ol>
+
+  <div class="upload-card">
+    <div class="upload-cab"><h3>📁 Importar arquivo da rota</h3><span class="selo ok">Sem limite de paradas</span></div>
+    <label class="zona-upload" id="zonaUpload">
+      <span class="zona-upload-icone" aria-hidden="true">⬆️</span>
+      <strong>Toque para escolher o arquivo</strong>
+      <small>ou arraste e solte aqui</small>
+      <span class="formatos"><i>Excel</i><i>CSV</i><i>ODS</i></span>
+      <input id="importArquivo" type="file" accept=".csv,.txt,.tsv,.xlsx,.ods" hidden>
+    </label>
+    <small id="arquivoEscolhido" class="arquivo-escolhido" aria-live="polite"></small>
+    <p class="muted upload-ajuda">Ao abrir, você indica em qual coluna está cada informação — endereço, bairro, cidade, CEP, código do pacote, Stop, <strong>número da ordem do pacote (Sequence)</strong>, latitude/longitude. Colunas conhecidas já vêm pré-selecionadas e o mapeamento fica salvo para a próxima planilha do mesmo formato. Cada linha/pacote vira uma parada, inicialmente na ordem do pacote.</p>
+    <details id="importarDetalhes" class="colar-lista">
+      <summary>📋 Colar a lista em vez de arquivo</summary>
+      <label class="campo-rotulo">Lista de entregas
+        <textarea id="importTexto" rows="6" placeholder="Cole aqui a lista de entregas do dia…"></textarea></label>
+      <button id="btnImportar" class="btn primario grande">Importar colado</button>
+      <p class="muted">Aceita <code>Nome; Endereço; Telefone; Pacotes</code>, endereço puro ou coordenadas.</p>
+    </details>
+    <div class="ferramentas-rota" aria-label="Outras formas de adicionar e localizar">
+      <button id="btnEtiqueta" class="btn">📷<span>Ler etiqueta</span></button>
+      <button id="btnVoz" class="btn">🎤<span>Por voz</span></button>
+      <button id="btnModelo" class="btn">📄<span>Modelo</span></button>
+      <button id="btnLocalizarPacote" class="btn">🔦<span>Localizar pacote</span></button>
     </div>
     <video id="camera" class="oculto" playsinline muted></video>
-    <small id="importInfo" class="muted"></small>
-  </details>
+    <small id="importInfo" class="import-info" aria-live="polite"></small>
+  </div>
+
   <div id="painelMapeamento" class="mapeamento oculto">
-    <h3>🗂️ Importar planilha — onde está cada informação?</h3>
-    <p class="muted">Confira a coluna de cada informação (letra, título e exemplos da planilha). O que a planilha não tiver, deixe em “Não tenho essa informação”. Só o endereço é obrigatório (ou latitude e longitude).</p>
+    <h3>🗂️ Passo 2 — onde está cada informação?</h3>
+    <p class="muted">Confira a coluna de cada informação (letra, título e exemplos). O que a planilha não tiver, deixe em “Não tenho essa informação”. Só o endereço é obrigatório (ou latitude e longitude).</p>
     <div id="mapeamentoCampos"></div>
-    <div class="linha">
-      <button id="btnConfirmarMapeamento" class="btn primario">✅ Importar paradas</button>
-      <button id="btnCancelarMapeamento" class="btn">Cancelar</button>
+    <div class="linha mapeamento-acoes">
+      <button id="btnConfirmarMapeamento" class="btn primario grande">✅ Importar paradas</button>
+      <button id="btnCancelarMapeamento" class="btn grande">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="manual-card" id="manualCard">
+    <div class="upload-cab"><h3>➕ Adicionar uma parada</h3><span class="muted">Preenchimento manual</span></div>
+    <div class="grade-form grade-manual">
+      <label class="campo-rotulo campo-largo">Endereço *
+        <input id="fEndereco" type="text" placeholder="Rua, nº, bairro, cidade" autocomplete="off"></label>
+      <label class="campo-rotulo">Nome de quem recebe
+        <input id="fNome" type="text" placeholder="Opcional"></label>
+      <label class="campo-rotulo">Telefone / WhatsApp
+        <input id="fTelefone" type="tel" placeholder="Opcional"></label>
+      <label class="campo-rotulo">Pacotes
+        <input id="fPacotes" type="number" min="1" value="1"></label>
+      <label class="campo-rotulo">Prioridade
+        <select id="fPrioridade">
+          <option value="0">🔴 Alta</option>
+          <option value="1" selected>🟡 Normal</option>
+          <option value="2">🟢 Baixa</option>
+        </select></label>
+      <label class="campo-rotulo">Horário / janela
+        <input id="fJanela" type="text" placeholder="Ex.: até 12:00"></label>
+      <label class="campo-rotulo">Tipo
+        <select id="fTipo"><option value="entrega">📦 Entrega</option><option value="coleta">🔙 Coleta</option></select></label>
+      <label class="campo-rotulo campo-largo">Observação
+        <input id="fObs" type="text" placeholder="Ex.: portaria, fundos"></label>
+      <button id="btnAdicionar" class="btn primario grande campo-largo">➕ Adicionar parada</button>
     </div>
   </div>
 </section>
 
 <section class="painel acoes-rota vista-inicio" aria-label="Ações essenciais da rota">
-  <button id="btnOtimizar" class="btn primario grande">✨ Otimizar rota (melhor ordem)</button>
-  <button id="btnMostrarMapa" class="btn grande">🗺️ Mostrar no mapa</button>
+  <button id="btnOtimizar" class="btn primario grande acao-destaque"><span aria-hidden="true">✨</span><span><strong>Otimizar rota</strong><small>Melhor ordem, sem voltar à mesma rua</small></span></button>
+  <button id="btnMostrarMapa" class="btn grande acao-destaque"><span aria-hidden="true">🗺️</span><span><strong>Mostrar no mapa</strong><small>Confira os pins antes de sair</small></span></button>
 </section>
 
 <section class="painel acoes-rota vista-detalhe oculto" id="painelAcoes" data-vista-nome="acoes" aria-label="Ações da rota">
@@ -267,10 +311,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-firebase"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-firebase"></script>
-<script src="js/rota-core.js?v=20261228-levrota-firebase"></script>
-<script src="js/mapa.js?v=20261228-levrota-firebase"></script>
-<script src="js/app.js?v=20261228-levrota-firebase"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-layout-rota"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-layout-rota"></script>
+<script src="js/rota-core.js?v=20261228-levrota-layout-rota"></script>
+<script src="js/mapa.js?v=20261228-levrota-layout-rota"></script>
+<script src="js/app.js?v=20261228-levrota-layout-rota"></script>
 </body>
 </html>
