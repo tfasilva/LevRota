@@ -490,6 +490,9 @@ body.escuro .saco-num{color:#55d6a4}
 .saco-titulo{display:grid;gap:3px;min-width:0}
 .saco-meta{color:var(--muted);font-weight:700;font-size:.88rem}
 .saco-alternar{flex:none;width:52px;height:52px;padding:0;font-size:1.7rem;line-height:1;border-radius:14px}
+.saco-acoes{display:flex;gap:8px;align-items:center;flex:none;margin-left:auto}
+.saco-lote{min-height:52px;border-radius:14px;font-weight:800}
+.saco-card.carregado{border-color:var(--ok)}
 .saco-alerta{margin:11px 0 0;padding:11px 13px;border-radius:12px;line-height:1.5;
  background:#fff4d6;border:1px solid #e3b341;color:#6b4e00}
 body.escuro .saco-alerta{background:#3a2d08;border-color:#8a6d1f;color:#ffd97a}

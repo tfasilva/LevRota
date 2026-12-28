@@ -167,9 +167,17 @@
     return {pontoRua:perto.q,
       ponta:{x:perto.q.x+perto.nx*comp,y:perto.q.y+perto.ny*comp}};
   }
+  // 18:30 "o ponto ficou em cima do numero" / "quando for assim,
+  // oculta o ponto, so quando ficar em cima": o balao fica em pe e,
+  // quando o lado da rua e para baixo ou para o lado, o corpo sobe
+  // por cima do ponto da rua. Nesse caso o ponto nao e desenhado —
+  // so nesse caso; nos demais, ponto em todos, no padrao.
+  function pontoSobBalao(ponto,centros,raio){
+    return centros.some(c=>Math.hypot(ponto.x-c.x,ponto.y-c.y)<raio);
+  }
   const api={projetar,desprojetar,zoomParaCaber,interpolarCamera,centroValido,
     pontoTela,dividirTrechos,assinaturaPontos,urlRotaOsrm,pernasDaRespostaOsrm,
-    margemDesenho,blocoPai,ladoDaRua,pertoDoSegmento,posicaoBalaoPadrao};
+    margemDesenho,blocoPai,ladoDaRua,pertoDoSegmento,posicaoBalaoPadrao,pontoSobBalao};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   global.MapaRotaCore=api;
 
@@ -454,6 +462,7 @@
       ctx.fillStyle='#fff';ctx.font='800 '+(12*e)+'px system-ui,sans-serif';
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText(rotulo,x,cy);
+      return {x,y:cy};
     };
     if(estado&&temPonto(estado.partida)){
       const t=paraTela(estado.partida.lat,estado.partida.lng,r);
@@ -521,15 +530,20 @@
       ctx.strokeStyle='rgba(60,64,67,.75)';ctx.lineWidth=1.6;ctx.stroke();
     });
     // 2) baloes, ponta sempre a mesma distancia do ponto da rua.
-    itensBalao.forEach(({p,posicao,rotulo})=>{
+    itensBalao.forEach(item=>{
+      const {p,posicao,rotulo}=item;
       const cor=p.status==='entregue'?'#9aa7a0':p.status==='falhou'?'#c62828':'#0b6e4f';
       const anel=p.id===selecionadaId?'rgba(242,169,0,.55)'
         :(proxima&&p.id===proxima.id&&p.status==='pendente'?'rgba(26,115,232,.30)':null);
-      desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel);
-      pinsNaTela.push({id:p.id,x:posicao.ponta.x,y:posicao.ponta.y-19*escalaPin});
+      item.centro=desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel);
+      pinsNaTela.push({id:p.id,x:item.centro.x,y:item.centro.y});
     });
-    // 3) ponto na rua por cima da ligacao, em TODOS os baloes, igual.
+    // 3) ponto na rua por cima da ligacao, em todos os baloes, igual —
+    // exceto quando ele cairia em cima do balao/numero (18:30): ai
+    // oculta o ponto, so nesse caso.
+    const centrosBalao=itensBalao.map(item=>item.centro);
     itensBalao.forEach(({posicao})=>{
+      if(pontoSobBalao(posicao.pontoRua,centrosBalao,15*escalaPin+2))return;
       ctx.beginPath();ctx.arc(posicao.pontoRua.x,posicao.pontoRua.y,3.4,0,Math.PI*2);
       ctx.fillStyle='#fff';ctx.fill();
       ctx.lineWidth=1.8;ctx.strokeStyle='#3c4043';ctx.stroke();
