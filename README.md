@@ -87,15 +87,17 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   **✨ Otimizar rota** e mapa em tela cheia ao lado), card **▶️ Próxima
   parada**, o **mapa embutido com a rota formada e otimizada** (enquadrado,
   pins numerados; tocar num item da lista abre a ficha dele) e embaixo os
-  **cards de cada pacote/parada na ordem otimizada**, com endereço, saco,
-  pacotes, ordem do pacote, código e ações. Importar mais, inserir manual e
+  **cards na ordem otimizada: um card separado para cada pacote** (se a parada
+  tem mais de um, os cards ficam agrupados nela, cada um indicando a **ordem
+  do pacote** e o **ID/código** dele, além da parada na rota e do saco), com
+  endereço e ações da parada. Importar mais, inserir manual e
   **＋ Nova rota** ficam compactos no topo. O resumo completo fica no
   Dashboard.
 - **🧺 Organização dos pacotes**: janela própria com **← Sair** para voltar à
   página inicial. No topo, a seleção da separação (**de 5, 10, 15, 20, 25 ou
   30 em 30 pacotes**, ou outro número de pacotes por saco); abaixo, a
   quantidade de sacos e, dentro de cada saco, os pacotes **na ordem da rota
-  otimizada** (posição, endereço, pacotes, ordem do pacote e código), com
+  otimizada**, cada pacote com seu card (ordem do pacote e ID), com
   **🚚 Carregar/✅ Carregado** por parada e filtro todos/só pendentes. A
   parada não divide entre sacos — pacotes do mesmo endereço ficam juntos,
   então um saco pode fechar um pouco abaixo do limite. Dica de carregamento

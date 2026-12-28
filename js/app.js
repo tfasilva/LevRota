@@ -60,6 +60,39 @@ function codigosParada(p){const lista=[...(p.codes||[]),p.code,...(p.pedidos||[]
 function ordensPacoteParada(p){return RotaCore.ordensPacote?RotaCore.ordensPacote(p):(p.sequencias||[]);}
 function rotuloOrdemPacote(p){const ordens=ordensPacoteParada(p);
  return ordens.length?'Ordem do pacote '+ordens.map(n=>'#'+n).join(', '):'';}
+// Um card separado para cada pacote da parada. Se a parada tem mais de
+// um, os cards ficam agrupados nela, cada um com a ordem do pacote
+// (Sequence) e o ID/código dele. Sem código na lista, diz sem código —
+// ID não se inventa. Quantidade da parada manda no total de cards.
+function pacotesDaParada(p){
+ const pedidos=(p.pedidos&&p.pedidos.length)?p.pedidos
+  :[{code:p.code||'',sequence:p.ordemPacote??null,packages:Math.max(1,+p.packages||1)}];
+ const expandidos=[];
+ pedidos.forEach(ped=>{
+  const qtd=Math.max(1,+ped.packages||1);
+  for(let k=0;k<qtd;k++)expandidos.push({code:ped.code||'',sequence:ped.sequence??null});
+ });
+ const total=Math.max(expandidos.length,Math.max(1,+p.packages||1));
+ while(expandidos.length<total)expandidos.push({code:'',sequence:null});
+ return expandidos.map((pacote,j)=>({...pacote,indice:j+1,total:expandidos.length}));
+}
+function cardsPacotes(p,posicaoRota){
+ const pacotes=pacotesDaParada(p);
+ const grupo=pacotes.length>1
+  ?`<p class="pacote-grupo-cab">📦 ${pacotes.length} pacotes nesta parada — um card para cada pacote</p>`:'';
+ return grupo+'<div class="pacote-cards">'+pacotes.map(pacote=>`
+  <article class="pacote-card">
+    <header><span class="pacote-card-icone" aria-hidden="true">📦</span>
+      <strong>Pacote ${pacote.indice} de ${pacote.total}</strong>
+      <span class="selo ${p.status==='entregue'?'ok':p.status==='falhou'?'erro':'pend'}">${p.status==='entregue'?'✅ Entregue':p.status==='falhou'?'✕ Não entregue':'⏳ Pendente'}</span></header>
+    <dl>
+      <div><dt>Ordem do pacote</dt><dd>${pacote.sequence!=null?'#'+pacote.sequence:'—'}</dd></div>
+      <div><dt>ID / código</dt><dd>${pacote.code?esc(pacote.code):'Sem código na lista'}</dd></div>
+      <div><dt>Parada na rota</dt><dd>${posicaoRota}ª parada</dd></div>
+      <div><dt>Saco</dt><dd>${p._sacoNumero?'🧺 Saco '+p._sacoNumero:'—'}</dd></div>
+    </dl>
+  </article>`).join('')+'</div>';
+}
 function textoBuscaParada(p){return [p.address,p.name,p.paradaOriginal,p.rotaId,...codigosParada(p),
  ...ordensPacoteParada(p).flatMap(n=>[String(n),'#'+n,'ordem do pacote '+n,'sequence '+n]),
  ...(p.pedidos||[]).flatMap(x=>[x.address,x.bairro,x.city,x.zip])].filter(Boolean).join(' ').toLowerCase();}
@@ -288,8 +321,8 @@ function renderLista(r){
       ${p.tipo==='coleta'?'· 🔙 Coleta':'· 📦 Entrega'}${p.carregado?' · ✅ Carregado':''}${p.window?'· 🕐 '+esc(p.window):''}${etaPorId[p.id]?'· 🏁 Chegada est. '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}${alertaJanela(p,etaPorId[p.id])}${p.paradaOriginal?'· 📍 Stop '+esc(p.paradaOriginal):''}${rotuloOrdemPacote(p)?'· 📦 '+esc(rotuloOrdemPacote(p)):''}${codigosParada(p).length?'<br>🏷️ '+codigosParada(p).map(esc).join(' · '):''}
       ${leg!=null?'· 🚗 '+RotaCore.fmtKm(leg)+' '+legRotulo:''}
       ${!temPonto(p)?'<br>⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.':''}
-      ${(p.pedidos&&p.pedidos.length>1)?'<br>'+p.pedidos.map((ped,j)=>'📦 Pacote '+(j+1)+(ped.sequence!=null?' · ordem #'+ped.sequence:'')+(ped.code?' · 🏷️ '+esc(ped.code):'')).join('<br>'):''}
       ${p.note?'<br>📝 '+esc(p.note):''}${p.doneAt?'<br>🕐 '+esc(p.doneAt)+(textoDuracaoReal(p)?' · '+textoDuracaoReal(p):''):''}${p.recebedor?'<br>✍️ Recebido por: '+esc(p.recebedor):''}${p.motivoFalha?'<br>⚠️ Motivo: '+esc(p.motivoFalha):''}${p.foto?'<br><img src="'+p.foto+'" alt="Comprovante" style="max-width:160px;border-radius:10px">':''}</div></div></div>
+      ${cardsPacotes({...p,_sacoNumero:sacoPorId[p.id]},i+1)}
       <div class="acoes">
         ${estado.cfg.navegador==='maps'
           ?`<a class="btn primario" target="_blank" rel="noopener" href="${links.maps}">🗺️ Maps</a><a class="btn" target="_blank" rel="noopener" href="${links.waze}">🧭 Waze</a>`
@@ -879,7 +912,10 @@ function renderOrganizacao(){
       <span class="num">${item.posicao}</span>
       <span class="saco-item-texto"><strong>${esc(x.enderecoBase||x.address)}</strong>
        <small>${esc([x.bairro,x.cidade].filter(Boolean).join(' - '))}${x.name?' · 👤 '+esc(x.name):''}</small>
-       <small>📦 ${item.pacotes} pacote(s)${ordens?' · '+esc(ordens):''}${codigos.length?' · 🏷️ '+codigos.map(esc).join(' · '):''}${x.status==='entregue'?' · ✅ Entregue':x.status==='falhou'?' · ✕ Não entregue':''}</small></span>
+       <small>📦 ${item.pacotes} pacote(s) nesta parada${x.status==='entregue'?' · ✅ Entregue':x.status==='falhou'?' · ✕ Não entregue':''}</small>
+       <span class="saco-pacotes">${pacotesDaParada(x).map(pacote=>
+         `<span class="saco-pacote-card"><strong>📦 Pacote ${pacote.indice} de ${pacote.total}</strong>`
+         +`<small>Ordem do pacote: ${pacote.sequence!=null?'#'+pacote.sequence:'—'} · ID: ${pacote.code?esc(pacote.code):'sem código na lista'}</small></span>`).join('')}</span></span>
       ${x.status==='pendente'
         ?`<button class="btn saco-carregado${x.carregado?' feito':''}" data-saco-carregado="${x.id}">${x.carregado?'✅ Carregado':'🚚 Carregar'}</button>`
         :''}

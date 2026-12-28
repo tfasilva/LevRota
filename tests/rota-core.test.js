@@ -195,5 +195,14 @@ t('partida sem ponto não vira coordenada 0,0 (km absurdo do print)',()=>{
   assert.ok(r.remainingKm>0&&r.remainingKm<5,'remainingKm='+r.remainingKm);
   assert.strictEqual(r.semPartida,true);assert.strictEqual(r.packagesPending,4);
   assert.ok(r.eta-Date.now()<2*3600000,'eta longe demais');});
+t('quantidade de pacotes de cada pedido preservada p/ card de cada pacote',()=>{
+  const rows=[['Sequence','Stop','SPX TN','Destination Address','Bairro','City','Zipcode/Postal code','Latitude','Longitude','Pacotes'],
+    ['7','3','COD1','Rua A, 10','Centro','Cidade','79000-000','-20.44','-54.64','3'],
+    ['8','3','COD2','Rua A, 10','Centro','Cidade','79000-000','-20.44','-54.64','1']];
+  const r=R.parseImportRows(rows);
+  assert.strictEqual(r.paradas.length,1);assert.strictEqual(r.paradas[0].packages,4);
+  assert.deepStrictEqual(r.paradas[0].pedidos.map(x=>[x.code,x.sequence,x.packages]),
+    [['COD1',7,3],['COD2',8,1]]);
+});
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);

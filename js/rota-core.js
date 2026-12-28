@@ -347,7 +347,8 @@ function agruparParadas(paradas){
                  p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[]));
   e.code=e.codes[0]||'';
   const pedidoDe=x=>(x.pedidos&&x.pedidos.length)?x.pedidos
-    :[{code:x.code||'',sequence:x.ordemPacote??null,address:x.enderecoBase||x.address||'',
+    :[{code:x.code||'',sequence:x.ordemPacote??null,packages:Math.max(1,+x.packages||1),
+       address:x.enderecoBase||x.address||'',
        bairro:x.bairro||'',city:x.cidade||x.city||'',zip:x.cep||x.zip||'',lat:x.lat??null,lng:x.lng??null}];
   e.pedidos=[...pedidoDe(e),...pedidoDe(p)];
   e.sequencias=unicos(e.sequencias,p.sequencias).map(Number).sort((a,b)=>a-b);
@@ -456,7 +457,7 @@ function parseImportRows(rows,mapaManual){
    enderecoBase:r.destino,bairro:r.bairro,cidade:r.city,cep:r.zip,
    phone:r.phone,packages:r.packages,
    code:r.code,codes:r.code?[r.code]:[],
-   pedidos:[{code:r.code,sequence:r.sequence,address:r.destino,
+   pedidos:[{code:r.code,sequence:r.sequence,packages:r.packages,address:r.destino,
      bairro:r.bairro,city:r.city,zip:r.zip,lat:r.lat,lng:r.lng}],
    paradaOriginal:r.stop,ordemPacote:r.sequence,sequencias:r.sequence!=null?[r.sequence]:[],
    rotaId:r.rotaId,window:r.window,note:r.note,lat:r.lat,lng:r.lng}));

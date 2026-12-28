@@ -129,3 +129,10 @@ teste('importacao ja nasce otimizada, mapa e cards na ordem',()=>{
    'Rota no mapa'])
   assert((html+app).includes(trecho),trecho);
 });
+
+teste('card separado para cada pacote, com ordem e ID',()=>{
+ for(const trecho of ['function pacotesDaParada','function cardsPacotes','pacote-card',
+   'Ordem do pacote','ID / código','pacotes nesta parada — um card para cada pacote',
+   'Sem código na lista','saco-pacote-card'])
+  assert((app+css).includes(trecho),trecho);
+});
