@@ -48,6 +48,9 @@ async function senhaConfere(usuario,senha){
 function senhaValida(senha){return String(senha||'').length>=6&&String(senha||'').length<=32;}
 function iniciais(nome){return String(nome||'U').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'U';}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('oculto');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.add('oculto'),3400);}
+// Erro no login: motivo fixo no card (não some sozinho) + toast por cima do bloqueio.
+function erroLogin(msg){const e=$('bloqueioErro');if(e){e.textContent=msg;e.classList.remove('oculto');}toast(msg);}
+function limparErroLogin(){const e=$('bloqueioErro');if(e){e.textContent='';e.classList.add('oculto');}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const temPonto=p=>p&&isFinite(p.lat)&&isFinite(p.lng);
@@ -377,7 +380,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-banco-levbase').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-erro-login').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -869,58 +872,59 @@ function prepararBloqueio(){
   'Usuário sem senha não entra: o administrador precisa definir a senha dele no gerenciador.';
 }
 $('btnDesbloquear').onclick=async()=>{
- if(Date.now()<bloqueioAte){toast('🔒 Muitas tentativas. Aguarde 1 minuto.');return;}
+ limparErroLogin();
+ if(Date.now()<bloqueioAte){erroLogin('🔒 Muitas tentativas. Aguarde 1 minuto e tente de novo.');return;}
  const senha=$('bloqueioSenha').value;
  if(firebaseAtivo){
   const email=$('bloqueioEmail').value.trim().toLowerCase();
-  if(!email){toast('Digite seu e-mail.');return;}
-  if(!senhaValida(senha)){toast('Senha precisa ter de 6 a 32 caracteres.');return;}
+  if(!email){erroLogin('Digite seu e-mail.');return;}
+  if(!senhaValida(senha)){erroLogin('Senha precisa ter de 6 a 32 caracteres.');return;}
   try{
    if(modoCadastroFirebase){
     const nome=$('bloqueioNome').value.trim();
-    if(!nome){toast('Digite seu nome.');return;}
-    if(senha!==$('bloqueioConfirmar').value){toast('As senhas não conferem.');return;}
+    if(!nome){erroLogin('Digite seu nome.');return;}
+    if(senha!==$('bloqueioConfirmar').value){erroLogin('As senhas não conferem — confira a confirmação.');return;}
     const r=await LevRotaFirebase.cadastrar(nome,email,senha);
     perfilFirebase=r.perfil;modoCadastroFirebase=false;
     $('bloqueioSenha').value='';$('bloqueioConfirmar').value='';
     document.body.classList.add('bloqueado');prepararBloqueio();
-    toast('📝 Conta criada — aguardando o administrador liberar.');
+    limparErroLogin();toast('📝 Conta criada — aguardando o administrador liberar.');
    }else{
     await LevRotaFirebase.entrar(email,senha);
     $('bloqueioSenha').value='';
-    toast('🔓 Entrando…');
+    limparErroLogin();toast('🔓 Entrando…');
    }
    falhasLogin=0;
-  }catch(e){registrarFalhaLogin();toast('🔒 '+LevRotaFirebase.mensagemErro(e));}
+  }catch(e){registrarFalhaLogin();erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));}
   return;
  }
  const primeiroUso=!bancoUsuarios.usuarios.some(u=>u.papel==='admin'&&u.pinHash);
  if(primeiroUso){
   const nome=$('bloqueioNome').value.trim();
-  if(!nome){toast('Digite o nome do administrador.');return;}
-  if(!senhaValida(senha)){toast('Senha precisa ter de 6 a 32 caracteres.');return;}
-  if(senha!==$('bloqueioConfirmar').value){toast('As senhas não conferem.');return;}
+  if(!nome){erroLogin('Digite o nome do administrador.');return;}
+  if(!senhaValida(senha)){erroLogin('Senha precisa ter de 6 a 32 caracteres.');return;}
+  if(senha!==$('bloqueioConfirmar').value){erroLogin('As senhas não conferem — confira a confirmação.');return;}
   let admin=bancoUsuarios.usuarios.find(u=>u.papel==='admin')||usuarioAtual();
   admin.nome=nome;admin.papel='admin';admin.pinHash=await hashPin(senha);
   bancoUsuarios.atualId=admin.id;estado=bancoUsuarios.dados[admin.id];
   render();renderRotasSalvas();abrirSessao();toast('🔐 Administrador criado. Acesso controlado ativo.');return;}
  const usuario=bancoUsuarios.usuarios.find(u=>u.id===$('bloqueioUsuario').value);
- if(!usuario||!usuario.pinHash){toast('🔒 Este usuário está sem senha. O administrador precisa definir.');return;}
+ if(!usuario||!usuario.pinHash){erroLogin('🔒 Este usuário está sem senha. O administrador precisa definir.');return;}
  if(!await senhaConfere(usuario,senha)){registrarFalhaLogin();
-  toast(Date.now()<bloqueioAte?'🔒 Muitas tentativas. Aguarde 1 minuto.':'🔒 Senha incorreta.');return;}
+  erroLogin(Date.now()<bloqueioAte?'🔒 Muitas tentativas. Aguarde 1 minuto e tente de novo.':'🔒 Senha incorreta — confira e tente de novo.');return;}
  falhasLogin=0;bancoUsuarios.atualId=usuario.id;estado=bancoUsuarios.dados[usuario.id];
  $('bloqueioSenha').value='';render();renderRotasSalvas();abrirSessao();
  toast('👤 Bem-vindo, '+usuario.nome+'.');
 };
 $('bloqueioSenha').addEventListener('keydown',e=>{if(e.key==='Enter')$('btnDesbloquear').click();});
 $('btnBloquearAgora').onclick=()=>{bloquearAgora();toast('🔒 LevRota bloqueado.');};
-$('btnAlternarCadastro').onclick=()=>{modoCadastroFirebase=!modoCadastroFirebase;prepararBloqueio();};
+$('btnAlternarCadastro').onclick=()=>{modoCadastroFirebase=!modoCadastroFirebase;limparErroLogin();prepararBloqueio();};
 $('btnRecuperarSenha').onclick=async()=>{
  const email=$('bloqueioEmail').value.trim().toLowerCase();
- if(!email){toast('Digite seu e-mail para receber o link de nova senha.');return;}
+ limparErroLogin();if(!email){erroLogin('Digite seu e-mail para receber o link de nova senha.');return;}
  try{await LevRotaFirebase.recuperarSenha(email);
-  toast('📧 Link de nova senha enviado para '+email+'.');}
- catch(e){toast('🔒 '+LevRotaFirebase.mensagemErro(e));}};
+  limparErroLogin();toast('📧 Link de nova senha enviado para '+email+'.');}
+ catch(e){erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));}};
 $('btnSairFirebase').onclick=()=>{bloquearAgora();toast('🔒 Você saiu.');};
 if(firebaseAtivo){
  document.body.classList.add('bloqueado');prepararBloqueio();
@@ -933,7 +937,6 @@ if(firebaseAtivo){
     toast('👤 Bem-vindo, '+(perfil.nome||perfil.email)+'.');}
    else{perfilFirebase=perfil;usuariosFirebase=[];
     document.body.classList.add('bloqueado');prepararBloqueio();}
-  }catch(e){toast('🔒 '+LevRotaFirebase.mensagemErro(e));
-   document.body.classList.add('bloqueado');prepararBloqueio();}
- }).catch(e=>toast('🔒 '+LevRotaFirebase.mensagemErro(e)));
+  }catch(e){document.body.classList.add('bloqueado');prepararBloqueio();erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));}
+ }).catch(e=>erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e)));
 }else if(sessaoValida())abrirSessao();else bloquearAgora();

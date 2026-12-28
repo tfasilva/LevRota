@@ -39,7 +39,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0}
 .parada .acoes .btn{padding:9px 11px;font-size:.88rem;flex:1;min-width:104px}
 .parada .acoes .mini{flex:0;min-width:44px}
 .btn.feito{background:var(--ok);color:#fff;border-color:transparent}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;background:#14201b;color:#fff;padding:12px 18px;border-radius:14px;z-index:50;max-width:92vw;text-align:center;box-shadow:var(--sombra)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;background:#14201b;color:#fff;padding:12px 18px;border-radius:14px;z-index:300;max-width:92vw;text-align:center;box-shadow:var(--sombra)}
 footer{text-align:center;color:var(--muted);padding:10px}
 @media print{.topo,.acoes-rota,.parada .acoes,footer,.aviso-estimativa{display:none}body{background:#fff}}
 
@@ -193,7 +193,8 @@ body.bloqueado{overflow:hidden}
 body.bloqueado>.bloqueio{position:fixed;inset:0;z-index:200;display:grid;place-items:center;
  padding:18px;background:radial-gradient(circle at 85% 8%,rgba(255,255,255,.18) 0 70px,transparent 71px),
  linear-gradient(150deg,#073d2b,#0b6e4f 58%,#0e8a63)}
-body.bloqueado>section:not(.bloqueio),body.bloqueado>footer,body.bloqueado>.toast,body.bloqueado>.menu-lateral,body.bloqueado>.menu-fundo,body.bloqueado>.vista-barra{visibility:hidden}
+body.bloqueado>section:not(.bloqueio),body.bloqueado>footer,body.bloqueado>.menu-lateral,body.bloqueado>.menu-fundo,body.bloqueado>.vista-barra{visibility:hidden}
+/* Toast fica visível por cima do bloqueio: é ele que diz o porquê do erro no login. */
 .bloqueio-card{width:min(420px,100%);background:var(--card);color:var(--texto);border-radius:24px;
  padding:26px 22px;box-shadow:0 22px 60px rgba(0,0,0,.35);display:grid;gap:13px;text-align:center}
 .bloqueio-logo{font-size:2.6rem;background:linear-gradient(135deg,var(--marca),var(--marca2));
@@ -201,6 +202,8 @@ body.bloqueado>section:not(.bloqueio),body.bloqueado>footer,body.bloqueado>.toas
 .bloqueio-card h1{margin:0;font-size:2rem}.bloqueio-card p{margin:0;color:var(--muted);line-height:1.45}
 .bloqueio-card label{text-align:left}.bloqueio-btn{width:100%;min-height:56px}
 .bloqueio-card small{color:var(--muted);line-height:1.45}
+.bloqueio-erro{background:rgba(198,40,40,.12);color:#b71c1c;border:1.5px solid rgba(198,40,40,.55);border-radius:14px;padding:12px 14px;font-weight:700;line-height:1.45;text-align:left}
+body.escuro .bloqueio-erro{background:rgba(239,83,80,.16);color:#ffcdd2;border-color:rgba(239,83,80,.65)}
 .campo-senha{position:relative;display:block}
 .campo-senha input{padding-right:52px}
 .olho-senha{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;

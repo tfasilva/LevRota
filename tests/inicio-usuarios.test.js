@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261228-levrota-banco-levbase';
+ const v='20261228-levrota-erro-login';
  assert(html.split(v).length-1===6);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261228-banco-levbase'")&&sw.split(v).length-1===6);
+ assert(sw.includes("CACHE='levrota-20261228-erro-login'")&&sw.split(v).length-1===6);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
@@ -63,5 +63,20 @@ teste('Sequence nomeada como ordem do pacote em toda a tela',()=>{
  assert(html.includes('ordem do pacote'));
  assert(mapa.includes('Ordem do pacote '));
  assert(!app.includes('Onde está a sequência'));
+});
+teste('erro no login aparece: toast por cima do bloqueio e motivo fixo no card',()=>{
+ assert(html.includes('id="bloqueioErro"')&&html.includes('role="alert"'));
+ assert(css.includes('.bloqueio-erro{')&&css.includes('body.escuro .bloqueio-erro{'));
+ // Causa raiz: o bloqueio escondia o toast e ficava por cima dele (z 200 > 50).
+ assert(!/body\.bloqueado>\.toast[^}]*visibility:hidden/.test(css),'toast não pode ser escondido pelo bloqueio');
+ const zToast=Number((css.match(/\.toast\{[^}]*z-index:(\d+)/)||[])[1]);
+ const zBloqueio=Number((css.match(/body\.bloqueado>\.bloqueio\{[^}]*z-index:(\d+)/)||[])[1]);
+ assert(zToast>zBloqueio,'toast acima do bloqueio: '+zToast+' > '+zBloqueio);
+ for(const trecho of ['function erroLogin(','function limparErroLogin(',
+  "erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e))",'Senha incorreta — confira'])
+  assert(app.includes(trecho),trecho);
+ const acesso=fs.readFileSync(path.join(raiz,'js/firebase-acesso.js'),'utf8');
+ for(const codigo of ['auth/invalid-credential','auth/unauthorized-domain','auth/network-request-failed','permission-denied'])
+  assert(acesso.includes(codigo),codigo);
 });
 console.log(`inicio-usuarios: ${passando}/${total} passando`);

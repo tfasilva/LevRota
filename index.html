@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-banco-levbase">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-erro-login">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -25,6 +25,7 @@
       <span class="campo-senha"><input id="bloqueioSenha" type="password" autocomplete="current-password" placeholder="Sua senha"><button type="button" class="olho-senha" data-olho-senha="bloqueioSenha" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">👁️</button></span></label>
     <label id="bloqueioConfirmarRotulo" class="oculto">Confirmar senha
       <span class="campo-senha"><input id="bloqueioConfirmar" type="password" autocomplete="new-password" placeholder="Repita a senha"><button type="button" class="olho-senha" data-olho-senha="bloqueioConfirmar" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">👁️</button></span></label>
+    <div id="bloqueioErro" class="bloqueio-erro oculto" role="alert" aria-live="assertive"></div>
     <button id="btnDesbloquear" class="btn primario grande bloqueio-btn">🔓 Entrar</button>
     <div class="linha bloqueio-acoes">
       <button id="btnAlternarCadastro" class="btn oculto" type="button">Criar conta</button>
@@ -311,10 +312,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-banco-levbase"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-banco-levbase"></script>
-<script src="js/rota-core.js?v=20261228-levrota-banco-levbase"></script>
-<script src="js/mapa.js?v=20261228-levrota-banco-levbase"></script>
-<script src="js/app.js?v=20261228-levrota-banco-levbase"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-erro-login"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-erro-login"></script>
+<script src="js/rota-core.js?v=20261228-levrota-erro-login"></script>
+<script src="js/mapa.js?v=20261228-levrota-erro-login"></script>
+<script src="js/app.js?v=20261228-levrota-erro-login"></script>
 </body>
 </html>
