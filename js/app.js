@@ -614,7 +614,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-inicio-sacos').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-sacos-fechados').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -882,6 +882,7 @@ function renderDashboard(r){
 }
 // --- Organização dos pacotes em sacos (janela própria, com Sair) ---
 let filtroOrganizacao='todos';
+const sacosAbertos=new Set(); // sacos nascem fechados; + abre o detalhe
 function renderOrganizacao(){
  const caixa=$('listaSacos');if(!caixa)return;
  const porSaco=Math.max(1,Math.min(100,+estado.pacotesPorSaco||10));
@@ -893,19 +894,31 @@ function renderOrganizacao(){
  const totalPacotes=estado.paradas.reduce((a,x)=>a+(+x.packages||1),0);
  const pendentes=estado.paradas.filter(x=>x.status==='pendente');
  const carregados=pendentes.filter(x=>x.carregado).length;
+ const sacosVariados=sacos.filter(s=>s.ordensVariadas).length;
  $('organizacaoResumo').innerHTML=estado.paradas.length
   ?`🧺 <strong>${sacos.length} saco(s)</strong> de até <strong>${porSaco} pacotes</strong> · <strong>${totalPacotes} pacotes</strong> em <strong>${estado.paradas.length} paradas</strong>`
    +` · ✅ carregados <strong>${carregados}/${pendentes.length}</strong> paradas pendentes`
    +(estado.otimizadaEm?' · ✨ ordem otimizada':' · ⚠️ ordem atual — otimize antes de separar')
+   +(sacosVariados?`<br>⚠️ <strong>${sacosVariados} saco(s) com ordens do pacote variadas</strong> — confira a ordem e o ID de cada pacote antes de fechar o saco, para não colocar pacote em saco errado.`:'')
   :'Nenhum pacote ainda — importe a lista do dia primeiro.';
  caixa.innerHTML=sacos.map(saco=>{
   const itens=saco.itens.filter(item=>filtroOrganizacao==='todos'||item.parada.status==='pendente');
   if(!itens.length)return'';
   const pacotesVisiveis=itens.reduce((a,item)=>a+item.pacotes,0);
-  return `<article class="saco-card">
-   <header class="saco-cab"><span class="saco-num">🧺 Saco ${saco.numero}</span>
-    <span class="saco-meta">paradas ${saco.posicaoInicial} a ${saco.posicaoFinal} · ${pacotesVisiveis} pacote(s)${filtroOrganizacao==='pendente'?' pendente(s)':''}</span></header>
-   <ol class="saco-itens">${itens.map(item=>{
+  const aberto=sacosAbertos.has(saco.numero);
+  const faixa=(a,b)=>a===b?String(a):a+' a '+b;
+  const ordens=saco.ordensPacote.map(n=>'#'+n).join(', ');
+  const avisoOrdens=saco.ordensVariadas
+   ?`<p class="saco-alerta" role="alert">⚠️ <strong>Ordens do pacote variadas neste saco:</strong> ${ordens}. Não separe só pelo número da ordem — confira a ordem e o ID de cada pacote para não colocar em saco errado.</p>`
+   :saco.ordensPacote.length
+    ?`<p class="saco-ordens-ok">✅ Ordens do pacote em sequência: ${ordens}.</p>`
+    :`<p class="saco-alerta" role="alert">⚠️ <strong>Sem ordem do pacote na lista</strong> — confira pelo ID/endereço para não colocar em saco errado.</p>`;
+  return `<article class="saco-card${aberto?' aberto':''}">
+   <header class="saco-cab"><span class="saco-titulo"><span class="saco-num">🧺 Saco ${saco.numero} / Ordem ${faixa(saco.pacoteInicial,saco.pacoteFinal)} | Paradas ${faixa(saco.posicaoInicial,saco.posicaoFinal)}</span>
+    <span class="saco-meta">${saco.pacotes} pacote(s)${filtroOrganizacao==='pendente'?' · '+pacotesVisiveis+' pendente(s) neste filtro':''}</span></span>
+    <button class="btn saco-alternar" data-saco-alternar="${saco.numero}" aria-expanded="${aberto}" aria-label="${aberto?'Fechar':'Abrir'} pacotes do Saco ${saco.numero}">${aberto?'−':'+'}</button></header>
+   ${avisoOrdens}
+   <ol class="saco-itens"${aberto?'':' hidden'}>${itens.map(item=>{
      const x=item.parada;
      const ordens=rotuloOrdemPacote(x),codigos=codigosParada(x);
      return `<li class="saco-item ${x.status}">
@@ -924,6 +937,7 @@ function renderOrganizacao(){
 }
 function abrirOrganizacao(){
  if(!estado.paradas.length){toast('Importe a lista do dia primeiro para organizar os pacotes.');return;}
+ sacosAbertos.clear(); // toda abertura: sacos fechados, + detalha
  renderOrganizacao();
  $('organizacaoPacotes').classList.remove('oculto');
  document.body.classList.add('organizacao-aberta');
@@ -937,16 +951,20 @@ function fecharOrganizacao(){
 $('btnOrganizacao').onclick=abrirOrganizacao;
 $('btnSairOrganizacao').onclick=fecharOrganizacao;
 $('btnSairOrganizacaoFim').onclick=fecharOrganizacao;
-$('separacaoSacos').onchange=e=>{estado.pacotesPorSaco=+e.target.value||10;render();};
+$('separacaoSacos').onchange=e=>{estado.pacotesPorSaco=+e.target.value||10;sacosAbertos.clear();render();};
 $('pacotesPorSaco').onchange=e=>{
  const v=Math.max(1,Math.min(100,Math.floor(+e.target.value)||10));
- estado.pacotesPorSaco=v;render();toast('🧺 Separação: de '+v+' em '+v+' pacotes por saco.');};
+ estado.pacotesPorSaco=v;sacosAbertos.clear();render();toast('🧺 Separação: de '+v+' em '+v+' pacotes por saco.');};
 $('filtroOrganizacao').addEventListener('click',e=>{
  const btn=e.target.closest('[data-filtro-organizacao]');if(!btn)return;
  filtroOrganizacao=btn.dataset.filtroOrganizacao;
  document.querySelectorAll('[data-filtro-organizacao]').forEach(x=>x.classList.toggle('ativa',x===btn));
  renderOrganizacao();});
 $('listaSacos').addEventListener('click',e=>{
+ const alternar=e.target.closest('[data-saco-alternar]');
+ if(alternar){const n=+alternar.dataset.sacoAlternar;
+  if(sacosAbertos.has(n))sacosAbertos.delete(n);else sacosAbertos.add(n);
+  renderOrganizacao();return;}
  const btn=e.target.closest('[data-saco-carregado]');if(!btn)return;
  const parada=estado.paradas.find(x=>x.id===btn.dataset.sacoCarregado);if(!parada)return;
  parada.carregado=!parada.carregado;render();});

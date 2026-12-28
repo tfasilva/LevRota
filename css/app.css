@@ -470,7 +470,14 @@ body.organizacao-aberta{overflow:hidden}
  border-bottom:1px solid var(--borda);padding-bottom:10px}
 .saco-num{font-size:1.2rem;font-weight:900;color:var(--marca)}
 body.escuro .saco-num{color:#55d6a4}
+.saco-titulo{display:grid;gap:3px;min-width:0}
 .saco-meta{color:var(--muted);font-weight:700;font-size:.88rem}
+.saco-alternar{flex:none;width:52px;height:52px;padding:0;font-size:1.7rem;line-height:1;border-radius:14px}
+.saco-alerta{margin:11px 0 0;padding:11px 13px;border-radius:12px;line-height:1.5;
+ background:#fff4d6;border:1px solid #e3b341;color:#6b4e00}
+body.escuro .saco-alerta{background:#3a2d08;border-color:#8a6d1f;color:#ffd97a}
+.saco-ordens-ok{margin:11px 0 0;color:var(--muted);font-weight:700;line-height:1.5}
+.saco-card:not(.aberto) .saco-cab{border-bottom:none;padding-bottom:0}
 .saco-itens{list-style:none;margin:6px 0 0;padding:0;display:grid}
 .saco-item{display:flex;gap:11px;align-items:center;padding:11px 0;border-bottom:1px dashed var(--borda)}
 .saco-item:last-child{border-bottom:none}
