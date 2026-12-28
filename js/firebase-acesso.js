@@ -117,6 +117,7 @@
   const PRECO_TEXTO = 'R$ 29,90';
   const DIAS_TESTE = 3;
   const DIAS_PAGO = 30;
+  const MESES_PAGO_MAX = 12;
   function dataCampo(perfil, campo) {
     const v = perfil && perfil[campo];
     if (!v) return null;
@@ -175,6 +176,7 @@
     precoTexto: PRECO_TEXTO,
     diasTeste: DIAS_TESTE,
     diasPago: DIAS_PAGO,
+    mesesPagoMax: MESES_PAGO_MAX,
     assinaturaInfo,
     historicoPagamentos,
     acessoLiberado(perfil) {
@@ -202,22 +204,26 @@
       });
       return ate;
     },
-    // Administrador vira pago ao receber o pagamento: a contagem de
-    // 30 dias começa no dia desta alteração e o pagamento fica no
-    // histórico (dia/mês em que virou pago) para controle.
-    async marcarPago(uid, perfilAtual) {
+    // Administrador vira pago ao receber o pagamento, pelo prazo que a
+    // pessoa pagou: de 1 mês até 1 ano (1 a 12 meses de 30 dias). A
+    // contagem começa no dia desta alteração e o pagamento fica no
+    // histórico (dia/mês em que virou pago, prazo e valor) para controle.
+    async marcarPago(uid, perfilAtual, meses) {
       const { db, fsMod } = await carregar();
+      const mesesPago = Math.min(MESES_PAGO_MAX, Math.max(1, Math.floor(Number(meses) || 1)));
+      const dias = mesesPago * DIAS_PAGO;
+      const valor = Math.round(PRECO_MENSALIDADE * mesesPago * 100) / 100;
       const agora = new Date();
-      const ate = new Date(agora.getTime() + DIAS_PAGO * 86400000);
+      const ate = new Date(agora.getTime() + dias * 86400000);
       const historico = (perfilAtual && Array.isArray(perfilAtual.historicoPagamentos)
         ? perfilAtual.historicoPagamentos.slice() : []);
-      historico.push({ pagoEm: agora, ate, valor: PRECO_MENSALIDADE, dias: DIAS_PAGO });
+      historico.push({ pagoEm: agora, ate, valor, dias, meses: mesesPago });
       await fsMod.updateDoc(fsMod.doc(db, 'usuarios', uid), {
         liberado: true,
         statusPagamento: 'pago',
         pagoEm: fsMod.serverTimestamp(),
         assinaturaAte: ate,
-        assinaturaValor: PRECO_MENSALIDADE,
+        assinaturaValor: valor,
         assinaturaAtualizadaEm: fsMod.serverTimestamp(),
         historicoPagamentos: historico.slice(-240)
       });

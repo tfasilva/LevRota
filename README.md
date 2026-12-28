@@ -6,7 +6,8 @@ motoristas: cadastro nasce **em análise** — na tela de análise aparece o con
 WhatsApp do administrador clicável, já com os dados da pessoa na mensagem; o
 administrador pode habilitar um **teste de 3 dias** e, depois, o acesso continua só
 com o status **pago**: ao receber o pagamento (Pix manual, sem gateway), ele vira
-pago e a contagem de **30 dias começa no dia da alteração**; vencido, bloqueia até
+pago, escolhendo o **prazo pago, de 1 mês até 1 ano**, e a contagem
+começa no dia da alteração; vencido, bloqueia até
 pagar e virar pago de novo, com **histórico de pagamentos** por usuário.
 Aplicativo web instalável (PWA): abre pelo navegador, adiciona à tela inicial e funciona offline
 depois da primeira abertura. Os dados ficam só no aparelho (navegador), com backup em JSON.
@@ -179,8 +180,8 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   aguardando pagamento/receita mensal/administradores), busca e filtros
   (⏳ Em análise, 🧪 Teste, ✅ Pagos, 💳 Aguardando pagamento), e por
   usuário: **🧪 Habilitar teste de 3 dias** (uma vez, a partir da análise),
-  **✅ Virar pago · +30 dias** (a contagem começa no dia em que ele altera
-  para pago), **📅 Vencimento** para ajustar a data, bloquear, trocar
+  **✅ Virar pago** (escolhe o prazo que a pessoa pagou, de 1 a 12 meses;
+  a contagem começa no dia em que ele altera para pago), **📅 Vencimento** para ajustar a data, bloquear, trocar
   papel, nome, senha, limite de logins e excluir. Status, teste, dia em
   que virou pago e vencimento ficam em `usuarios/{uid}`
   (`statusPagamento`, `testeAte`, `pagoEm`, `assinaturaAte`) e cada

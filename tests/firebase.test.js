@@ -137,13 +137,16 @@ teste('teste de 3 dias, virar pago 30 dias e historico de pagamentos', () => {
   assert.strictEqual(hist.length, 2);
   assert(hist[0].pagoEm.getTime() > hist[1].pagoEm.getTime());
   // Virar pago conta 30 dias do dia da alteracao e guarda no historico.
-  assert(acesso.includes('agora.getTime() + DIAS_PAGO * 86400000'));
+  assert(acesso.includes('agora.getTime() + dias * 86400000'));
+  assert(acesso.includes('MESES_PAGO_MAX = 12'),'prazo pago de 1 mes ate 1 ano');
+  assert(app.includes('Quantos meses'),'administrador escolhe o prazo ao virar pago');
+  assert(app.includes('marcarPago(u.uid,u,meses)'));
   assert(acesso.includes('historico.push({ pagoEm: agora, ate'));
   assert(acesso.includes('Date.now() + DIAS_TESTE * 86400000'));
-  for (const trecho of ['🧪 Habilitar teste de 3 dias', '✅ Virar pago · +30 dias',
+  for (const trecho of ['🧪 Habilitar teste de 3 dias', '✅ Virar pago',
     '📅 Vencimento', '💳 Aguardando pagamento', '🧾 Histórico de pagamentos',
     'Receita mensal', 'data-filtro-usuario="vencidas"', 'textoAssinatura',
-    'LevRotaFirebase.acessoLiberado(perfil)', 'marcarPago(u.uid,u)',
+    'LevRotaFirebase.acessoLiberado(perfil)', 
     'habilitarTeste(u.uid)', '⏳ Em análise', '🧪 Teste acabou'])
     assert((html+app).includes(trecho), trecho);
   assert(!/sem mensalidade/i.test(html+app), 'nenhum "sem mensalidade" na tela');
