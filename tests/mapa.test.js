@@ -48,6 +48,13 @@ t('ficha da parada em folha inferior, limpa e com acoes reais',()=>{
   for(const trecho of ['.mapa-proxima{','.ficha-abas{','.ficha-rodape{','.ficha-segmento button.ativa{'])
    assert.ok(css.includes(trecho),trecho);
 });
+t('mapa embutido mais alto no celular, sem apertar os pins',()=>{
+  const fs=require('fs'),path=require('path');
+  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+  assert.ok(css.includes('.mapa-painel:not(.tela-cheia) .mapa-caixa{height:clamp(440px,62dvh,560px)}'),'altura ampla');
+  assert.ok(css.includes('.mapa-painel:not(.tela-cheia) .mapa-caixa{height:clamp(440px,64dvh,540px)}'),'altura no celular');
+  assert.ok(!css.includes('.mapa-painel .mapa-caixa{height:320px}'),'sem altura apertada antiga');
+  assert.ok(css.includes('.mapa-painel.tela-cheia .mapa-caixa{height:auto}'),'tela cheia continua inteira');});
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
 
