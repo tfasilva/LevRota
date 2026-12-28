@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-cards-limpos">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-valores-login">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -37,8 +37,10 @@
     <div class="linha bloqueio-acoes">
       <button id="btnAlternarCadastro" class="btn oculto" type="button">Criar conta</button>
       <button id="btnRecuperarSenha" class="btn oculto" type="button">Esqueci a senha</button>
+      <button id="btnValoresLogin" class="btn" type="button" aria-expanded="false" aria-controls="painelValoresLogin">💰 Valores</button>
       <button id="btnSairFirebase" class="btn oculto" type="button">Sair</button>
     </div>
+    <div id="painelValoresLogin" class="painel-valores oculto"><p><strong>💳 Mensalidade:</strong> R$ 29,90/mês por motorista</p><p>Sem limite de paradas. A conta nasce aguardando liberação do administrador após o pagamento.</p></div>
     <small id="bloqueioAviso">Acesso controlado neste aparelho. Só o administrador cria, edita, exclui, exporta e importa usuários.</small>
   </div>
 </section>
@@ -388,10 +390,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-cards-limpos"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-cards-limpos"></script>
-<script src="js/rota-core.js?v=20261228-levrota-cards-limpos"></script>
-<script src="js/mapa.js?v=20261228-levrota-cards-limpos"></script>
-<script src="js/app.js?v=20261228-levrota-cards-limpos"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-valores-login"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-valores-login"></script>
+<script src="js/rota-core.js?v=20261228-levrota-valores-login"></script>
+<script src="js/mapa.js?v=20261228-levrota-valores-login"></script>
+<script src="js/app.js?v=20261228-levrota-valores-login"></script>
 </body>
 </html>

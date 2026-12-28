@@ -798,6 +798,9 @@ $('btnCompartilhar').onclick=()=>{
   window.open('https://wa.me/?text='+encodeURIComponent(linhas.join('\n')),'_blank');
 };
 
+const btnValoresLogin=$('btnValoresLogin');
+if(btnValoresLogin)btnValoresLogin.onclick=()=>{const pv=$('painelValoresLogin');const abrir=pv.classList.contains('oculto');
+ pv.classList.toggle('oculto',!abrir);btnValoresLogin.setAttribute('aria-expanded',String(abrir));};
 const btnValores=$('btnValores');
 if(btnValores)btnValores.onclick=()=>{const pv=$('painelValores');const abrir=pv.classList.contains('oculto');
  pv.classList.toggle('oculto',!abrir);btnValores.setAttribute('aria-expanded',String(abrir));};
@@ -899,11 +902,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-cards-limpos')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-cards-limpos');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-valores-login')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-valores-login');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-cards-limpos',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-valores-login',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
