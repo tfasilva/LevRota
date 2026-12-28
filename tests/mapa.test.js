@@ -29,7 +29,7 @@ t('latitude extrema não quebra a projeção',()=>{
 t('mapa fluido: arrastar por transform e abrir enquadrado',()=>{
   const fs=require('fs'),path=require('path');
   const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
-  assert.ok(js.includes('requestAnimationFrame(()=>requestAnimationFrame(enquadrar))'),'abrir enquadrado');
+  assert.ok(js.includes('requestAnimationFrame(()=>requestAnimationFrame(enquadrarSeSemMovimento))'),'abrir enquadrado');
   assert.ok(js.includes('if(r.width<50||r.height<50)return;'),'nao enquadra escondido');
   assert.ok(js.includes('aplicarTransformacao()'),'arrastar por transform');
   assert.ok(!js.includes("$('mapaTiles').innerHTML"),'tiles nao sao recriados a cada movimento');
@@ -48,6 +48,31 @@ t('ficha da parada em folha inferior, limpa e com acoes reais',()=>{
   for(const trecho of ['.mapa-proxima{','.ficha-abas{','.ficha-rodape{','.ficha-segmento button.ativa{'])
    assert.ok(css.includes(trecho),trecho);
 });
+t('mapa embutido mais alto no celular, sem apertar os pins',()=>{
+  const fs=require('fs'),path=require('path');
+  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+  assert.ok(css.includes('.mapa-painel:not(.tela-cheia) .mapa-caixa{height:clamp(440px,62dvh,560px)}'),'altura ampla');
+  assert.ok(css.includes('.mapa-painel:not(.tela-cheia) .mapa-caixa{height:clamp(440px,64dvh,540px)}'),'altura no celular');
+  assert.ok(!css.includes('.mapa-painel .mapa-caixa{height:320px}'),'sem altura apertada antiga');
+  assert.ok(css.includes('.mapa-painel.tela-cheia .mapa-caixa{height:auto}'),'tela cheia continua inteira');});
+t('zoom destravado: pinca confirma ao soltar o primeiro dedo e nao volta',()=>{
+  const fs=require('fs'),path=require('path');
+  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+  assert.ok(js.includes('pincaAtiva=false'),'estado da pinca');
+  assert.ok(js.includes('const eraPinca=pincaAtiva;'),'confirma pela pinca ativa, nao pela qtd restante');
+  assert.ok(js.includes('aplicarZoom(zoom+Math.log2(escala),ancora)'),'zoom da pinca aplicado');
+  assert.ok(!js.includes('const eraPinca=ponteiros.size===2;'),'sem descartar escala no 2o dedo');
+  assert.ok(js.includes('movimentouMapa=true'),'movimento destrava a vista');
+  assert.ok(js.includes('function enquadrarSeSemMovimento()'),'sem movimento enquadra a rota geral');
+  assert.ok(js.includes('if(!movimentouMapa)enquadrar();else desenhar();'),'preserva vista mexida');});
+t('ficha do item ampla na tela, sem informacao espremida no mapa',()=>{
+  const fs=require('fs'),path=require('path');
+  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+  assert.ok(css.includes('.mapa-card{position:fixed;'),'folha na tela inteira');
+  assert.ok(css.includes('max-height:min(86dvh,760px)'),'altura ampla');
+  assert.ok(css.includes('.mapa-card .ficha-chip{white-space:normal'),'chip nao corta');
+  assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'),'navegar sem espremer');
+  assert.ok(css.includes('@media(max-width:640px)')&&css.includes('.mapa-card .ficha-nav-btns{grid-template-columns:1fr 1fr}'),'celular em 2 colunas');});
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
 
