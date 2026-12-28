@@ -345,6 +345,7 @@ t('clicar no balao: mapa no topo e folha pela metade que puxa p/ cima/baixo',()=
  assert.ok(css.includes('.mapa-card.expandida{transform:translate(-50%,0)}'),'expandida inteira');
  assert.ok(css.includes('.ficha-puxar{')&&css.includes('touch-action:none'),'alca de arrastar');
  assert.ok(css.includes('transition:transform .3s'),'movimento fluido');
+ assert.ok(js.includes('const zoomPerto=Math.max(zoom,17)'),'clicar aproxima na setinha p/ ver o lado da rua');
 });
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);

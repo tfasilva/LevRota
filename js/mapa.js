@@ -546,9 +546,12 @@
     if(centro&&temPonto(p)){
       const caixa=$('mapaCaixa'),r=caixa.getBoundingClientRect();
       if(r.height>80){
-        const pp=projetar(p.lat,p.lng,zoom);
+        // Aproxima na setinha/balao para ver o lado da rua onde ela
+      // fica, com os detalhes na folha embaixo.
+      const zoomPerto=Math.max(zoom,17);
+      const pp=projetar(p.lat,p.lng,zoomPerto);
         movimentouMapa=true;
-        animarCamera(zoom,desprojetar(pp.x,pp.y+r.height*0.2,zoom),380);
+        animarCamera(zoomPerto,desprojetar(pp.x,pp.y+r.height*0.2,zoomPerto),420);
       }
     }
     const i=estado.paradas.findIndex(x=>x.id===p.id);
