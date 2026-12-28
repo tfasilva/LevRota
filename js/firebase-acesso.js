@@ -118,6 +118,10 @@
     async atualizarUsuario(uid, dados) {
       const { db, fsMod } = await carregar();
       await fsMod.updateDoc(fsMod.doc(db, 'usuarios', uid), dados);
+    },
+    async excluirUsuario(uid) {
+      const { db, fsMod } = await carregar();
+      await fsMod.deleteDoc(fsMod.doc(db, 'usuarios', uid));
     }
   };
 })();

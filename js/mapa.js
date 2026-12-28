@@ -164,27 +164,106 @@
       .map(([v,t,q])=>`<button class="mapa-chip${filtroMapa===v?' ativa':''}" data-filtro-mapa="${v}">${t} · ${q}</button>`).join('')
       +(semPonto?`<span class="mapa-chip aviso">⚠️ ${semPonto} sem ponto</span>`:'');
     $('mapaVazio').style.display=pontosRota().length?'none':'block';
+    atualizarSeloProxima();
   }
   function evitarMaps(){const cfg=(estado&&estado.cfg)||{};const a=[];if(cfg.evitarPedagio)a.push('tolls');if(cfg.evitarBalsa)a.push('ferries');return a.length?'&avoid='+a.join('|'):'';}
+  function avisarApp(){document.dispatchEvent(new CustomEvent('levrota:atualizar'));}
+  // Ficha da parada em folha inferior, limpa e prática: endereço grande,
+  // o essencial em chips e linhas, e confirmar em um toque no rodapé.
   function mostrarCard(p){
     selecionadaId=p?p.id:null;
-    const card=$('mapaCard');
+    const card=$('mapaCard'),seloProxima=$('mapaProxima');
+    if(seloProxima)seloProxima.classList.toggle('oculto',!!p||!proximaPendente());
     if(!p){card.classList.add('oculto');desenhar();return;}
     const i=estado.paradas.findIndex(x=>x.id===p.id);
     const destino=p.lat+','+p.lng;
-    const selo=p.status==='entregue'?'✅ Entregue':p.status==='falhou'?'✕ Não entregue':'⏳ Pendente';
+    const codigos=(p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[]));
+    const ordens=(typeof RotaCore!=='undefined'&&RotaCore.ordensPacote)?RotaCore.ordensPacote(p):[];
+    const cfg=estado.cfg||{};
     card.innerHTML=`
+      <div class="ficha-alca" aria-hidden="true"></div>
       <button class="mapa-card-fechar" id="mapaCardFechar" aria-label="Fechar">✕</button>
-      <div class="mapa-card-cab"><span class="mapa-card-num ${p.status}">${p.status==='entregue'?'✓':p.status==='falhou'?'✕':i+1}</span>
-        <div><strong>Parada ${i+1} de ${estado.paradas.length}</strong><small>${selo}${p.tipo==='coleta'?' · 🔙 Coleta':' · 📦 Entrega'} · 📦 ${p.packages||1} pacote(s)${p.paradaOriginal?' · 📍 Stop '+esc(p.paradaOriginal):''}${(RotaCore.ordensPacote&&RotaCore.ordensPacote(p).length)?' · 📦 Ordem do pacote '+RotaCore.ordensPacote(p).map(n=>'#'+n).join(', '):''}${(p.codes&&p.codes.length?p.codes:(p.code?[p.code]:[])).length?'<br>🏷️ '+(p.codes&&p.codes.length?p.codes:[p.code]).map(esc).join(' · '):''}</small></div></div>
-      <p class="mapa-card-end">${esc(p.address)}${p.name?'<br>👤 '+esc(p.name):''}${p.window?'<br>🕐 '+esc(p.window):''}${p.note?'<br>📝 '+esc(p.note):''}</p>
-      <div class="mapa-card-acoes">
-        <a class="btn primario" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${destino}&navigate=yes">🧭 Waze</a>
-        <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}">🗺️ Maps</a>
-        <button class="btn" id="mapaCardLista">📋 Ver na lista</button>
+      <strong class="ficha-end">${esc(p.enderecoBase||p.address)}</strong>
+      ${(p.bairro||p.cidade||p.cep)?`<span class="ficha-bairro">${esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))}</span>`:''}
+      <div class="ficha-chips">
+        <span class="ficha-chip destaque">● ${i+1}/${estado.paradas.length}</span>
+        <span class="ficha-chip">${p.status==='entregue'?'✅ Entregue':p.status==='falhou'?'✕ Não entregue':'⏳ Pendente'}</span>
+        ${p.window?`<span class="ficha-chip">🕐 ${esc(p.window)}</span>`:''}
+        ${ordens.length?`<span class="ficha-chip">📦 Ordem do pacote ${ordens.map(n=>'#'+n).join(', ')}</span>`:''}
+        ${codigos.length?`<span class="ficha-chip">🏷️ ${esc(codigos[0])}${codigos.length>1?' +'+(codigos.length-1):''}</span>`:''}
+      </div>
+      <div class="ficha-abas" role="tablist">
+        <button class="ficha-aba ativa" data-aba="parada" role="tab">📍 Parada</button>
+        <button class="ficha-aba" data-aba="agenda" role="tab">🗓️ Agenda</button>
+      </div>
+      <div class="ficha-painel" data-painel="parada">
+        <button class="ficha-linha" id="fichaDuracao"><span>⏳ Duração</span><strong>${cfg.paradaMin??2} min ›</strong></button>
+        <div class="ficha-linha"><span>🚚 Tipo</span>
+          <span class="ficha-segmento">
+            <button data-tipo="entrega" class="${p.tipo!=='coleta'?'ativa':''}">Entrega</button>
+            <button data-tipo="coleta" class="${p.tipo==='coleta'?'ativa':''}">Coleta</button>
+          </span></div>
+        <div class="ficha-linha"><span>📦 Pacotes</span>
+          <span class="ficha-pacotes">
+            <button id="fichaMenos" aria-label="Um pacote a menos">−</button>
+            <strong>${p.packages||1} un</strong>
+            <button id="fichaMais" aria-label="Um pacote a mais">＋</button>
+          </span></div>
+        <button class="ficha-linha" id="fichaLocalizador"><span>🔦 Localizador de pacote</span><strong>›</strong></button>
+        <div class="ficha-linha ficha-nav"><span>🧭 Navegar</span>
+          <span class="ficha-nav-btns">
+            <a class="btn primario" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${destino}&navigate=yes">Waze</a>
+            <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}">Maps</a>
+            <button class="btn" id="mapaCardLista">Lista</button>
+          </span></div>
+      </div>
+      <div class="ficha-painel oculto" data-painel="agenda">
+        <div class="ficha-linha"><span>🕐 Janela</span><strong>${esc(p.window||'Sem horário marcado')}</strong></div>
+        <div class="ficha-linha"><span>🎯 Prioridade</span><strong>${['🔴 Alta','🟡 Normal','🟢 Baixa'][p.priority??1]}</strong></div>
+        ${p.name?`<div class="ficha-linha"><span>👤 Quem recebe</span><strong>${esc(p.name)}</strong></div>`:''}
+        ${p.paradaOriginal?`<div class="ficha-linha"><span>📍 Stop original</span><strong>${esc(p.paradaOriginal)}</strong></div>`:''}
+        ${p.note?`<div class="ficha-linha"><span>📝 Observação</span><strong>${esc(p.note)}</strong></div>`:''}
+        ${p.doneAt?`<div class="ficha-linha"><span>🕐 Registro</span><strong>${esc(p.doneAt)}${p.recebedor?' · '+esc(p.recebedor):''}${p.motivoFalha?' · '+esc(p.motivoFalha):''}</strong></div>`:''}
+      </div>
+      <div class="ficha-rodape">
+        <button class="btn" id="fichaRefinar">⏭️ Ser a próxima</button>
+        ${p.status==='pendente'
+          ?'<button class="btn primario ficha-confirmar" id="fichaConfirmar">✅ Confirmar entrega</button>'
+          :'<button class="btn primario ficha-confirmar" id="fichaReabrir">↩️ Reabrir parada</button>'}
       </div>`;
     card.classList.remove('oculto');
+    const atualizar=()=>{avisarApp();mostrarCard(estado.paradas.find(x=>x.id===p.id));};
     $('mapaCardFechar').onclick=()=>mostrarCard(null);
+    card.querySelectorAll('.ficha-aba').forEach(aba=>aba.onclick=()=>{
+      card.querySelectorAll('.ficha-aba').forEach(x=>x.classList.toggle('ativa',x===aba));
+      card.querySelectorAll('.ficha-painel').forEach(x=>x.classList.toggle('oculto',x.dataset.painel!==aba.dataset.aba));
+    });
+    card.querySelectorAll('[data-tipo]').forEach(btn=>btn.onclick=()=>{p.tipo=btn.dataset.tipo;atualizar();});
+    $('fichaMais').onclick=()=>{p.packages=(p.packages||1)+1;atualizar();};
+    $('fichaMenos').onclick=()=>{p.packages=Math.max(1,(p.packages||1)-1);atualizar();};
+    $('fichaDuracao').onclick=()=>{
+      const v=prompt('Tempo médio em cada parada (minutos):',String(cfg.paradaMin??2));
+      if(v==null)return;const n=Math.max(0,Math.min(60,parseInt(v,10)||0));
+      estado.cfg.paradaMin=n;atualizar();
+    };
+    $('fichaLocalizador').onclick=()=>document.dispatchEvent(new CustomEvent('levrota:localizar'));
+    $('fichaRefinar').onclick=()=>{
+      const de=estado.paradas.findIndex(x=>x.id===p.id);
+      estado.paradas.splice(de,1);
+      const j=estado.paradas.findIndex(x=>x.status==='pendente');
+      estado.paradas.splice(j<0?estado.paradas.length:j,0,p);
+      atualizar();
+    };
+    const confirmar=$('fichaConfirmar');
+    if(confirmar)confirmar.onclick=()=>{
+      if(cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);
+      p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';
+      p.status='entregue';
+      p.doneAt='Entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+      atualizar();
+    };
+    const reabrir=$('fichaReabrir');
+    if(reabrir)reabrir.onclick=()=>{p.status='pendente';p.doneAt='';atualizar();};
     $('mapaCardLista').onclick=()=>{
       fecharTelaCheia();
       const el=[...document.querySelectorAll('#listaParadas .parada')][i];
@@ -192,6 +271,18 @@
         el.style.outline='3px solid var(--marca)';setTimeout(()=>el.style.outline='',2500);}
     };
     desenhar();
+  }
+  function proximaPendente(){
+    return estado?estado.paradas.find(p=>p.status==='pendente'&&temPonto(p)):null;
+  }
+  function atualizarSeloProxima(){
+    const selo=$('mapaProxima');if(!selo)return;
+    const p=proximaPendente();
+    if(!p||selecionadaId){selo.classList.add('oculto');return;}
+    const i=estado.paradas.indexOf(p);
+    selo.innerHTML=`<span class="mapa-proxima-num">${i+1}</span><span><small>Próxima parada</small><strong>${esc(p.enderecoBase||p.address)}</strong></span>`;
+    selo.classList.remove('oculto');
+    selo.onclick=()=>mostrarCard(p);
   }
   function aplicarZoom(novoZoom,ancora){
     novoZoom=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,novoZoom));
@@ -329,7 +420,8 @@
       if(centro)desenhar();else atualizarLegenda();
     },
     posicao(p){posicaoGps=p;if(centro)desenhar();},
-    enquadrar,abrirTelaCheia
+    enquadrar,abrirTelaCheia,fecharTelaCheia,
+    selecionar(id){const p=estado?estado.paradas.find(x=>x.id===id):null;if(p)mostrarCard(p);}
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);
   else iniciar();

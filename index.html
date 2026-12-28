@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-paradas-agrupadas">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-inicio-mapa">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -74,17 +74,20 @@
     <button id="btnFecharMenu" class="icone" aria-label="Fechar menu lateral">✕</button>
   </div>
   <nav class="menu-itens" aria-label="Detalhes e configurações">
-    <button class="menu-item" data-vista="inicio" data-titulo="Início">🏠 <span>Início</span></button>
-    <button class="menu-item" data-vista="dashboard" data-titulo="📊 Dashboard e relatórios">📊 <span>Dashboard e relatórios</span></button>
-    <button class="menu-item" data-vista="adicionar" data-titulo="➕ Adicionar paradas">➕ <span>Adicionar / importar paradas</span></button>
-    <button class="menu-item" data-vista="partida" data-titulo="📍 Ponto de partida">📍 <span>Ponto de partida e GPS</span></button>
-    <button class="menu-item" data-acao="mapa">🗺️ <span>Mostrar no mapa</span></button>
-    <button class="menu-item" data-vista="acoes" data-titulo="🧭 Ações da rota">🧭 <span>Ações da rota</span></button>
-    <button class="menu-item" data-vista="usuarios" data-titulo="👥 Usuários">👥 <span>Gerenciador de usuários</span></button>
-    <button class="menu-item" id="btnInicioAjustes">⚙️ <span>Configurações</span></button>
+    <p class="menu-grupo">Rota do dia</p>
+    <button class="menu-item" data-vista="inicio" data-titulo="Início">🏠 <span><strong>Início</strong><small>Próxima parada e ações rápidas</small></span><em class="menu-badge" data-badge="inicio"></em></button>
+    <button class="menu-item" data-vista="adicionar" data-titulo="➕ Adicionar paradas">➕ <span><strong>Adicionar / importar paradas</strong><small>Arquivo, colar lista ou manual</small></span><em class="menu-badge" data-badge="paradas"></em></button>
+    <button class="menu-item" data-acao="mapa">🗺️ <span><strong>Mostrar no mapa</strong><small>Pins, linha da rota e ficha da parada</small></span><em class="menu-badge" data-badge="pendentes"></em></button>
+    <button class="menu-item" data-vista="partida" data-titulo="📍 Ponto de partida">📍 <span><strong>Ponto de partida e GPS</strong><small>De onde a rota começa</small></span><em class="menu-badge" data-badge="partida"></em></button>
+    <button class="menu-item" data-vista="acoes" data-titulo="🧭 Ações da rota">🧭 <span><strong>Ações da rota</strong><small>Localizar, Maps e resumo</small></span></button>
+    <p class="menu-grupo">Relatórios</p>
+    <button class="menu-item" data-vista="dashboard" data-titulo="📊 Dashboard e relatórios">📊 <span><strong>Dashboard e relatórios</strong><small>Km, tempo, chegada e exportar</small></span><em class="menu-badge" data-badge="entregues"></em></button>
+    <p class="menu-grupo">Conta e ajustes</p>
+    <button class="menu-item" data-vista="usuarios" data-titulo="👥 Usuários">👥 <span><strong>Gerenciador de usuários</strong><small>Liberar ou bloquear acessos</small></span></button>
+    <button class="menu-item" id="btnInicioAjustes">⚙️ <span><strong>Configurações</strong><small>Estimativa, histórico e backup</small></span></button>
     <button class="menu-item" id="btnTema" title="Tema claro/escuro" aria-label="Alternar tema claro e escuro">🌙 <span>Tema escuro</span></button>
-    <button class="menu-item oculto" id="btnInstalar" title="Instalar aplicativo" aria-label="Instalar aplicativo">⬇️ <span>Instalar aplicativo</span></button>
-    <button class="menu-item" data-acao="bloquear">🔒 <span>Bloquear agora</span></button>
+    <button class="menu-item oculto" id="btnInstalar" title="Instalar aplicativo" aria-label="Instalar aplicativo">⬇️ <span><strong>Instalar aplicativo</strong><small>Na tela inicial do celular</small></span></button>
+    <button class="menu-item" data-acao="bloquear">🔒 <span><strong>Bloquear agora</strong><small>Pede a senha para voltar</small></span></button>
   </nav>
   <p class="menu-rodape">A primeira página fica só com o essencial do dia. Dashboard, relatórios, configurações e os demais detalhes ficam aqui no menu ☰.</p>
 </aside>
@@ -113,6 +116,19 @@
     <button id="btnFecharUsuarios" class="icone" aria-label="Fechar gerenciador de usuários">✕</button>
   </div>
   <p class="muted" id="usuariosExplicacao">Cada usuário tem rota, ajustes, histórico e rotas salvas separados neste aparelho. Para compartilhar com outra pessoa, exporte o usuário e importe no aparelho dela. Senha obrigatória para entrar. Só administrador cria, edita, exclui, exporta e importa usuários; motorista só usa a própria rota e troca a própria senha.</p>
+  <div id="usuariosAdmin" class="usuarios-admin oculto">
+    <div class="cards usuarios-cards" id="usuariosCards"></div>
+    <div class="linha usuarios-busca">
+      <input id="buscaUsuario" type="search" placeholder="🔎 Buscar por nome ou e-mail">
+      <button id="btnAtualizarUsuarios" class="btn">↻ Atualizar</button>
+    </div>
+    <div class="mapa-legenda" id="filtroUsuarios">
+      <button class="mapa-chip ativa" data-filtro-usuario="todos">👥 Todos</button>
+      <button class="mapa-chip" data-filtro-usuario="aguardando">⏳ Aguardando</button>
+      <button class="mapa-chip" data-filtro-usuario="liberados">✅ Liberados</button>
+      <button class="mapa-chip" data-filtro-usuario="administradores">🛠️ Administradores</button>
+    </div>
+  </div>
   <div id="listaUsuarios" class="lista-usuarios"></div>
   <details id="novoUsuarioDetalhes">
     <summary>➕ Novo usuário</summary>
@@ -132,6 +148,8 @@
     <label class="btn arquivo">⬆️ Importar usuário<input id="importarUsuarioArquivo" type="file" accept=".json" hidden></label>
   </div>
 </section>
+
+<section class="proxima vista-inicio" id="proximaParada" aria-label="Próxima parada"></section>
 
 <section class="cards cards-essenciais vista-inicio" id="cardsResumo" aria-label="Resumo essencial da rota"></section>
 
@@ -260,6 +278,7 @@
     <button id="btnMapaGps" class="mapa-gps-btn" aria-label="Minha localização">◎</button>
     <button id="btnMapaTelaCheia" class="mapa-ampliar">⛶ Tela cheia</button>
     <a class="mapa-atribuicao" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+    <button id="mapaProxima" class="mapa-proxima oculto"></button>
     <div id="mapaCard" class="mapa-card oculto"></div>
   </div>
 </section>
@@ -312,10 +331,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-paradas-agrupadas"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-paradas-agrupadas"></script>
-<script src="js/rota-core.js?v=20261228-levrota-paradas-agrupadas"></script>
-<script src="js/mapa.js?v=20261228-levrota-paradas-agrupadas"></script>
-<script src="js/app.js?v=20261228-levrota-paradas-agrupadas"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-inicio-mapa"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-inicio-mapa"></script>
+<script src="js/rota-core.js?v=20261228-levrota-inicio-mapa"></script>
+<script src="js/mapa.js?v=20261228-levrota-inicio-mapa"></script>
+<script src="js/app.js?v=20261228-levrota-inicio-mapa"></script>
 </body>
 </html>

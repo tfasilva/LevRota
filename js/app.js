@@ -25,7 +25,7 @@ let bancoUsuarios=carregarUsuarios();
 // Firebase (Authentication + Firestore) quando a configuração pública do
 // app web estiver preenchida; sem ela, vale o controle local deste aparelho.
 const firebaseAtivo=!!(window.LevRotaFirebase&&LevRotaFirebase.configurado());
-let perfilFirebase=null,usuariosFirebase=[],carregandoUsuariosFirebase=false,modoCadastroFirebase=false;
+let perfilFirebase=null,usuariosFirebase=[],carregandoUsuariosFirebase=false,modoCadastroFirebase=false,filtroUsuariosFirebase='todos';
 let estado=bancoUsuarios.dados[bancoUsuarios.atualId];
 function usuarioAtual(){return bancoUsuarios.usuarios.find(u=>u.id===bancoUsuarios.atualId)||bancoUsuarios.usuarios[0];}
 function salvar(){bancoUsuarios.dados[bancoUsuarios.atualId]=estado;
@@ -108,7 +108,12 @@ function render(){
     ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · <strong>${r.packages} pacotes</strong> · faltam <strong>${r.pending} paradas (${r.packagesPending} pacotes)</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
       +(temPonto(estado.partida)?'':'<br>⚠️ <strong>Sem ponto de partida</strong>: os km contam só entre as paradas. Defina em ☰ → 📍 Ponto de partida e GPS para incluir o deslocamento até a primeira.')
     :'Importe a lista do dia ou comece uma rota nova.';
-  renderDashboard(r);
+  renderDashboard(r);renderProxima(r);
+  const badge=(nome,valor)=>{const el=document.querySelector('[data-badge="'+nome+'"]');if(el)el.textContent=valor;};
+  badge('inicio',r.pending?r.pending+' faltam':'');
+  badge('paradas',r.totalStops||'');badge('pendentes',r.pending||'');
+  badge('entregues',r.totalStops?r.done+'/'+r.totalStops:'');
+  badge('partida',temPonto(estado.partida)?'✅':'⚠️');
   renderLista(r);renderHistorico();renderUsuarios();salvar();if(window.MapaRota)MapaRota.atualizar(estado);
 }
 function evitarMaps(){const a=[];if(estado.cfg.evitarPedagio)a.push('tolls');if(estado.cfg.evitarBalsa)a.push('ferries');return a.length?'&avoid='+a.join('|'):'';}
@@ -118,6 +123,71 @@ function linksParada(p){
     waze:temPonto(p)?`https://waze.com/ul?ll=${p.lat},${p.lng}&navigate=yes`:`https://waze.com/ul?q=${destino}&navigate=yes`,
     maps:`https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}`};
 }
+
+// Próxima parada na frente, limpa e prática: navegar e confirmar em um toque,
+// sem caçar na lista. É a tela do motorista entregador — agilidade e fluidez.
+function renderProxima(r){
+  const caixa=$('proximaParada');if(!caixa)return;
+  const i=estado.paradas.findIndex(p=>p.status==='pendente');
+  if(i<0){
+    caixa.innerHTML=estado.paradas.length
+      ?'<div class="proxima-feita">🎉 <strong>Rota concluída!</strong><span>Todas as paradas foram tratadas. Bom descanso.</span></div>'
+      :'<div class="proxima-feita">🧭 <strong>Nenhuma rota ainda</strong><span>Importe a lista do dia para a próxima parada aparecer aqui.</span></div>';
+    return;
+  }
+  const p=estado.paradas[i],links=linksParada(p);
+  const navegar=estado.cfg.navegador==='maps'
+    ?`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.maps}">🧭 Navegar</a>`
+    :`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.waze}">🧭 Navegar</a>`;
+  const anterior=i>0?estado.paradas[i-1]:(temPonto(estado.partida)?estado.partida:null);
+  const km=(anterior&&temPonto(anterior)&&temPonto(p))?RotaCore.haversineKm(anterior,p)*estado.cfg.fator:null;
+  const eta=km!=null?new Date(Date.now()+km/estado.cfg.velocidade*3600000):null;
+  caixa.innerHTML=`
+   <div class="proxima-cab"><span class="proxima-num">${i+1}</span>
+     <div class="proxima-texto"><small>▶️ Próxima parada · ${i+1} de ${estado.paradas.length}</small>
+     <strong>${esc(p.enderecoBase||p.address)}</strong>
+     <span>${esc([p.bairro,p.cidade].filter(Boolean).join(' - '))}${p.name?' · 👤 '+esc(p.name):''}</span></div></div>
+   <div class="proxima-meta">
+     <span>📦 ${p.packages||1} pacote${(p.packages||1)>1?'s':''}</span>
+     ${p.tipo==='coleta'?'<span>🔙 Coleta</span>':'<span>📦 Entrega</span>'}
+     ${km!=null?`<span>🚗 ${RotaCore.fmtKm(km)}</span>`:''}
+     ${eta?`<span>🏁 ${eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>`:''}
+     ${p.window?`<span>🕐 ${esc(p.window)}</span>`:''}
+     ${rotuloOrdemPacote(p)?`<span>🏷️ ${esc(rotuloOrdemPacote(p))}</span>`:''}
+   </div>
+   ${p.note?`<p class="proxima-obs">📝 ${esc(p.note)}</p>`:''}
+   <div class="proxima-acoes">${navegar}
+     <button class="btn feito proxima-ok" data-proxima="entregue" data-id="${p.id}">✅ Entreguei</button>
+     <button class="btn" data-proxima="mapa" data-id="${p.id}">🗺️ Mapa</button>
+     <button class="btn" data-proxima="falhou" data-id="${p.id}">✕ Não deu</button>
+   </div>`;
+}
+$('proximaParada').addEventListener('click',e=>{
+  const btn=e.target.closest('[data-proxima]');if(!btn)return;
+  const p=estado.paradas.find(x=>x.id===btn.dataset.id);if(!p)return;
+  if(btn.dataset.proxima==='mapa'){
+    if(window.MapaRota){MapaRota.abrirTelaCheia();MapaRota.selecionar(p.id);}
+    return;
+  }
+  if(btn.dataset.proxima==='entregue'){
+    if(estado.cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);
+    p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';
+    p.status='entregue';p.doneAt='Entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    render();toast('✅ Entregue — próxima parada já está na frente.');return;
+  }
+  if(btn.dataset.proxima==='falhou'){
+    p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';
+    p.status='falhou';p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    render();toast('✕ Marcada como não entregue — próxima já está na frente.');
+  }
+});
+// A ficha da parada no mapa avisa quando muda algo: salva e recalcula aqui.
+document.addEventListener('levrota:atualizar',()=>render());
+document.addEventListener('levrota:localizar',()=>{
+  if(window.MapaRota&&MapaRota.fecharTelaCheia)MapaRota.fecharTelaCheia();
+  abrirVista('adicionar','➕ Adicionar paradas');$('btnLocalizarPacote').click();
+});
+
 function renderLista(r){
   const filtro=$('filtro').value,busca=$('busca').value.trim().toLowerCase();
   const ol=$('listaParadas');ol.innerHTML='';
@@ -392,7 +462,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-paradas-agrupadas').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-inicio-mapa').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -668,6 +738,7 @@ function renderUsuariosFirebase(caixa){
  const rotuloImportar=document.querySelector('label:has(#importarUsuarioArquivo)');
  if(rotuloImportar)rotuloImportar.classList.add('oculto');
  if(!admin){
+  $('usuariosAdmin').classList.add('oculto');
   caixa.innerHTML=perfilFirebase?`<div class="usuario-card atual">
    <span class="usuario-foto">${esc(iniciais(perfilFirebase.nome||perfilFirebase.email))}</span>
    <span class="usuario-info"><strong>${esc(perfilFirebase.nome||perfilFirebase.email)} · atual</strong>
@@ -678,7 +749,22 @@ function renderUsuariosFirebase(caixa){
   LevRotaFirebase.listarUsuarios().then(lista=>{usuariosFirebase=lista;renderUsuarios();})
    .catch(e=>toast('👥 '+LevRotaFirebase.mensagemErro(e)))
    .finally(()=>{carregandoUsuariosFirebase=false;});}
- caixa.innerHTML=usuariosFirebase.length?usuariosFirebase.map(u=>{
+ $('usuariosAdmin').classList.remove('oculto');
+ const aguardando=usuariosFirebase.filter(u=>!u.liberado).length;
+ $('usuariosCards').innerHTML=[
+  ['👥 Usuários',usuariosFirebase.length],['⏳ Aguardando',aguardando],
+  ['✅ Liberados',usuariosFirebase.filter(u=>u.liberado).length],
+  ['🛠️ Administradores',usuariosFirebase.filter(u=>u.papel==='administrador').length]
+ ].map(([titulo,valor])=>`<div class="card"><span>${titulo}</span><b>${valor}</b></div>`).join('');
+ const buscaU=($('buscaUsuario').value||'').trim().toLowerCase();
+ const visiveis=usuariosFirebase
+  .filter(u=>filtroUsuariosFirebase==='todos'
+    ||(filtroUsuariosFirebase==='aguardando'&&!u.liberado)
+    ||(filtroUsuariosFirebase==='liberados'&&u.liberado)
+    ||(filtroUsuariosFirebase==='administradores'&&u.papel==='administrador'))
+  .filter(u=>!buscaU||String(u.nome||'').toLowerCase().includes(buscaU)||String(u.email||'').toLowerCase().includes(buscaU))
+  .sort((x,y)=>(x.liberado?1:0)-(y.liberado?1:0));
+ caixa.innerHTML=usuariosFirebase.length?(visiveis.length?visiveis.map(u=>{
   const atual=perfilFirebase&&u.uid===perfilFirebase.uid;
   const situacao=u.liberado?'✅ Liberado':'⏳ Aguardando liberação';
   return `<div class="usuario-card${atual?' atual':''}">
@@ -690,13 +776,18 @@ function renderUsuariosFirebase(caixa){
       ?`<button class="btn perigo" data-firebase-acao="bloquear" data-firebase-id="${u.uid}"${atual?' disabled':''}>Bloquear</button>`
       :`<button class="btn primario" data-firebase-acao="liberar" data-firebase-id="${u.uid}">Liberar</button>`}
     <button class="btn" data-firebase-acao="papel" data-firebase-id="${u.uid}"${atual?' disabled':''}>${u.papel==='administrador'?'Virar motorista':'Virar administrador'}</button>
+    <button class="btn" data-firebase-acao="renomear" data-firebase-id="${u.uid}">✏️ Nome</button>
+    <button class="btn" data-firebase-acao="senha" data-firebase-id="${u.uid}">🔑 Redefinir senha</button>
+    <button class="btn perigo" data-firebase-acao="excluir" data-firebase-id="${u.uid}"${atual?' disabled':''}>🗑️ Excluir</button>
    </span></div>`;}).join('')
+  :'<p class="muted">Nenhum usuário neste filtro/busca.</p>')
   :'<p class="muted">Carregando usuários do Firebase…</p>';
 }
 async function acaoUsuarioFirebase(btn){
  const u=usuariosFirebase.find(x=>x.uid===btn.dataset.firebaseId);if(!u)return;
  const acao=btn.dataset.firebaseAcao;
- if(perfilFirebase&&u.uid===perfilFirebase.uid){toast('🔒 Você não bloqueia nem muda o próprio papel.');return;}
+ if(perfilFirebase&&u.uid===perfilFirebase.uid&&['bloquear','papel','excluir'].includes(acao)){
+  toast('🔒 Você não bloqueia, exclui nem muda o próprio papel.');return;}
  try{
   if(acao==='liberar'){await LevRotaFirebase.atualizarUsuario(u.uid,{liberado:true});
    toast('✅ '+(u.nome||u.email)+' liberado.');}
@@ -706,9 +797,30 @@ async function acaoUsuarioFirebase(btn){
   else if(acao==='papel'){const papel=u.papel==='administrador'?'motorista':'administrador';
    await LevRotaFirebase.atualizarUsuario(u.uid,{papel});
    toast('👤 '+(u.nome||u.email)+' agora é '+(papel==='administrador'?'administrador':'motorista')+'.');}
+  else if(acao==='renomear'){const nome=prompt('Nome do usuário:',u.nome||'');
+   if(nome==null||!nome.trim())return;
+   await LevRotaFirebase.atualizarUsuario(u.uid,{nome:nome.trim()});
+   toast('✏️ Nome atualizado.');}
+  else if(acao==='senha'){if(!u.email){toast('👥 Usuário sem e-mail no perfil.');return;}
+   await LevRotaFirebase.recuperarSenha(u.email);
+   toast('🔑 E-mail de redefinição enviado para '+(u.nome||u.email)+'.');}
+  else if(acao==='excluir'){
+   if(!confirm('Excluir o perfil de '+(u.nome||u.email)+'? Ele perde o acesso e, se entrar de novo, nasce aguardando liberação.'))return;
+   await LevRotaFirebase.excluirUsuario(u.uid);
+   toast('🗑️ Perfil excluído.');}
   usuariosFirebase=await LevRotaFirebase.listarUsuarios();renderUsuarios();
  }catch(e){toast('👥 '+LevRotaFirebase.mensagemErro(e));}
 }
+$('buscaUsuario').addEventListener('input',()=>renderUsuarios());
+$('filtroUsuarios').addEventListener('click',e=>{
+ const btn=e.target.closest('[data-filtro-usuario]');if(!btn)return;
+ filtroUsuariosFirebase=btn.dataset.filtroUsuario;
+ document.querySelectorAll('[data-filtro-usuario]').forEach(x=>x.classList.toggle('ativa',x===btn));
+ renderUsuarios();});
+$('btnAtualizarUsuarios').onclick=async()=>{
+ try{usuariosFirebase=await LevRotaFirebase.listarUsuarios();renderUsuarios();
+  toast('👥 Lista de usuários atualizada.');}
+ catch(e){toast('👥 '+LevRotaFirebase.mensagemErro(e));}};
 function aplicarUsuarioFirebase(user,perfil){
  perfilFirebase=perfil;
  const id='firebase:'+user.uid;
