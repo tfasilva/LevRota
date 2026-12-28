@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261228-levrota-mapa-fluido';
+ const v='20261228-levrota-nome-topo';
  assert(html.split(v).length-1===6);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261228-mapa-fluido'")&&sw.split(v).length-1===6);
+ assert(sw.includes("CACHE='levrota-20261228-nome-topo'")&&sw.split(v).length-1===6);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
@@ -92,5 +92,21 @@ teste('atualizar logado não pisca a página de login',()=>{
  assert(app.includes("concluirVerificacaoAcesso();document.body.classList.remove('bloqueado')"));
  assert((app.match(/concluirVerificacaoAcesso\(\);prepararBloqueio\(\)/g)||[]).length>=4);
  assert(app.includes('Demorando para conferir o acesso'));
+});
+teste('topo mostra o nome, nunca o e-mail',()=>{
+ // Causa raiz: conta criada direto no console do Firebase nasceu com
+ // nome = e-mail e o topo exibia usuario.nome sem conferir.
+ assert(app.includes('function nomeValido(')&&app.includes('function nomeExibicao('));
+ assert(app.includes("!n.includes('@')"));
+ assert(app.includes("$('usuarioNome').textContent=nomeTopo"));
+ assert(app.includes('menuNome.textContent=nomeTopo'));
+ assert(!app.includes("$('usuarioNome').textContent=usuario.nome"));
+ // Sem nome válido, pede uma vez e salva no perfil; renomear a si
+ // mesmo atualiza o topo na hora, sem precisar entrar de novo.
+ assert(app.includes('garantirNomePerfil')&&app.includes('Como você quer aparecer no LevRota?'));
+ assert(app.includes('await garantirNomePerfil(user,perfil)'));
+ assert(app.includes('perfilFirebase.nome=nome.trim()'));
+ const acesso=fs.readFileSync(path.join(raiz,'js/firebase-acesso.js'),'utf8');
+ assert(!acesso.includes('nome: nome || user.email'),'perfil novo não nasce com e-mail como nome');
 });
 console.log(`inicio-usuarios: ${passando}/${total} passando`);

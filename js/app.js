@@ -56,6 +56,13 @@ async function senhaConfere(usuario,senha){
  return false;}
 function senhaValida(senha){return String(senha||'').length>=6&&String(senha||'').length<=32;}
 function iniciais(nome){return String(nome||'U').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'U';}
+// Nome de exibição nunca é o e-mail: conta criada direto no console do
+// Firebase nasceu com nome = e-mail (garantirPerfil sem nome). Nome válido
+// é texto sem @ e diferente do e-mail; sem nome válido, o topo mostra
+// 'Motorista' (e o app pede o nome uma vez, salvando no perfil).
+function nomeValido(nome,email){const n=String(nome||'').trim();
+ return n&&!n.includes('@')&&n.toLowerCase()!==String(email||'').trim().toLowerCase()?n:'';}
+function nomeExibicao(nome,email,reserva){return nomeValido(nome,email)||nomeValido(reserva,email)||'Motorista';}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('oculto');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.add('oculto'),3400);}
 // Erro no login: motivo fixo no card (não some sozinho) + toast por cima do bloqueio.
 function erroLogin(msg){const e=$('bloqueioErro');if(e){e.textContent=msg;e.classList.remove('oculto');}toast(msg);}
@@ -129,8 +136,9 @@ function render(){
   $('btnTema').innerHTML=estado.tema==='escuro'?'☀️ <span>Tema claro</span>':'🌙 <span>Tema escuro</span>';
   $('dataHoje').textContent='Entregas de '+estado.data+(estado.data!==hoje()?' · hoje é '+hoje():'');
   const usuario=usuarioAtual();
-  $('usuarioNome').textContent=usuario.nome;const menuNome=$('menuUsuarioNome');if(menuNome)menuNome.textContent=usuario.nome;
-  $('usuarioAvatar').textContent=iniciais(usuario.nome);
+  const nomeTopo=nomeExibicao(usuario.nome,usuario.email,perfilFirebase&&perfilFirebase.nome);
+  $('usuarioNome').textContent=nomeTopo;const menuNome=$('menuUsuarioNome');if(menuNome)menuNome.textContent=nomeTopo;
+  $('usuarioAvatar').textContent=iniciais(nomeTopo);
   const r=resumo();
   const semPonto=estado.paradas.filter(p=>!temPonto(p)).length;
   // Página inicial em dois estados: sem rota do dia, só importar ou
@@ -691,7 +699,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-fluido').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-nome-topo').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -1111,8 +1119,8 @@ function renderUsuariosFirebase(caixa){
  if(!admin){
   $('usuariosAdmin').classList.add('oculto');
   caixa.innerHTML=perfilFirebase?`<div class="usuario-card atual">
-   <span class="usuario-foto">${esc(iniciais(perfilFirebase.nome||perfilFirebase.email))}</span>
-   <span class="usuario-info"><strong>${esc(perfilFirebase.nome||perfilFirebase.email)} · atual</strong>
+   <span class="usuario-foto">${esc(iniciais(nomeExibicao(perfilFirebase.nome,perfilFirebase.email)))}</span>
+   <span class="usuario-info"><strong>${esc(nomeExibicao(perfilFirebase.nome,perfilFirebase.email))} · atual</strong>
    <small>🚚 Motorista · ${esc(perfilFirebase.email||'')} · ${perfilFirebase.liberado?'✅ Liberado':'⏳ Aguardando liberação'}</small></span></div>`:'';
   return;}
  if(!usuariosFirebase.length&&!carregandoUsuariosFirebase){
@@ -1142,8 +1150,8 @@ function renderUsuariosFirebase(caixa){
   const limiteU=LevRotaFirebase.limiteSessoes(u);
   const logadosU=sessoesU.filter(x=>atual||(x.vistoEm&&x.vistoEm.toDate&&Date.now()-x.vistoEm.toDate().getTime()<15*60*1000)).length;
   return `<div class="usuario-card${atual?' atual':''}">
-   <span class="usuario-foto">${esc(iniciais(u.nome||u.email))}</span>
-   <span class="usuario-info"><strong>${esc(u.nome||u.email)}${atual?' · atual':''}</strong>
+   <span class="usuario-foto">${esc(iniciais(nomeExibicao(u.nome,u.email)))}</span>
+   <span class="usuario-info"><strong>${esc(nomeExibicao(u.nome,u.email))}${atual?' · atual':''}</strong>
    <small>${u.papel==='administrador'?'🛠️ Administrador':'🚚 Motorista'} · ${esc(u.email||'')} · ${situacao} · ${logadosU?'📱 Logado agora em '+logadosU+' aparelho(s)':'⚪ Sem login agora'} · 🔢 Limite: ${limiteU} login(s) simultâneo(s)</small></span>
    <span class="usuario-acoes">
     ${u.liberado
@@ -1174,9 +1182,12 @@ async function acaoUsuarioFirebase(btn){
   else if(acao==='papel'){const papel=u.papel==='administrador'?'motorista':'administrador';
    await LevRotaFirebase.atualizarUsuario(u.uid,{papel});
    toast('👤 '+(u.nome||u.email)+' agora é '+(papel==='administrador'?'administrador':'motorista')+'.');}
-  else if(acao==='renomear'){const nome=prompt('Nome do usuário:',u.nome||'');
+  else if(acao==='renomear'){const nome=prompt('Nome do usuário:',nomeValido(u.nome,u.email));
    if(nome==null||!nome.trim())return;
+   if(!nomeValido(nome,u.email)){toast('✏️ Digite o nome da pessoa, não o e-mail.');return;}
    await LevRotaFirebase.atualizarUsuario(u.uid,{nome:nome.trim()});
+   if(perfilFirebase&&u.uid===perfilFirebase.uid){perfilFirebase.nome=nome.trim();
+    const local=usuarioAtual();if(local)local.nome=nome.trim();render();}
    toast('✏️ Nome atualizado.');}
   else if(acao==='senha'){if(!u.email){toast('👥 Usuário sem e-mail no perfil.');return;}
    await LevRotaFirebase.recuperarSenha(u.email);
@@ -1232,6 +1243,15 @@ async function ativarSessaoUnica(user,perfil){
   if(sessaoFirebaseId===minha&&!sessao)derrubarSessaoAnterior();});
  batimentoSessao=setInterval(()=>{if(sessaoFirebaseId===minha)
   LevRotaFirebase.tocarSessao(user.uid,minha).catch(()=>{});},60000);}
+async function garantirNomePerfil(user,perfil){
+ if(nomeValido(perfil.nome,perfil.email||user.email)||nomeValido(user.displayName,perfil.email||user.email))return perfil;
+ const chave='levRota.nomePedido.'+user.uid;
+ try{if(sessionStorage.getItem(chave))return perfil;sessionStorage.setItem(chave,'1');}catch(_){}
+ const nome=prompt('Como você quer aparecer no LevRota? Digite seu nome:','');
+ if(nome&&nomeValido(nome,perfil.email||user.email)){
+  try{await LevRotaFirebase.atualizarUsuario(user.uid,{nome:nome.trim()});perfil.nome=nome.trim();}
+  catch(e){toast('👤 '+LevRotaFirebase.mensagemErro(e));}}
+ return perfil;}
 function aplicarUsuarioFirebase(user,perfil){
  perfilFirebase=perfil;
  const id='firebase:'+user.uid;
@@ -1240,13 +1260,13 @@ function aplicarUsuarioFirebase(user,perfil){
   // Primeiro login neste aparelho: se só havia um usuário local, a rota
   // dele acompanha a conta (é o aparelho do dono); com vários, nasce limpa.
   const unico=bancoUsuarios.usuarios.length===1?bancoUsuarios.usuarios[0]:null;
-  local={id,nome:perfil.nome||perfil.email||user.email,
+  local={id,nome:nomeExibicao(perfil.nome,perfil.email||user.email,user.displayName||(unico&&unico.nome)),
    papel:perfil.papel==='administrador'?'admin':'motorista',
    pinHash:'firebase-auth',email:perfil.email||user.email,criadoEm:new Date().toISOString()};
   bancoUsuarios.usuarios.push(local);
   bancoUsuarios.dados[id]=unico?bancoUsuarios.dados[unico.id]:padrao();
  }else{
-  local.nome=perfil.nome||local.nome;
+  local.nome=nomeExibicao(perfil.nome,perfil.email||user.email,user.displayName||local.nome);
   local.papel=perfil.papel==='administrador'?'admin':'motorista';
   local.email=perfil.email||user.email;local.pinHash='firebase-auth';
  }
@@ -1481,8 +1501,9 @@ if(firebaseAtivo){
     // Limite de logins simultâneos (padrão 1): reivindica a sessão antes
     // de abrir. Se as regras novas ainda não foram publicadas, não abre.
     await ativarSessaoUnica(user,perfil);
+    await garantirNomePerfil(user,perfil);
     aplicarUsuarioFirebase(user,perfil);
-    toast('👤 Bem-vindo, '+(perfil.nome||perfil.email)+'.');}
+    toast('👤 Bem-vindo, '+nomeExibicao(perfil.nome,perfil.email||user.email,user.displayName)+'.');}
    else{pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=perfil;usuariosFirebase=[];
     document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();}
   }catch(e){pararSessaoUnica();sessaoFirebaseId=null;
