@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-ordem-pacote">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-firebase">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -15,8 +15,10 @@
     <span class="bloqueio-logo" aria-hidden="true">🧭</span>
     <h1>LevRota</h1>
     <p id="bloqueioTexto">Entre com seu usuário e senha para usar.</p>
-    <label id="bloqueioNomeRotulo" class="oculto">Nome do administrador
+    <label id="bloqueioNomeRotulo" class="oculto">Nome
       <input id="bloqueioNome" type="text" autocomplete="name" placeholder="Seu nome"></label>
+    <label id="bloqueioEmailRotulo" class="oculto">E-mail
+      <input id="bloqueioEmail" type="email" autocomplete="email" placeholder="voce@exemplo.com"></label>
     <label id="bloqueioUsuarioRotulo">Usuário
       <select id="bloqueioUsuario"></select></label>
     <label>Senha
@@ -24,6 +26,11 @@
     <label id="bloqueioConfirmarRotulo" class="oculto">Confirmar senha
       <span class="campo-senha"><input id="bloqueioConfirmar" type="password" autocomplete="new-password" placeholder="Repita a senha"><button type="button" class="olho-senha" data-olho-senha="bloqueioConfirmar" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">👁️</button></span></label>
     <button id="btnDesbloquear" class="btn primario grande bloqueio-btn">🔓 Entrar</button>
+    <div class="linha bloqueio-acoes">
+      <button id="btnAlternarCadastro" class="btn oculto" type="button">Criar conta</button>
+      <button id="btnRecuperarSenha" class="btn oculto" type="button">Esqueci a senha</button>
+      <button id="btnSairFirebase" class="btn oculto" type="button">Sair</button>
+    </div>
     <small id="bloqueioAviso">Acesso controlado neste aparelho. Só o administrador cria, edita, exclui, exporta e importa usuários.</small>
   </div>
 </section>
@@ -93,7 +100,7 @@
     <h2>👥 Gerenciador de usuários</h2>
     <button id="btnFecharUsuarios" class="icone" aria-label="Fechar gerenciador de usuários">✕</button>
   </div>
-  <p class="muted">Cada usuário tem rota, ajustes, histórico e rotas salvas separados neste aparelho. Para compartilhar com outra pessoa, exporte o usuário e importe no aparelho dela. Senha obrigatória para entrar. Só administrador cria, edita, exclui, exporta e importa usuários; motorista só usa a própria rota e troca a própria senha.</p>
+  <p class="muted" id="usuariosExplicacao">Cada usuário tem rota, ajustes, histórico e rotas salvas separados neste aparelho. Para compartilhar com outra pessoa, exporte o usuário e importe no aparelho dela. Senha obrigatória para entrar. Só administrador cria, edita, exclui, exporta e importa usuários; motorista só usa a própria rota e troca a própria senha.</p>
   <div id="listaUsuarios" class="lista-usuarios"></div>
   <details id="novoUsuarioDetalhes">
     <summary>➕ Novo usuário</summary>
@@ -260,8 +267,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/rota-core.js?v=20261228-levrota-ordem-pacote"></script>
-<script src="js/mapa.js?v=20261228-levrota-ordem-pacote"></script>
-<script src="js/app.js?v=20261228-levrota-ordem-pacote"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-firebase"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-firebase"></script>
+<script src="js/rota-core.js?v=20261228-levrota-firebase"></script>
+<script src="js/mapa.js?v=20261228-levrota-firebase"></script>
+<script src="js/app.js?v=20261228-levrota-firebase"></script>
 </body>
 </html>

@@ -21,6 +21,10 @@ function carregarUsuarios(){
   dados:{[id]:normalizarEstado(legado)}};
 }
 let bancoUsuarios=carregarUsuarios();
+// Firebase (Authentication + Firestore) quando a configuração pública do
+// app web estiver preenchida; sem ela, vale o controle local deste aparelho.
+const firebaseAtivo=!!(window.LevRotaFirebase&&LevRotaFirebase.configurado());
+let perfilFirebase=null,usuariosFirebase=[],carregandoUsuariosFirebase=false,modoCadastroFirebase=false;
 let estado=bancoUsuarios.dados[bancoUsuarios.atualId];
 function usuarioAtual(){return bancoUsuarios.usuarios.find(u=>u.id===bancoUsuarios.atualId)||bancoUsuarios.usuarios[0];}
 function salvar(){bancoUsuarios.dados[bancoUsuarios.atualId]=estado;
@@ -378,7 +382,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-ordem-pacote').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-firebase').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -607,6 +611,7 @@ $('btnNovaRota').onclick=()=>{
 function papelTexto(papel){return papel==='admin'?'🛠️ Administrador':'🚚 Motorista';}
 function renderUsuarios(){
  const caixa=$('listaUsuarios');if(!caixa)return;
+ if(firebaseAtivo){renderUsuariosFirebase(caixa);return;}
  caixa.innerHTML=bancoUsuarios.usuarios.map(u=>{
   const dados=bancoUsuarios.dados[u.id]||padrao();
   const atual=u.id===bancoUsuarios.atualId;
@@ -624,6 +629,78 @@ function renderUsuarios(){
  $('novoUsuarioDetalhes').classList.toggle('oculto',!admin);
  $('btnExportarUsuario').classList.toggle('oculto',!admin);
  const rotuloImportar=document.querySelector('label:has(#importarUsuarioArquivo)');if(rotuloImportar)rotuloImportar.classList.toggle('oculto',!admin);
+}
+function renderUsuariosFirebase(caixa){
+ const admin=perfilFirebase&&perfilFirebase.papel==='administrador'&&perfilFirebase.liberado;
+ $('usuariosExplicacao').textContent=admin
+  ?'Acesso pelo Firebase: cadastro novo nasce aguardando liberação. Libere, bloqueie e troque o papel aqui; bloquear corta o acesso da pessoa de longe. A rota de cada um continua neste aparelho.'
+  :'Acesso pelo Firebase com e-mail e senha. Só o administrador libera, bloqueia e troca papel; a sua rota continua neste aparelho.';
+ $('novoUsuarioDetalhes').classList.add('oculto');
+ $('btnExportarUsuario').classList.add('oculto');
+ const rotuloImportar=document.querySelector('label:has(#importarUsuarioArquivo)');
+ if(rotuloImportar)rotuloImportar.classList.add('oculto');
+ if(!admin){
+  caixa.innerHTML=perfilFirebase?`<div class="usuario-card atual">
+   <span class="usuario-foto">${esc(iniciais(perfilFirebase.nome||perfilFirebase.email))}</span>
+   <span class="usuario-info"><strong>${esc(perfilFirebase.nome||perfilFirebase.email)} · atual</strong>
+   <small>🚚 Motorista · ${esc(perfilFirebase.email||'')} · ${perfilFirebase.liberado?'✅ Liberado':'⏳ Aguardando liberação'}</small></span></div>`:'';
+  return;}
+ if(!usuariosFirebase.length&&!carregandoUsuariosFirebase){
+  carregandoUsuariosFirebase=true;
+  LevRotaFirebase.listarUsuarios().then(lista=>{usuariosFirebase=lista;renderUsuarios();})
+   .catch(e=>toast('👥 '+LevRotaFirebase.mensagemErro(e)))
+   .finally(()=>{carregandoUsuariosFirebase=false;});}
+ caixa.innerHTML=usuariosFirebase.length?usuariosFirebase.map(u=>{
+  const atual=perfilFirebase&&u.uid===perfilFirebase.uid;
+  const situacao=u.liberado?'✅ Liberado':'⏳ Aguardando liberação';
+  return `<div class="usuario-card${atual?' atual':''}">
+   <span class="usuario-foto">${esc(iniciais(u.nome||u.email))}</span>
+   <span class="usuario-info"><strong>${esc(u.nome||u.email)}${atual?' · atual':''}</strong>
+   <small>${u.papel==='administrador'?'🛠️ Administrador':'🚚 Motorista'} · ${esc(u.email||'')} · ${situacao}</small></span>
+   <span class="usuario-acoes">
+    ${u.liberado
+      ?`<button class="btn perigo" data-firebase-acao="bloquear" data-firebase-id="${u.uid}"${atual?' disabled':''}>Bloquear</button>`
+      :`<button class="btn primario" data-firebase-acao="liberar" data-firebase-id="${u.uid}">Liberar</button>`}
+    <button class="btn" data-firebase-acao="papel" data-firebase-id="${u.uid}"${atual?' disabled':''}>${u.papel==='administrador'?'Virar motorista':'Virar administrador'}</button>
+   </span></div>`;}).join('')
+  :'<p class="muted">Carregando usuários do Firebase…</p>';
+}
+async function acaoUsuarioFirebase(btn){
+ const u=usuariosFirebase.find(x=>x.uid===btn.dataset.firebaseId);if(!u)return;
+ const acao=btn.dataset.firebaseAcao;
+ if(perfilFirebase&&u.uid===perfilFirebase.uid){toast('🔒 Você não bloqueia nem muda o próprio papel.');return;}
+ try{
+  if(acao==='liberar'){await LevRotaFirebase.atualizarUsuario(u.uid,{liberado:true});
+   toast('✅ '+(u.nome||u.email)+' liberado.');}
+  else if(acao==='bloquear'){if(!confirm('Bloquear '+(u.nome||u.email)+'? O acesso dele corta na hora.'))return;
+   await LevRotaFirebase.atualizarUsuario(u.uid,{liberado:false});
+   toast('🔒 '+(u.nome||u.email)+' bloqueado.');}
+  else if(acao==='papel'){const papel=u.papel==='administrador'?'motorista':'administrador';
+   await LevRotaFirebase.atualizarUsuario(u.uid,{papel});
+   toast('👤 '+(u.nome||u.email)+' agora é '+(papel==='administrador'?'administrador':'motorista')+'.');}
+  usuariosFirebase=await LevRotaFirebase.listarUsuarios();renderUsuarios();
+ }catch(e){toast('👥 '+LevRotaFirebase.mensagemErro(e));}
+}
+function aplicarUsuarioFirebase(user,perfil){
+ perfilFirebase=perfil;
+ const id='firebase:'+user.uid;
+ let local=bancoUsuarios.usuarios.find(u=>u.id===id);
+ if(!local){
+  // Primeiro login neste aparelho: se só havia um usuário local, a rota
+  // dele acompanha a conta (é o aparelho do dono); com vários, nasce limpa.
+  const unico=bancoUsuarios.usuarios.length===1?bancoUsuarios.usuarios[0]:null;
+  local={id,nome:perfil.nome||perfil.email||user.email,
+   papel:perfil.papel==='administrador'?'admin':'motorista',
+   pinHash:'firebase-auth',email:perfil.email||user.email,criadoEm:new Date().toISOString()};
+  bancoUsuarios.usuarios.push(local);
+  bancoUsuarios.dados[id]=unico?bancoUsuarios.dados[unico.id]:padrao();
+ }else{
+  local.nome=perfil.nome||local.nome;
+  local.papel=perfil.papel==='administrador'?'admin':'motorista';
+  local.email=perfil.email||user.email;local.pinHash='firebase-auth';
+ }
+ bancoUsuarios.atualId=id;estado=bancoUsuarios.dados[id];
+ render();renderRotasSalvas();abrirSessao();
 }
 async function pedirPin(usuario){
  if(!usuario.pinHash)return true;
@@ -644,6 +721,8 @@ async function entrarUsuario(id){
 $('btnUsuarioAtual').onclick=()=>abrirVista('usuarios','👥 Usuários');
 $('btnFecharUsuarios').onclick=()=>abrirVista('inicio');
 $('listaUsuarios').onclick=async e=>{
+ const btnFirebase=e.target.closest('[data-firebase-acao]');
+ if(btnFirebase){await acaoUsuarioFirebase(btnFirebase);return;}
  const btn=e.target.closest('[data-usuario-acao]');if(!btn)return;
  const usuario=bancoUsuarios.usuarios.find(u=>u.id===btn.dataset.usuarioId);if(!usuario)return;
  const acao=btn.dataset.usuarioAcao;
@@ -732,6 +811,8 @@ document.querySelectorAll('[data-olho-senha]').forEach(btn=>{
   btn.setAttribute('aria-label',mostrar?'Ocultar senha':'Mostrar senha');
   btn.title=mostrar?'Ocultar senha':'Mostrar senha';campo.focus();});});
 function bloquearAgora(){sessionStorage.removeItem(CHAVE_SESSAO);
+ if(firebaseAtivo&&perfilFirebase){perfilFirebase=null;usuariosFirebase=[];
+  LevRotaFirebase.sair().catch(()=>{});}
  document.body.classList.add('bloqueado');prepararBloqueio();esconderSenhas();
  $('bloqueioSenha').value='';$('bloqueioConfirmar').value='';}
 function reiniciarInatividade(){clearTimeout(temporizadorInatividade);
@@ -740,6 +821,26 @@ function reiniciarInatividade(){clearTimeout(temporizadorInatividade);
 ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{
  if(!document.body.classList.contains('bloqueado'))reiniciarInatividade();},{passive:true}));
 function prepararBloqueio(){
+ if(firebaseAtivo){
+  const aguardando=!!perfilFirebase&&!perfilFirebase.liberado;
+  $('bloqueioNomeRotulo').classList.toggle('oculto',!modoCadastroFirebase||aguardando);
+  $('bloqueioEmailRotulo').classList.toggle('oculto',aguardando);
+  $('bloqueioUsuarioRotulo').classList.add('oculto');
+  $('bloqueioConfirmarRotulo').classList.toggle('oculto',!modoCadastroFirebase||aguardando);
+  $('bloqueioTexto').textContent=aguardando
+   ?'Conta criada. Aguardando o administrador liberar o seu acesso.'
+   :modoCadastroFirebase?'Crie sua conta. Ela nasce aguardando liberação do administrador.'
+   :'Entre com seu e-mail e senha para usar.';
+  $('btnDesbloquear').textContent=aguardando?'⏳ Aguardando liberação'
+   :modoCadastroFirebase?'📝 Criar conta':'🔓 Entrar';
+  $('btnDesbloquear').disabled=aguardando;
+  $('btnAlternarCadastro').classList.toggle('oculto',aguardando);
+  $('btnAlternarCadastro').textContent=modoCadastroFirebase?'Já tenho conta':'Criar conta';
+  $('btnRecuperarSenha').classList.toggle('oculto',aguardando||modoCadastroFirebase);
+  $('btnSairFirebase').classList.toggle('oculto',!aguardando);
+  $('bloqueioAviso').textContent='Acesso controlado pelo Firebase ('+LevRotaFirebase.projeto+'). Só entra quem o administrador liberar.';
+  return;
+ }
  const semSenha=bancoUsuarios.usuarios.filter(u=>!u.pinHash);
  const primeiroUso=!bancoUsuarios.usuarios.some(u=>u.papel==='admin'&&u.pinHash);
  $('bloqueioNomeRotulo').classList.toggle('oculto',!primeiroUso);
@@ -757,6 +858,29 @@ function prepararBloqueio(){
 $('btnDesbloquear').onclick=async()=>{
  if(Date.now()<bloqueioAte){toast('🔒 Muitas tentativas. Aguarde 1 minuto.');return;}
  const senha=$('bloqueioSenha').value;
+ if(firebaseAtivo){
+  const email=$('bloqueioEmail').value.trim().toLowerCase();
+  if(!email){toast('Digite seu e-mail.');return;}
+  if(!senhaValida(senha)){toast('Senha precisa ter de 6 a 32 caracteres.');return;}
+  try{
+   if(modoCadastroFirebase){
+    const nome=$('bloqueioNome').value.trim();
+    if(!nome){toast('Digite seu nome.');return;}
+    if(senha!==$('bloqueioConfirmar').value){toast('As senhas não conferem.');return;}
+    const r=await LevRotaFirebase.cadastrar(nome,email,senha);
+    perfilFirebase=r.perfil;modoCadastroFirebase=false;
+    $('bloqueioSenha').value='';$('bloqueioConfirmar').value='';
+    document.body.classList.add('bloqueado');prepararBloqueio();
+    toast('📝 Conta criada — aguardando o administrador liberar.');
+   }else{
+    await LevRotaFirebase.entrar(email,senha);
+    $('bloqueioSenha').value='';
+    toast('🔓 Entrando…');
+   }
+   falhasLogin=0;
+  }catch(e){registrarFalhaLogin();toast('🔒 '+LevRotaFirebase.mensagemErro(e));}
+  return;
+ }
  const primeiroUso=!bancoUsuarios.usuarios.some(u=>u.papel==='admin'&&u.pinHash);
  if(primeiroUso){
   const nome=$('bloqueioNome').value.trim();
@@ -777,4 +901,26 @@ $('btnDesbloquear').onclick=async()=>{
 };
 $('bloqueioSenha').addEventListener('keydown',e=>{if(e.key==='Enter')$('btnDesbloquear').click();});
 $('btnBloquearAgora').onclick=()=>{bloquearAgora();toast('🔒 LevRota bloqueado.');};
-if(sessaoValida())abrirSessao();else bloquearAgora();
+$('btnAlternarCadastro').onclick=()=>{modoCadastroFirebase=!modoCadastroFirebase;prepararBloqueio();};
+$('btnRecuperarSenha').onclick=async()=>{
+ const email=$('bloqueioEmail').value.trim().toLowerCase();
+ if(!email){toast('Digite seu e-mail para receber o link de nova senha.');return;}
+ try{await LevRotaFirebase.recuperarSenha(email);
+  toast('📧 Link de nova senha enviado para '+email+'.');}
+ catch(e){toast('🔒 '+LevRotaFirebase.mensagemErro(e));}};
+$('btnSairFirebase').onclick=()=>{bloquearAgora();toast('🔒 Você saiu.');};
+if(firebaseAtivo){
+ document.body.classList.add('bloqueado');prepararBloqueio();
+ LevRotaFirebase.aoMudar(async user=>{
+  if(!user){perfilFirebase=null;usuariosFirebase=[];
+   document.body.classList.add('bloqueado');prepararBloqueio();return;}
+  try{
+   const perfil=await LevRotaFirebase.garantirPerfil(user);
+   if(perfil.liberado){aplicarUsuarioFirebase(user,perfil);
+    toast('👤 Bem-vindo, '+(perfil.nome||perfil.email)+'.');}
+   else{perfilFirebase=perfil;usuariosFirebase=[];
+    document.body.classList.add('bloqueado');prepararBloqueio();}
+  }catch(e){toast('🔒 '+LevRotaFirebase.mensagemErro(e));
+   document.body.classList.add('bloqueado');prepararBloqueio();}
+ }).catch(e=>toast('🔒 '+LevRotaFirebase.mensagemErro(e)));
+}else if(sessaoValida())abrirSessao();else bloquearAgora();
