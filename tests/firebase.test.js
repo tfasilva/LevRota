@@ -128,8 +128,21 @@ teste('mensalidade R$ 29,90: liberar/renovar, vencida nao entra, admin isento', 
   assert(regras.includes("'assinaturaAte' in request.resource.data"));
   assert(regras.includes('request.resource.data.assinaturaAte is timestamp'));
   assert(regras.includes('request.resource.data.assinaturaValor >= 0'));
-  // O proprio usuario so muda o nome: nao se renova sozinho.
-  assert(regras.includes("affectedKeys().hasOnly(['nome'])"));
+  // O proprio usuario so muda nome/partida padrao: nao se renova sozinho.
+  assert(regras.includes("affectedKeys().hasOnly(['nome', 'partidaPadrao'])"));
+});
+
+teste('ponte segura: partida padrao do usuario no Firebase', () => {
+  assert(acesso.includes('salvarPartidaPadrao'));
+  assert(acesso.includes("partidaPadrao: { label:"));
+  for (const trecho of ["'partidaPadrao' in request.resource.data",
+    "partidaPadrao.keys().hasOnly(['label', 'lat', 'lng'])",
+    'partidaPadrao.lat >= -90', 'partidaPadrao.lng <= 180',
+    "affectedKeys().hasOnly(['nome', 'partidaPadrao'])"])
+    assert(regras.includes(trecho), trecho);
+  for (const trecho of ['salvarPartidaPadrao(perfilFirebase.uid',
+    'perfil.partidaPadrao', 'Ponte segura'])
+    assert(app.includes(trecho), trecho);
 });
 
 console.log(`firebase: ${passando}/${total} passando`);

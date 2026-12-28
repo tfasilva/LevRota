@@ -147,6 +147,17 @@
       });
       return ate;
     },
+    // Ponte segura da particularidade do usuario: a partida padrao
+    // fica no perfil dele no Firestore (usuarios/{uid}.partidaPadrao),
+    // para valer em qualquer aparelho. So o proprio usuario grava a
+    // dele (regras validam formato/faixa); a rota continua no aparelho.
+    async salvarPartidaPadrao(uid, partida) {
+      const { db, fsMod } = await carregar();
+      await fsMod.updateDoc(fsMod.doc(db, 'usuarios', uid), {
+        partidaPadrao: { label: String(partida.label || '').slice(0, 160),
+          lat: partida.lat, lng: partida.lng }
+      });
+    },
     async definirVencimento(uid, data) {
       const { db, fsMod } = await carregar();
       await fsMod.updateDoc(fsMod.doc(db, 'usuarios', uid), {

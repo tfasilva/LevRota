@@ -67,6 +67,16 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   mesmo ponto aparecem como pin **+N**. Duração padrão por parada: 2 min.
   Reimportar o mesmo arquivo avisa pelos códigos já presentes. Ao importar,
   mostra quantas paradas e quantos pacotes entraram.
+- **Ponto de partida pesquisável e padrão por usuário**: ao digitar o
+  endereço de partida (e o endereço manual da parada), os **resultados da
+  busca aparecem para tocar** (buscando / nenhum resultado / erro nomeados);
+  escolher, salvar ou usar o GPS grava como **partida padrão daquele
+  usuário** — fica valendo em rota nova e dia novo até ele trocar
+  manualmente, e **pode variar para cada usuário** — cada um tem a sua
+  particularidade. A partida padrão tem **ponte segura no Firebase**
+  (`usuarios/{uid}.partidaPadrao`): vale em qualquer aparelho, só o
+  próprio usuário grava a dele e as regras validam formato e faixa de
+  latitude/longitude; a rota em si continua só no aparelho.
 - **Controle de pacotes**: quantidade por parada, total do dia e entregues.
 - **Etiqueta/código**: lê código de barras/QR pela câmera (quando o navegador suporta) e
   avisa se a etiqueta já está na rota; sem suporte, digita o código.

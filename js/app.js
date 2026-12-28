@@ -3,13 +3,19 @@ const $=id=>document.getElementById(id);
 const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
-function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,viradaPerguntadaEm:null,
+function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,viradaPerguntadaEm:null,
  cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,navegador:'maps',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
  if(typeof RotaCore!=='undefined'&&RotaCore.agruparParadas)m.paradas=RotaCore.agruparParadas(m.paradas);
  m.paradasPorSaco=e.paradasPorSaco||e.pacotesPorSaco||10;delete m.pacotesPorSaco;
- m.historico=e.historico||{};m.rotasSalvas=e.rotasSalvas||{};return m;}
+ m.historico=e.historico||{};m.rotasSalvas=e.rotasSalvas||{};
+ // Partida padrao DESTE usuario: fica valendo (inclusive em rota nova/
+ // dia novo) ate ele trocar manualmente. Migra a partida ja salva.
+ if(!m.partidaPadrao&&m.partida&&m.partida.label&&typeof m.partida.lat==='number')
+  m.partidaPadrao={...m.partida};
+ if(m.partidaPadrao&&(!m.partida||!m.partida.label))m.partida={...m.partidaPadrao};
+ return m;}
 function novoIdUsuario(){return 'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function carregarUsuarios(){
  try{const u=JSON.parse(localStorage.getItem(CHAVE_USUARIOS));
@@ -126,6 +132,69 @@ async function geocodificar(endereco){
   return{lat:parseFloat(j[0].lat),lng:parseFloat(j[0].lon)};
 }
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
+// Pesquisavel de endereco: ao digitar, busca e MOSTRA os resultados
+// para tocar (antes so localizava no Salvar, sem mostrar nada — print
+// de 28/12 16:53). Debounce + sequencia: resposta velha nao sobrescreve.
+async function buscarEnderecos(termo){
+  const q=String(termo||'').trim();if(q.length<3)return[];
+  const coords=RotaCore.parseCoords(q);
+  if(coords)return[{label:q,detalhe:'Coordenadas digitadas',lat:coords.lat,lng:coords.lng}];
+  const url='https://nominatim.openstreetmap.org/search?format=json&limit=6&addressdetails=1&countrycodes=br&q='+encodeURIComponent(q);
+  const r=await fetch(url,{headers:{'Accept-Language':'pt-BR'}});
+  if(!r.ok)throw new Error('busca de endereço falhou ('+r.status+')');
+  const j=await r.json();
+  return (Array.isArray(j)?j:[]).map(x=>{
+    const partes=String(x.display_name||'').split(',').map(s=>s.trim()).filter(Boolean);
+    return{label:partes.slice(0,3).join(', ')||q,detalhe:partes.slice(3).join(', '),
+      lat:parseFloat(x.lat),lng:parseFloat(x.lon)};})
+   .filter(x=>isFinite(x.lat)&&isFinite(x.lng));}
+function ligarBuscaEndereco(inputId,resultadosId,aoEscolher){
+  const input=$(inputId),caixa=$(resultadosId);if(!input||!caixa)return;
+  let temporizador=null,sequencia=0,ultimos=[];
+  const fechar=()=>{caixa.classList.add('oculto');caixa.innerHTML='';};
+  const mostrar=(html)=>{caixa.innerHTML=html;caixa.classList.remove('oculto');};
+  input.addEventListener('input',()=>{
+    const termo=input.value.trim();const minha=++sequencia;
+    clearTimeout(temporizador);
+    if(termo.length<3){ultimos=[];fechar();return;}
+    mostrar('<p class="busca-endereco-estado">🔎 Buscando “'+esc(termo)+'”…</p>');
+    temporizador=setTimeout(async()=>{
+      try{
+        const resultados=await buscarEnderecos(termo);
+        if(minha!==sequencia||input.value.trim()!==termo)return;
+        ultimos=resultados;
+        mostrar(resultados.length
+          ?resultados.map((r,i)=>`<button type="button" class="busca-endereco-item" data-busca-endereco="${i}"><strong>📍 ${esc(r.label)}</strong>${r.detalhe?`<small>${esc(r.detalhe)}</small>`:''}</button>`).join('')
+          :'<p class="busca-endereco-estado">Nenhum resultado para “'+esc(termo)+'” — confira o nome/rua ou use o GPS.</p>');
+      }catch(err){
+        if(minha!==sequencia)return;
+        mostrar('<p class="busca-endereco-estado">⚠️ Não consegui buscar agora ('+esc(err.message)+') — confira a internet e continue digitando.</p>');
+      }
+    },450);});
+  caixa.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-busca-endereco]');if(!btn)return;
+    const escolhido=ultimos[+btn.dataset.buscaEndereco];if(!escolhido)return;
+    fechar();aoEscolher(escolhido);});
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&ultimos.length&&!caixa.classList.contains('oculto')){
+      e.preventDefault();const escolhido=ultimos[0];fechar();aoEscolher(escolhido);}
+    if(e.key==='Escape')fechar();});
+  input.addEventListener('blur',()=>setTimeout(fechar,250));}
+// Definir a partida (busca, Salvar ou GPS) grava tambem como PADRAO
+// deste usuario: fica ate ele trocar manualmente, rota nova e dia
+// novo ja nascem com ela. Cada usuario tem a sua (estado separado).
+function definirPartida(label,lat,lng){
+  estado.partida={label,lat,lng};
+  if(typeof lat==='number'&&typeof lng==='number'){
+    estado.partidaPadrao={label,lat,lng};
+    // Ponte segura: particularidade deste usuario no perfil dele no
+    // Firebase (vale em qualquer aparelho; so ele grava a dele).
+    if(firebaseAtivo&&perfilFirebase){
+      perfilFirebase.partidaPadrao={label,lat,lng};
+      LevRotaFirebase.salvarPartidaPadrao(perfilFirebase.uid,estado.partidaPadrao)
+        .catch(e=>toast('📍 Partida salva neste aparelho; no Firebase não gravou: '+LevRotaFirebase.mensagemErro(e)));
+    }}
+  render();}
 
 function resumo(){
   return RotaCore.summarize(temPonto(estado.partida)?estado.partida:null,estado.paradas,
@@ -166,8 +235,10 @@ function render(){
     if(el){el.textContent=rotuloOrdem;el.className='selo '+(estado.otimizadaEm?'ok':'pend');}});
   $('barraProgresso').style.width=(r.totalStops?Math.round(r.done/r.totalStops*100):0)+'%';
   $('contadorParadas').textContent=estado.paradas.length?`— ${estado.paradas.length} no dia`+(semPonto?` · ${semPonto} sem ponto no mapa`:''):'';
-  $('partida').value=estado.partida.label||'';
-  $('partidaInfo').textContent=temPonto(estado.partida)?'✅ Partida localizada — a otimização e os km partem daqui.':'⚠️ Sem ponto de partida localizado: toque em 🎯 Meu GPS ou salve o endereço.';
+  if(document.activeElement!==$('partida'))$('partida').value=estado.partida.label||'';
+  $('partidaInfo').textContent=temPonto(estado.partida)
+   ?'✅ Partida localizada — a otimização e os km partem daqui. 📌 É a partida padrão deste usuário: fica até você trocar manualmente.'
+   :'⚠️ Sem ponto de partida localizado: digite e toque num resultado da busca, ou use 🎯 Meu GPS.';
   $('cfgVelocidade').value=estado.cfg.velocidade;$('cfgParada').value=estado.cfg.paradaMin;
   $('cfgFator').value=estado.cfg.fator;$('cfgVoltar').checked=!!estado.cfg.voltar;$('cfgCidade').value=estado.cfg.cidade||'';
   $('cfgNavegador').value=estado.cfg.navegador||'maps';$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
@@ -394,6 +465,7 @@ function arquivarRotaAtual(motivo){
     motivo:motivo||'encerrada',encerradaEm:new Date().toISOString(),
     paradas:estado.paradas.map(x=>{const copia={...x};delete copia.foto;return copia;})};
   estado.data=hoje();estado.paradas=[];estado.percorridoGpsKm=0;estado.otimizadaEm=null;
+  if(estado.partidaPadrao)estado.partida={...estado.partidaPadrao};
   estado.viradaPerguntadaEm=null;
   render();abrirVista('inicio');
   toast(motivo==='devolvidos-galpao'
@@ -500,10 +572,14 @@ async function localizarSemPonto(alvo){
 
 $('btnAdicionar').onclick=()=>{
   const address=$('fEndereco').value.trim();if(!address){toast('Digite o endereço da parada.');return;}
-  adicionarParadas([{address,name:$('fNome').value.trim(),phone:$('fTelefone').value.trim(),
+  const campoEnd=$('fEndereco');
+  const pontoBusca=campoEnd.dataset.lat?{lat:+campoEnd.dataset.lat,lng:+campoEnd.dataset.lng}:{};
+  adicionarParadas([{address,...pontoBusca,name:$('fNome').value.trim(),phone:$('fTelefone').value.trim(),
     packages:Math.max(1,+$('fPacotes').value||1),priority:+$('fPrioridade').value,
     window:$('fJanela').value.trim(),note:$('fObs').value.trim(),tipo:$('fTipo').value}],'manual');
-  ['fEndereco','fNome','fTelefone','fJanela','fObs'].forEach(id=>$(id).value='');$('fPacotes').value=1;$('fEndereco').focus();
+  ['fEndereco','fNome','fTelefone','fJanela','fObs'].forEach(id=>$(id).value='');
+  delete campoEnd.dataset.lat;delete campoEnd.dataset.lng;delete campoEnd.dataset.rotulo;
+  $('fPacotes').value=1;$('fEndereco').focus();
 };
 $('fEndereco').addEventListener('keydown',e=>{if(e.key==='Enter')$('btnAdicionar').click();});
 $('btnImportar').onclick=()=>{const r=RotaCore.parseImportDetalhado($('importTexto').value);adicionarParadas(r.paradas,'lista colada',r);$('importTexto').value='';};
@@ -512,19 +588,30 @@ $('btnPartida').onclick=async()=>{
   const label=$('partida').value.trim();if(!label){toast('Digite o endereço de partida ou use o GPS.');return;}
   toast('Localizando partida…');
   try{const c=await geocodificar(label);
-    estado.partida={label,lat:c?c.lat:null,lng:c?c.lng:null};render();
-    toast(c?'✅ Partida localizada.':'Não localizei esse endereço — confira e tente de novo.');
+    if(c){definirPartida(label,c.lat,c.lng);
+      toast('✅ Partida localizada e salva como padrão deste usuário.');}
+    else toast('Não localizei esse endereço — toque num resultado da busca ou confira e tente de novo.');
   }catch(err){toast('Erro ao localizar: '+err.message);}
 };
 $('btnGps').onclick=()=>{
   if(!navigator.geolocation){toast('Este aparelho/navegador não liberou GPS.');return;}
   toast('Pegando sua localização…');
   navigator.geolocation.getCurrentPosition(pos=>{
-    estado.partida={label:'Minha localização (GPS)',lat:pos.coords.latitude,lng:pos.coords.longitude};
-    render();toast('🎯 Partida definida pelo GPS.');
+    definirPartida('Minha localização (GPS)',pos.coords.latitude,pos.coords.longitude);
+    toast('🎯 Partida definida pelo GPS e salva como padrão deste usuário.');
   },()=>toast('Não consegui o GPS — permita a localização no navegador.'),{enableHighAccuracy:true,timeout:15000});
 };
 
+ligarBuscaEndereco('partida','partidaResultados',r=>{
+  definirPartida(r.label,r.lat,r.lng);
+  toast('📍 Partida padrão deste usuário: '+r.label);});
+ligarBuscaEndereco('fEndereco','enderecoResultados',r=>{
+  const campo=$('fEndereco');campo.value=r.label;
+  campo.dataset.lat=r.lat;campo.dataset.lng=r.lng;campo.dataset.rotulo=r.label;
+  toast('📍 Endereço localizado: '+r.label);});
+$('fEndereco').addEventListener('input',()=>{
+  const campo=$('fEndereco');
+  if(campo.value.trim()!==campo.dataset.rotulo){delete campo.dataset.lat;delete campo.dataset.lng;delete campo.dataset.rotulo;}});
 let rastreio=null,ultimoPonto=null;
 $('btnRastrear').onclick=()=>{
   if(rastreio){navigator.geolocation.clearWatch(rastreio);rastreio=null;ultimoPonto=null;
@@ -702,7 +789,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-mensalidade').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-partida-pesquisavel').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -1300,6 +1387,16 @@ function aplicarUsuarioFirebase(user,perfil){
   local.email=perfil.email||user.email;local.pinHash='firebase-auth';
  }
  bancoUsuarios.atualId=id;estado=bancoUsuarios.dados[id];
+ // Ponte da particularidade: partida padrao do perfil no Firebase
+ // manda (qualquer aparelho); sem ela la e com uma neste aparelho,
+ // sobe a daqui uma vez. Rota em andamento nao troca a partida no meio.
+ const padraoNuvem=perfil.partidaPadrao;
+ if(padraoNuvem&&typeof padraoNuvem.lat==='number'&&typeof padraoNuvem.lng==='number'){
+   estado.partidaPadrao={label:padraoNuvem.label||'',lat:padraoNuvem.lat,lng:padraoNuvem.lng};
+   if(!estado.paradas.length)estado.partida={...estado.partidaPadrao};
+ }else if(estado.partidaPadrao){
+   LevRotaFirebase.salvarPartidaPadrao(user.uid,estado.partidaPadrao).catch(()=>{});
+ }
  render();renderRotasSalvas();abrirSessao();
 }
 async function pedirPin(usuario){
