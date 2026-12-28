@@ -1,13 +1,18 @@
 'use strict';
-/* LevRota — mapa da rota (renderizador próprio, sem biblioteca).
-   Modelo anterior de volta (pedido dele 28/12): pins em gota numerados,
-   filtros acima do mapa e controles separados — base clara no modelo do
-   Google Maps (blocos OpenStreetMap, atribuição visível, sem chave;
-   bloco do Google/CARTO exige chave/contrato, não se usa — CARTO passou
-   a carimbar "API KEY REQUIRED" nos blocos, visto no celular dele).
-   Pins numerados na ordem da rota, ✓ cinza nas entregues, ✕ vermelha nas
-   não entregues, linha da rota, arrastar, pinça/roda para zoom, tela cheia,
-   botão de GPS e card da parada ao tocar no pin. */
+/* LevRota — mapa da rota refeito de forma assertiva (28/12 17:44:
+   "nada está batendo nesse mapa, a linha não está seguindo os caminhos
+   da rua, os pontos não encaixam, refaz tudo").
+   SUPERFÍCIE ÚNICA: blocos, linha e pins são desenhados no MESMO canvas,
+   na mesma passada, com a MESMA projeção — não existe camada separada
+   (div/SVG/botões) para dessincronizar, esticar ou ficar com transform
+   velho, que foi a família de bug dos prints das 17:24–17:43.
+   LINHA PELAS RUAS: o caminho entre as paradas (na ordem otimizada,
+   sem reordenar) vem do roteador OSRM sobre OpenStreetMap; sem conexão
+   ou sem resposta, cai para a ligação direta e tenta de novo depois.
+   Modelo dele: pins em gota numerados, filtros acima do mapa, controles
+   separados, base clara estilo Google Maps (blocos OpenStreetMap sem
+   chave, atribuição visível), ✓ cinza entregue, ✕ vermelha não
+   entregue, arrastar/pinça/roda, tela cheia, GPS e ficha ao tocar. */
 (function(global){
   const TILE=256, ZOOM_MIN=3, ZOOM_MAX=19;
   // --- projeção Web Mercator (funções puras, testáveis) ---
@@ -62,7 +67,53 @@
     if(!isFinite(escala))return 16;
     return Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.log2(escala)));
   }
-  const api={projetar,desprojetar,zoomParaCaber,interpolarCamera,centroValido};
+  // Ponto de tela único: linha, pin e bloco leem esta mesma conta.
+  function pontoTela(lat,lng,centro,zoom,largura,altura){
+    const p=projetar(lat,lng,zoom),c=projetar(centro.lat,centro.lng,zoom);
+    return {x:p.x-c.x+largura/2,y:p.y-c.y+altura/2};
+  }
+  // --- caminho pelas ruas (OSRM): funções puras, testáveis ---
+  // Trechos de até 21 pontos sobrepostos no ponto de junção: 80 paradas
+  // viram 4 pedidos, não 79. A ordem é a da rota otimizada; o OSRM só
+  // desenha o caminho pelas ruas entre um ponto e o seguinte.
+  function dividirTrechos(pontos,maxPontos){
+    maxPontos=maxPontos||21;
+    if(pontos.length<2)return[];
+    const trechos=[];
+    for(let i=0;i<pontos.length-1;i+=maxPontos-1)
+      trechos.push(pontos.slice(i,Math.min(pontos.length,i+maxPontos)));
+    return trechos;
+  }
+  function assinaturaPontos(pontos){
+    return pontos.map(p=>p.lat.toFixed(6)+','+p.lng.toFixed(6)).join(';');
+  }
+  function urlRotaOsrm(trecho){
+    const coords=trecho.map(p=>p.lng.toFixed(6)+','+p.lat.toFixed(6)).join(';');
+    return 'https://router.project-osrm.org/route/v1/driving/'+coords
+      +'?overview=full&geometries=geojson&steps=true&alternatives=false'
+      +'&continue_straight=false';
+  }
+  // Pernas da resposta: uma polilinha por trecho entre duas paradas
+  // seguidas, juntando os passos da perna sem repetir o ponto de junção.
+  function pernasDaRespostaOsrm(json){
+    if(!json||json.code!=='Ok'||!json.routes||!json.routes[0]
+       ||!Array.isArray(json.routes[0].legs))return null;
+    return json.routes[0].legs.map(perna=>{
+      const pts=[];
+      (perna.steps||[]).forEach(passo=>{
+        const coords=passo.geometry&&passo.geometry.coordinates;
+        if(!Array.isArray(coords))return;
+        coords.forEach(([lng,lat])=>{
+          const ultimo=pts[pts.length-1];
+          if(!ultimo||Math.abs(ultimo.lat-lat)>1e-7||Math.abs(ultimo.lng-lng)>1e-7)
+            pts.push({lat,lng});
+        });
+      });
+      return pts;
+    });
+  }
+  const api={projetar,desprojetar,zoomParaCaber,interpolarCamera,centroValido,
+    pontoTela,dividirTrechos,assinaturaPontos,urlRotaOsrm,pernasDaRespostaOsrm};
   if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
   global.MapaRotaCore=api;
 
@@ -79,7 +130,11 @@
   // Fluidez: arrastar/pinçar só move as camadas por transform (GPU), sem
   // redesenhar blocos/pins a cada movimento; o redesenho é um só, ao soltar.
   let deslocamento={x:0,y:0}, escalaPinca=1, centroPinca=null, quadroPendente=false;
-  const tilesCache=new Map();const pinsCache=new Map();const falhasTile=new Map();
+  const tilesCache=new Map();const falhasTile=new Map();
+  // Geometria pelas ruas da rota atual e posições dos pins no último
+  // desenho (o toque usa exatamente onde o pin foi desenhado).
+  let geometriaRuas=null,buscandoGeometria='',falhaGeometriaEm=0,timerGeometria=null;
+  let pinsNaTela=[];
   let animacaoCamera=null,velocidade={x:0,y:0},ultimoMovimento=0,pincaInicio=null,transformPendente=false,geracaoTransform=0;
   const ponteiros=new Map(); let arrastou=false, pincaAnterior=null, pincaAtiva=false;
 
@@ -145,11 +200,62 @@
   function enquadrarSeSemMovimento(){
     if(!movimentouMapa)enquadrar();else desenhar();
   }
-  function paraTela(lat,lng,r,c){
+  function paraTela(lat,lng,r){
     // Sem medir a caixa a cada pin: medir força layout e trava o celular.
     r=r||$('mapaCaixa').getBoundingClientRect();
-    const p=projetar(lat,lng,zoom);c=c||projetar(centro.lat,centro.lng,zoom);
-    return {x:p.x-c.x+r.width/2,y:p.y-c.y+r.height/2};
+    return pontoTela(lat,lng,centro,zoom,r.width,r.height);
+  }
+  function sequenciaRota(){
+    const paradas=estado?estado.paradas:[];
+    const sequencia=[];
+    if(partidaNaRota())sequencia.push({p:estado.partida,status:'partida',i:-1});
+    paradas.forEach((p,i)=>{if(temPonto(p))sequencia.push({p,status:p.status,i});});
+    return sequencia;
+  }
+  // Busca o caminho pelas ruas (OSRM) para a sequência atual. Cache em
+  // memória + aparelho pela assinatura dos pontos: reabrir a mesma rota
+  // não pede de novo. Falha (sem conexão/servidor) mantém a ligação
+  // direta no desenho e tenta outra vez depois de um respiro.
+  function garantirGeometriaRuas(sequencia){
+    if(sequencia.length<2)return null;
+    const pontos=sequencia.map(x=>x.p);
+    const assinatura=assinaturaPontos(pontos);
+    if(geometriaRuas&&geometriaRuas.assinatura===assinatura)
+      return geometriaRuas.pernas;
+    if(buscandoGeometria===assinatura)return null;
+    if(Date.now()-falhaGeometriaEm<30000)return null;
+    try{
+      const salvo=JSON.parse(localStorage.getItem('levrota-geometria-rota')||'null');
+      if(salvo&&salvo.assinatura===assinatura
+         &&Array.isArray(salvo.pernas)&&salvo.pernas.length===pontos.length-1){
+        geometriaRuas=salvo;return salvo.pernas;
+      }
+    }catch(_){}
+    clearTimeout(timerGeometria);
+    timerGeometria=setTimeout(async()=>{
+      if(buscandoGeometria===assinatura)return;
+      buscandoGeometria=assinatura;
+      try{
+        const pernas=[];
+        for(const trecho of dividirTrechos(pontos)){
+          const resp=await fetch(urlRotaOsrm(trecho),
+            typeof AbortSignal!=='undefined'&&AbortSignal.timeout
+              ?{signal:AbortSignal.timeout(15000)}:undefined);
+          if(!resp.ok)throw new Error('osrm '+resp.status);
+          const pernasTrecho=pernasDaRespostaOsrm(await resp.json());
+          if(!pernasTrecho||pernasTrecho.length!==trecho.length-1)
+            throw new Error('osrm sem pernas');
+          pernas.push(...pernasTrecho);
+        }
+        if(pernas.length!==pontos.length-1)throw new Error('osrm incompleto');
+        geometriaRuas={assinatura,pernas};
+        try{localStorage.setItem('levrota-geometria-rota',
+          JSON.stringify(geometriaRuas));}catch(_){}
+      }catch(_){falhaGeometriaEm=Date.now();}
+      buscandoGeometria='';
+      desenhar();
+    },250);
+    return null;
   }
   function desenhar(){
     if(quadroPendente)return;quadroPendente=true;
@@ -172,133 +278,125 @@
        &&(Math.abs(r.width-tamanhoEnquadrado.width)>4
           ||Math.abs(r.height-tamanhoEnquadrado.height)>4)
        &&pontosEnquadramento().length){enquadrar();return;}
+    // ===== SUPERFÍCIE ÚNICA: um canvas só desenha blocos, linha e pins
+    // na mesma passada e com a mesma projeção (pontoTela). Não há camada
+    // separada para dessincronizar — o pin nasce exatamente no vértice
+    // da linha e sobre a rua do bloco (refeito 28/12 17:44).
+    const canvas=$('mapaCanvas');if(!canvas)return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const larguraPx=Math.round(r.width*dpr),alturaPx=Math.round(r.height*dpr);
+    if(canvas.width!==larguraPx||canvas.height!==alturaPx){
+      canvas.width=larguraPx;canvas.height=alturaPx;}
+    const ctx=canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.fillStyle='#e8eaed';ctx.fillRect(0,0,r.width,r.height);
     const c=projetar(centro.lat,centro.lng,zoom);
     const x0=c.x-r.width/2,y0=c.y-r.height/2;
-    // Tamanho explicito e igual nas tres camadas, medido uma vez so:
-    // camada com tamanho proprio (svg 100% de caixa que mudou, transform
-    // velho de versao anterior) desenhava linha/pins fora das ruas
-    // (prints 28/12 17:24-17:40). Mundo, blocos, linha e pins nascem
-    // com o mesmo retangulo em px e sem transform de camada.
-    const mundo=$('mapaMundo');
-    if(mundo){mundo.style.width=r.width+'px';mundo.style.height=r.height+'px';}
-    ['mapaTiles','mapaLinha','mapaPins'].forEach(id=>{
-      const el=$(id);if(!el)return;
-      el.style.left='0';el.style.top='0';
-      el.style.width=r.width+'px';el.style.height=r.height+'px';
-      el.style.transform='';
-    });
-    // --- blocos do mapa: reaproveitados, posicionados por transform ---
-    const zoomTile=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.floor(zoom)));
+    // --- blocos das ruas (OpenStreetMap, sem chave) ---
+    const zoomTile=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.round(zoom)));
     const tamTile=TILE*Math.pow(2,zoom-zoomTile);
     const tx0=Math.floor(x0/tamTile)-1,tx1=Math.floor((x0+r.width)/tamTile)+1;
     const ty0=Math.floor(y0/tamTile)-1,ty1=Math.floor((y0+r.height)/tamTile)+1;
     const maxTile=Math.pow(2,zoomTile);
-    const camadaTiles=$('mapaTiles');
     for(let tx=tx0;tx<=tx1;tx++)for(let ty=ty0;ty<=ty1;ty++){
       if(ty<0||ty>=maxTile)continue;
       const txNorm=((tx%maxTile)+maxTile)%maxTile;
-      const chave=zoomTile+'/'+txNorm+'/'+ty+'@'+tx+','+ty;
+      const chave=zoomTile+'/'+txNorm+'/'+ty;
       let img=tilesCache.get(chave);
       if(!img){
-        img=document.createElement('img');img.className='mapa-tile';img.alt='';
-        img.draggable=false;img.decoding='async';
-        img.onload=()=>{img.classList.add('carregado');falhasTile.delete(chave);};
-        img.onerror=()=>{img.remove();tilesCache.delete(chave);
+        img=new Image();img.alt='';img.decoding='async';
+        img.onload=()=>{falhasTile.delete(chave);desenhar();};
+        img.onerror=()=>{tilesCache.delete(chave);
           const n=(falhasTile.get(chave)||0)+1;falhasTile.set(chave,n);
           if(n<=3)setTimeout(desenhar,700*n);};
         img.src='https://tile.openstreetmap.org/'+zoomTile+'/'+txNorm+'/'+ty+'.png';
-        if(img.complete)img.classList.add('carregado');
-        tilesCache.set(chave,img);camadaTiles.appendChild(img);
+        tilesCache.set(chave,img);
       }else{tilesCache.delete(chave);tilesCache.set(chave,img);} // LRU
-      img.style.width=tamTile+'px';img.style.height=tamTile+'px';
-      img.style.transform=`translate3d(${tx*tamTile-x0}px,${ty*tamTile-y0}px,0)`;
+      if(img.complete&&img.naturalWidth)
+        ctx.drawImage(img,tx*tamTile-x0,ty*tamTile-y0,tamTile,tamTile);
     }
-    // Cache com teto: bloco que saiu da tela fica para voltar sem baixar de
-    // novo; só o mais antigo sai quando passa do limite (sem buraco branco).
     while(tilesCache.size>160){
-      const [chave,img]=tilesCache.entries().next().value;
-      img.remove();tilesCache.delete(chave);
+      const chave=tilesCache.keys().next().value;tilesCache.delete(chave);
     }
-    // --- linha da rota no modelo Google Maps: azul, feito cinza ---
+    // --- linha da rota seguindo as ruas ---
     const paradas=estado?estado.paradas:[];
-    const sequencia=[];
-    if(partidaNaRota())sequencia.push({p:estado.partida,status:'partida'});
-    paradas.forEach((p,i)=>{if(temPonto(p))sequencia.push({p,status:p.status,i});});
-    // Um unico ponto de tela por parada, calculado uma vez: a linha e o
-    // pin leem o MESMO objeto. Calcular separado permitia divergir.
-    const telaPorIndice=new Map();
-    paradas.forEach((p,i)=>{if(temPonto(p))telaPorIndice.set(i,paraTela(p.lat,p.lng,r,c));});
-    const pts=sequencia.map(({p,status,i})=>status==='partida'
-      ?paraTela(p.lat,p.lng,r,c):telaPorIndice.get(i));
-    const linhaTudo=pts.map(t=>t.x.toFixed(1)+','+t.y.toFixed(1)).join(' ');
+    const sequencia=sequenciaRota();
+    const pernasRuas=garantirGeometriaRuas(sequencia);
     const idxProxima=sequencia.findIndex(x=>x.status==='pendente');
-    const trecho=(de,ate)=>pts.slice(de,ate+1).map(t=>t.x.toFixed(1)+','+t.y.toFixed(1)).join(' ');
-    const svg=$('mapaLinha');
-    // Linha presa aos pins: SEM viewBox. Com viewBox do tamanho antigo e
-    // CSS 100%, a caixa crescendo (dvh/barra do Chrome) ESTICAVA a linha
-    // para a altura nova enquanto pins/blocos ficavam na antiga — linha
-    // descendo longe dos pins (prints 28/12 17:24 e 17:29). Sem viewBox,
-    // a unidade do SVG e o px da tela, a mesma dos pins: nao estica.
-    svg.removeAttribute('viewBox');
-    svg.removeAttribute('preserveAspectRatio');
-    svg.setAttribute('width',String(Math.round(r.width)));
-    svg.setAttribute('height',String(Math.round(r.height)));
-    svg.innerHTML=sequencia.length>1
-      ?`<polyline points="${linhaTudo}" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
-        ${idxProxima>0?`<polyline points="${trecho(0,idxProxima)}" fill="none" stroke="#9aa0a6" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}
-        <polyline points="${idxProxima>=0?trecho(Math.max(0,idxProxima),pts.length-1):linhaTudo}" fill="none" stroke="#1a73e8" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
-        ${idxProxima>0?`<polyline points="${trecho(idxProxima-1,idxProxima)}" fill="none" stroke="#1557b0" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>`:''}`
-      :'';
-    // --- pins reaproveitados (sem recriar 80 botões a cada redesenho) ---
-    const camadaPins=$('mapaPins'),usados=new Set();
+    const pernas=[];
+    for(let i=0;i<sequencia.length-1;i++){
+      const geo=pernasRuas&&pernasRuas[i]&&pernasRuas[i].length>1
+        ?pernasRuas[i]:[sequencia[i].p,sequencia[i+1].p];
+      pernas.push(geo.map(p=>paraTela(p.lat,p.lng,r)));
+    }
+    const tracar=(pts,cor,largura)=>{
+      if(pts.length<2)return;
+      ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);
+      for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);
+      ctx.strokeStyle=cor;ctx.lineWidth=largura;
+      ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+    };
+    pernas.forEach(pts=>tracar(pts,'rgba(255,255,255,.92)',8));
+    pernas.forEach((pts,i)=>{
+      const feito=idxProxima<0||i<idxProxima-1;
+      const proximoTrecho=i===idxProxima-1;
+      tracar(pts,feito?'#9aa0a6':proximoTrecho?'#1557b0':'#1a73e8',
+        proximoTrecho?5.5:4.5);
+    });
+    // --- pins em gota numerados, ponta exatamente no ponto da parada ---
     const porPonto={};
     paradas.forEach(p=>{if(temPonto(p)){const k=p.lat.toFixed(6)+','+p.lng.toFixed(6);
       (porPonto[k]=porPonto[k]||[]).push(p);}});
     const proxima=proximaPendente();
-    const itens=[];
-    paradas.forEach((p,i)=>{
-      if(!temPonto(p))return;
-      if(filtroMapa!=='todas'&&p.status!==filtroMapa)return;
-      const t=telaPorIndice.get(i);
-      if(!t||t.x<-70||t.y<-70||t.x>r.width+70||t.y>r.height+70)return;
-      itens.push({p,i,x:t.x,y:t.y,fixo:p.id===selecionadaId||(proxima&&p.id===proxima.id)});
-    });
-    // Modelo anterior: cada parada aparece com o seu pin numerado,
-    // sem balão de grupo escondendo paradas.
-    const grupos=itens.map(x=>({x:x.x,y:x.y,itens:[x]}));
-    const porNaTela=(chave,criar)=>{let el=pinsCache.get(chave);
-      if(!el){el=criar();pinsCache.set(chave,el);camadaPins.appendChild(el);}
-      usados.add(chave);return el;};
+    pinsNaTela=[];
+    const desenharPin=(x,y,cor,rotulo,anel)=>{
+      if(anel){ctx.beginPath();ctx.arc(x,y-19,21,0,Math.PI*2);
+        ctx.fillStyle=anel;ctx.fill();}
+      ctx.beginPath();
+      ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(x-15,y-14,x-15,y-19);
+      ctx.arc(x,y-19,15,Math.PI,0);
+      ctx.quadraticCurveTo(x+15,y-14,x,y);
+      ctx.closePath();
+      ctx.fillStyle=cor;ctx.fill();
+      ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();
+      ctx.fillStyle='#fff';ctx.font='800 12px system-ui,sans-serif';
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(rotulo,x,y-19);
+    };
     if(estado&&temPonto(estado.partida)){
-      const t=paraTela(estado.partida.lat,estado.partida.lng,r,c);
-      const el=porNaTela('partida',()=>{const b=document.createElement('button');
-        b.className='mapa-pin partida';b.title='Ponto de partida';
-        b.setAttribute('aria-label','Ponto de partida');b.textContent='🏠';return b;});
-      el.style.transform=`translate3d(${t.x}px,${t.y}px,0) translate(-50%,-100%)`;
+      const t=paraTela(estado.partida.lat,estado.partida.lng,r);
+      ctx.beginPath();ctx.arc(t.x,t.y-14,14,0,Math.PI*2);
+      ctx.fillStyle='#fff';ctx.fill();
+      ctx.lineWidth=2;ctx.strokeStyle='#5f6368';ctx.stroke();
+      ctx.font='13px system-ui,sans-serif';ctx.textAlign='center';
+      ctx.textBaseline='middle';ctx.fillText('🏠',t.x,t.y-13);
     }
-    grupos.forEach(g=>{
-      const {p,i,x,y}=g.itens[0];
+    // Entregues/não entregues primeiro; pendentes e selecionada por cima.
+    const ordemDesenho=paradas.map((p,i)=>({p,i}))
+      .filter(({p})=>temPonto(p)&&(filtroMapa==='todas'||p.status===filtroMapa))
+      .sort((a,b)=>(a.p.status==='pendente'?1:0)-(b.p.status==='pendente'?1:0));
+    ordemDesenho.forEach(({p,i})=>{
+      const t=paraTela(p.lat,p.lng,r);
+      if(t.x<-60||t.y<-60||t.x>r.width+60||t.y>r.height+60)return;
       const grupo=porPonto[p.lat.toFixed(6)+','+p.lng.toFixed(6)]||[];
       const extras=grupo.filter(v=>v.status==='pendente').length-1;
       const rotulo=p.status==='entregue'?'✓':p.status==='falhou'?'✕'
         :(extras>0&&p.id!==selecionadaId&&grupo.find(v=>v.status==='pendente')===p?'+'+extras:String(i+1));
-      const el=porNaTela('pin:'+p.id,()=>{const b=document.createElement('button');
-        b.dataset.pin=p.id;b.innerHTML='<span></span>';return b;});
-      el.className='mapa-pin '+p.status+(p.id===selecionadaId?' selecionada':'')
-        +(proxima&&p.id===proxima.id&&p.status==='pendente'?' proxima':'');
-      el.querySelector('span').textContent=rotulo;
-      el.setAttribute('aria-label','Parada '+(i+1)+': '+(p.address||''));
-      el.style.zIndex=p.id===selecionadaId?40:(proxima&&p.id===proxima.id?35:(p.status==='pendente'?30:20));
-      el.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-100%)`;
+      const cor=p.status==='entregue'?'#9aa7a0':p.status==='falhou'?'#c62828':'#0b6e4f';
+      const anel=p.id===selecionadaId?'rgba(242,169,0,.55)'
+        :(proxima&&p.id===proxima.id&&p.status==='pendente'?'rgba(26,115,232,.30)':null);
+      desenharPin(t.x,t.y,cor,rotulo,anel);
+      pinsNaTela.push({id:p.id,x:t.x,y:t.y-17});
     });
     if(posicaoGps){
-      const t=paraTela(posicaoGps.lat,posicaoGps.lng,r,c);
-      const el=porNaTela('gps',()=>{const d=document.createElement('div');
-        d.className='mapa-gps';d.title='Você está aqui';return d;});
-      el.style.transform=`translate3d(${t.x}px,${t.y}px,0) translate(-50%,-50%)`;
+      const t=paraTela(posicaoGps.lat,posicaoGps.lng,r);
+      ctx.beginPath();ctx.arc(t.x,t.y,16,0,Math.PI*2);
+      ctx.fillStyle='rgba(26,115,232,.25)';ctx.fill();
+      ctx.beginPath();ctx.arc(t.x,t.y,8,0,Math.PI*2);
+      ctx.fillStyle='#1a73e8';ctx.fill();
+      ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();
     }
-    for(const [chave,el] of pinsCache)
-      if(!usados.has(chave)){el.remove();pinsCache.delete(chave);}
     atualizarLegenda();
   }
   function atualizarLegenda(){
@@ -515,13 +613,13 @@
       const t=centroPinca
         ?`translate3d(${deslocamento.x}px,${deslocamento.y}px,0) translate(${centroPinca.x}px,${centroPinca.y}px) scale(${escalaPinca}) translate(${-centroPinca.x}px,${-centroPinca.y}px)`
         :`translate3d(${deslocamento.x}px,${deslocamento.y}px,0)`;
-      const mundo=$('mapaMundo');if(mundo)mundo.style.transform=t;
+      const canvas=$('mapaCanvas');if(canvas)canvas.style.transform=t;
     });
   }
   function limparTransformacao(){
     geracaoTransform++;
     deslocamento={x:0,y:0};escalaPinca=1;centroPinca=null;
-    const mundo=$('mapaMundo');if(mundo)mundo.style.transform='';
+    const canvas=$('mapaCanvas');if(canvas)canvas.style.transform='';
   }
   function fecharTelaCheia(){
     $('mapaPainel').classList.remove('tela-cheia');
@@ -536,7 +634,7 @@
       // redirecionado para a caixa e a informação não abria. Só captura
       // arrastando pelo fundo do mapa; pin/controle/ficha recebem o
       // clique normalmente e arrastar a partir do pin continua movendo.
-      const interativo=e.target.closest('[data-pin],button,a,.mapa-card,.mapa-proxima');
+      const interativo=e.target.closest('button,a,.mapa-card,.mapa-proxima');
       if(!interativo){try{caixa.setPointerCapture(e.pointerId);}catch(_){}}
       ponteiros.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(ponteiros.size===1){arrastou=false;deslocamento={x:0,y:0};pincaAtiva=false;}
@@ -618,22 +716,24 @@
       animarZoom(Math.max(-1.2,Math.min(1.2,-e.deltaY*0.0022)),{x:e.clientX-r.left,y:e.clientY-r.top});
     },{passive:false});
     caixa.addEventListener('dblclick',e=>{
-      if(e.target.closest('[data-pin],button,a,.mapa-card'))return;
+      if(e.target.closest('button,a,.mapa-card'))return;
       const r=caixa.getBoundingClientRect();
       animarZoom(1,{x:e.clientX-r.left,y:e.clientY-r.top});
     });
-    $('mapaPins').addEventListener('click',e=>{
+    caixa.addEventListener('click',e=>{
       if(arrastou)return;
-      // Pins densos se sobrepõem: vale o item cujo centro está mais
-      // perto do toque, não o que ficou por cima no desenho.
-      let btn=e.target.closest('[data-pin]'),melhor=Infinity;
-      $('mapaPins').querySelectorAll('[data-pin]').forEach(candidato=>{
-        const r=candidato.getBoundingClientRect();
-        const d=Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2));
-        if(d<melhor){melhor=d;btn=candidato;}
+      if(e.target.closest('button,a,.mapa-card,.mapa-proxima'))return;
+      // Toque vale pelo pin desenhado mais perto (pins densos se
+      // sobrepõem): mesma posição do desenho, sem elemento separado.
+      const r=caixa.getBoundingClientRect();
+      const toque={x:e.clientX-r.left,y:e.clientY-r.top};
+      let melhor=null,melhorDist=Infinity;
+      pinsNaTela.forEach(pin=>{
+        const d=Math.hypot(toque.x-pin.x,toque.y-pin.y);
+        if(d<melhorDist){melhorDist=d;melhor=pin;}
       });
-      if(!btn||melhor>44)return;
-      const p=estado.paradas.find(x=>x.id===btn.dataset.pin);
+      if(!melhor||melhorDist>44)return;
+      const p=estado.paradas.find(x=>x.id===melhor.id);
       if(p)mostrarCard(p);
     });
     $('mapaLegenda').addEventListener('click',e=>{

@@ -32,7 +32,10 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   recalculando ao marcar entregue/não entregue. Km real pelo GPS com "Iniciar percurso".
 - **Mostrar no mapa**: mapa da rota inteira no modelo anterior (pins em gota numerados, filtros acima do mapa) com base clara no estilo do Google Maps (blocos OpenStreetMap, sem chave) e zoom/manuseio fluido (inércia, pinça, câmera suave)
   com pin numerado por parada na ordem, ✓ cinza nas entregues, ✕ vermelha nas não
-  entregues, 🏠 na partida, linha ligando a rota, arrastar/pinça para zoom, tela cheia,
+  entregues, 🏠 na partida, **linha seguindo os caminhos das ruas** entre as paradas
+  (roteador OSRM/OpenStreetMap, na ordem otimizada; sem conexão, ligação direta até
+  reconectar), tudo desenhado numa superfície única para pin, linha e rua encaixarem,
+  arrastar/pinça para zoom, tela cheia,
   botão ◎ de GPS, filtro Todas/Pendentes/Entregues/Não entregues, selo da
   **Próxima parada** flutuante e, ao tocar no pin, a **ficha da parada** em folha
   inferior — endereço grande, bairro/cidade/CEP, chips (ordem/total, situação,

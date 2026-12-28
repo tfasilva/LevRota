@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-mapa-sincronizado">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-mapa-canvas-ruas">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -307,14 +307,10 @@
     <h2>🗺️ Rota no mapa <span class="selo ok" id="seloOrdemMapa">otimizada</span></h2>
     <button id="btnMapaInfo" class="mapa-info info-i" aria-label="Como usar o mapa" aria-expanded="false" aria-controls="mapaAjuda">ⓘ</button>
   </div>
-  <p id="mapaAjuda" class="muted oculto">Arraste para mover, pinça ou dois toques para aproximar. Toque num pin para ver o card da parada: número = ordem da rota, ✓ cinza = entregue, ✕ vermelha = não entregue, 🏠 = partida. A linha liga as paradas na ordem — confira se alguma ficou fora do caminho antes de sair.</p>
+  <p id="mapaAjuda" class="muted oculto">Arraste para mover, pinça ou dois toques para aproximar. Toque num pin para ver o card da parada: número = ordem da rota, ✓ cinza = entregue, ✕ vermelha = não entregue, 🏠 = partida. A linha segue os caminhos das ruas entre as paradas, na ordem da rota — confira se alguma ficou fora do caminho antes de sair.</p>
   <div id="mapaLegenda" class="mapa-legenda"></div>
   <div id="mapaCaixa" class="mapa-caixa">
-    <div id="mapaMundo">
-      <div id="mapaTiles" class="mapa-camada"></div>
-      <svg id="mapaLinha" class="mapa-camada" aria-hidden="true"></svg>
-      <div id="mapaPins" class="mapa-camada"></div>
-    </div>
+    <canvas id="mapaCanvas" aria-label="Mapa com as ruas, a linha da rota seguindo as ruas e os pins das paradas"></canvas>
     <p id="mapaVazio" class="mapa-vazio">Nenhuma parada com ponto ainda.<br>Adicione paradas e toque em “Localizar endereços sem ponto” para ver tudo no mapa.</p>
     <div class="mapa-controles">
       <button id="btnMapaZoomMais" aria-label="Aproximar">＋</button>
@@ -323,7 +319,7 @@
     </div>
     <button id="btnMapaGps" class="mapa-gps-btn" aria-label="Minha localização">◎</button>
     <button id="btnMapaTelaCheia" class="mapa-ampliar">⛶ Tela cheia</button>
-    <a class="mapa-atribuicao" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+    <a class="mapa-atribuicao" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap · Rotas OSRM</a>
     <button id="mapaProxima" class="mapa-proxima oculto"></button>
     <div id="mapaCard" class="mapa-card oculto"></div>
   </div>
@@ -390,10 +386,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-mapa-sincronizado"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-mapa-sincronizado"></script>
-<script src="js/rota-core.js?v=20261228-levrota-mapa-sincronizado"></script>
-<script src="js/mapa.js?v=20261228-levrota-mapa-sincronizado"></script>
-<script src="js/app.js?v=20261228-levrota-mapa-sincronizado"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-mapa-canvas-ruas"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-mapa-canvas-ruas"></script>
+<script src="js/rota-core.js?v=20261228-levrota-mapa-canvas-ruas"></script>
+<script src="js/mapa.js?v=20261228-levrota-mapa-canvas-ruas"></script>
+<script src="js/app.js?v=20261228-levrota-mapa-canvas-ruas"></script>
 </body>
 </html>
