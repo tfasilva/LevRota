@@ -593,12 +593,20 @@
   function evitarMaps(){const cfg=(estado&&estado.cfg)||{};const a=[];if(cfg.evitarPedagio)a.push('tolls');if(cfg.evitarBalsa)a.push('ferries');return a.length?'&avoid='+a.join('|'):'';}
   function avisarApp(){document.dispatchEvent(new CustomEvent('levrota:atualizar'));}
   // Ficha da parada em folha inferior, limpa e prática: endereço grande,
-  // o essencial em chips e linhas, e confirmar em um toque no rodapé.
-  function fecharFicha(){
+  // chips e Mapa | Entregue | Não entregue visíveis ao abrir (19:04).
+  function fecharFicha(instantaneo){
     const card=$('mapaCard');
     selecionadaId=null;fichaAbertaId=null;fichaExpandida=false;
     const seloProxima=$('mapaProxima');
     if(seloProxima)seloProxima.classList.toggle('oculto',!proximaPendente());
+    if(instantaneo){
+      // Voltar (19:08): a folha sai junto, na hora, sem ficar parte da
+      // tela anterior por cima da inicial. Limpa o conteudo tambem.
+      card.classList.add('oculto');
+      card.classList.remove('expandida','meia','fechando','arrastando');
+      card.style.transform='';card.innerHTML='';
+      desenhar();return;
+    }
     if(card.classList.contains('oculto')){desenhar();return;}
     // Desce e some, fluido (botao setinha para baixo / puxar para baixo).
     card.classList.remove('expandida','meia');card.classList.add('fechando');
@@ -650,6 +658,21 @@
         ${ordens.length?`<span class="ficha-chip">📦 Ordem do pacote ${ordens.map(n=>'#'+n).join(', ')}</span>`:''}
         ${codigos.length?`<span class="ficha-chip">🏷️ ${esc(codigos[0])}${codigos.length>1?' +'+(codigos.length-1):''}</span>`:''}
       </div>
+      <!-- Mapa | Entregue | Nao entregue visiveis ao abrir a ficha (19:04), nao no rodape fora da tela. -->
+      <div class="ficha-acoes acoes-praticas">
+        <a class="btn acao-icone acao-mapa" target="_blank" rel="noopener"
+          href="${cfg.gpsPadrao==='waze'?`https://waze.com/ul?q=${destino}&navigate=yes`:`https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}`}"
+          aria-label="Mapa — navegar no ${cfg.gpsPadrao==='waze'?'Waze':'Google Maps'}"
+          title="Mapa — navegar no ${cfg.gpsPadrao==='waze'?'Waze':'Google Maps'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg></a>
+        <button type="button" class="btn acao-icone acao-entregue${p.status==='entregue'?' ativa':''}" id="fichaConfirmar"
+          aria-pressed="${p.status==='entregue'}"
+          aria-label="${p.status==='entregue'?'Entregue — tocar para reabrir':'Entregue'}"
+          title="${p.status==='entregue'?'Entregue — tocar para reabrir':'Entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9 16.2 2 2 4-4.2"/></svg></button>
+        <button type="button" class="btn acao-icone acao-nao-entregue${p.status==='falhou'?' ativa':''}" id="fichaNaoEntregue"
+          aria-pressed="${p.status==='falhou'}"
+          aria-label="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"
+          title="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9.5 15.5 5 5M14.5 15.5l-5 5"/></svg></button>
+      </div>
       <div class="ficha-abas" role="tablist">
         <button class="ficha-aba ativa" data-aba="parada" role="tab">📍 Parada</button>
         <button class="ficha-aba" data-aba="agenda" role="tab">🗓️ Agenda</button>
@@ -687,20 +710,6 @@
         ${p.note?`<div class="ficha-linha"><span>📝 Observação</span><strong>${esc(p.note)}</strong></div>`:''}
         ${p.duracaoMinReal!=null?`<div class="ficha-linha"><span>⏱️ Duração real</span><strong>${String(p.duracaoMinReal).replace('.',',')} min desde a entrega anterior</strong></div>`:''}
         ${p.doneAt?`<div class="ficha-linha"><span>🕐 Registro</span><strong>${esc(p.doneAt)}${p.recebedor?' · '+esc(p.recebedor):''}${p.motivoFalha?' · '+esc(p.motivoFalha):''}</strong></div>`:''}
-      </div>
-      <div class="ficha-rodape acoes-praticas">
-        <a class="btn acao-icone acao-mapa" target="_blank" rel="noopener"
-          href="${cfg.gpsPadrao==='waze'?`https://waze.com/ul?q=${destino}&navigate=yes`:`https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}`}"
-          aria-label="Mapa — navegar no ${cfg.gpsPadrao==='waze'?'Waze':'Google Maps'}"
-          title="Mapa — navegar no ${cfg.gpsPadrao==='waze'?'Waze':'Google Maps'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg></a>
-        <button type="button" class="btn acao-icone acao-entregue${p.status==='entregue'?' ativa':''}" id="fichaConfirmar"
-          aria-pressed="${p.status==='entregue'}"
-          aria-label="${p.status==='entregue'?'Entregue — tocar para reabrir':'Entregue'}"
-          title="${p.status==='entregue'?'Entregue — tocar para reabrir':'Entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9 16.2 2 2 4-4.2"/></svg></button>
-        <button type="button" class="btn acao-icone acao-nao-entregue${p.status==='falhou'?' ativa':''}" id="fichaNaoEntregue"
-          aria-pressed="${p.status==='falhou'}"
-          aria-label="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"
-          title="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9.5 15.5 5 5M14.5 15.5l-5 5"/></svg></button>
       </div>
       </div>`;
     // Titulo da ficha nao nasce cortado (print 19:01): conteudo sempre
@@ -930,6 +939,11 @@
     const canvas=$('mapaCanvas');if(canvas)canvas.style.transform='';
   }
   function fecharTelaCheia(){
+    // Voltar: sai a tela cheia E a folha de baixo (fixa na tela), sem
+    // resto da tela anterior sobre a inicial (print 19:08).
+    fecharFicha(true);
+    const ajuda=$('mapaAjuda');if(ajuda)ajuda.classList.add('oculto');
+    const info=$('btnMapaInfo');if(info)info.setAttribute('aria-expanded','false');
     $('mapaPainel').classList.remove('tela-cheia');
     document.body.classList.remove('mapa-aberto');
     requestAnimationFrame(enquadrarSeSemMovimento);
@@ -1104,6 +1118,7 @@
     },
     posicao(p){posicaoGps=p;if(centro)desenhar();},
     enquadrar,enquadrarSeSemMovimento,abrirTelaCheia,fecharTelaCheia,
+    fecharFicha(){fecharFicha(true);},
     selecionar(id){const p=estado?estado.paradas.find(x=>x.id===id):null;if(p)mostrarCard(p);}
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);

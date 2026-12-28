@@ -264,9 +264,11 @@ teste('card pratico so icones: Mapa, Entregue, Nao entregue, nesta ordem',()=>{
    'body.escuro .acao-entregue{','body.escuro .acao-nao-entregue{','.acoes-mais>summary{'])
   assert(css.includes(t),t);
  assert(!css.includes('.acoes-principais{'),'sem grade antiga de botoes com texto');
- // Ficha do mapa no mesmo padrao: rodape com os 3 icones, Ser a proxima na ficha.
+ // Ficha do mapa no mesmo padrao: 3 icones visiveis ao abrir (19:04), antes das abas.
  const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
- assert(mapa.includes('ficha-rodape acoes-praticas')&&mapa.includes('id="fichaNaoEntregue"'));
+ assert(mapa.includes('ficha-acoes acoes-praticas')&&mapa.includes('id="fichaNaoEntregue"'));
+ assert(!mapa.includes('ficha-rodape'),'sem acoes escondidas no rodape fora da tela');
+ assert(mapa.indexOf('ficha-acoes acoes-praticas')<mapa.indexOf('ficha-abas'),'entrega visivel antes das abas/detalhes');
  assert(mapa.indexOf('acao-mapa')<mapa.indexOf('id="fichaConfirmar"')
    &&mapa.indexOf('id="fichaConfirmar"')<mapa.indexOf('id="fichaNaoEntregue"'),'ficha na mesma ordem');
 });

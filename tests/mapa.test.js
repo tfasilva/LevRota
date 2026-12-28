@@ -45,7 +45,7 @@ t('ficha da parada em folha inferior, limpa e com acoes reais',()=>{
     'atualizarSeloProxima','selecionar(id)','fecharTelaCheia,'])
    assert.ok(js.includes(trecho),trecho);
   assert.ok(html.includes('id="mapaProxima"'),'selo da proxima no mapa');
-  for(const trecho of ['.mapa-proxima{','.ficha-abas{','.ficha-rodape{','.ficha-segmento button.ativa{'])
+  for(const trecho of ['.mapa-proxima{','.ficha-abas{','.ficha-acoes{','.ficha-segmento button.ativa{'])
    assert.ok(css.includes(trecho),trecho);
 });
 t('mapa embutido mais alto no celular, sem apertar os pins',()=>{
@@ -370,7 +370,7 @@ t('clicar no balao: mapa no topo e folha pela metade que puxa p/ cima/baixo',()=
  assert.ok(js.includes("card.classList.toggle('meia',!fichaExpandida)"),'abre pela metade');
  assert.ok(js.includes('fichaExpandida=trans<h*0.24'),'puxar para cima expande os detalhes');
  assert.ok(js.includes('trans>h*0.72'),'puxar para baixo oculta');
- assert.ok(js.includes('function fecharFicha()')&&js.includes("'fechando'"),'desce e some fluido');
+ assert.ok(js.includes('function fecharFicha(instantaneo)')&&js.includes("'fechando'"),'desce e some fluido');
  assert.ok(css.includes('.mapa-card.meia{transform:translate(-50%,48%)}'),'metade ate a borda de baixo');
  assert.ok(css.includes('.mapa-card.expandida{transform:translate(-50%,0)}'),'expandida inteira');
  assert.ok(css.includes('.ficha-puxar{')&&css.includes('touch-action:none'),'alca de arrastar');
@@ -425,6 +425,18 @@ t('nada cortando: titulo da ficha inteiro e rua sem costura (print 19:01)',()=>{
   assert.ok(css.includes('.mapa-card .ficha-end{line-height:1.3'),'titulo com altura segura');
   assert.ok(js.includes('ctx.drawImage(img,dx,dy,tamTile+1,tamTile+1)'),'bloco com sobreposicao, sem costura');
   assert.ok(js.includes('dx,dy,tamTile+1,tamTile+1)'),'bloco pai tambem sem costura');
+});
+
+t('voltar fecha a folha junto, sem resto da tela anterior (print 19:08)',()=>{
+  const fs=require('fs'),path=require('path');
+  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+  const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+  const trecho=js.slice(js.indexOf('function fecharTelaCheia'));
+  assert.ok(trecho.includes('fecharFicha(true)'),'voltar fecha a folha na hora');
+  assert.ok(js.includes("card.innerHTML=''"),'conteudo da folha limpo ao voltar');
+  assert.ok(js.includes('fecharFicha(){fecharFicha(true);}'),'folha fechavel de fora');
+  assert.ok(app.includes('MapaRota.fecharFicha()'),'trocar de vista fecha a folha');
+  assert.ok(js.includes("$('btnMapaVoltar').onclick=fecharTelaCheia"),'botao voltar ligado');
 });
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);

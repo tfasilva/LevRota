@@ -1003,11 +1003,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-baloes-notificacao')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-baloes-notificacao');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-ficha-entrega')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-ficha-entrega');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-baloes-notificacao',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-ficha-entrega',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1194,6 +1194,9 @@ function abrirMenu(){const m=$('menuLateral');if(!m)return;m.classList.add('aber
  $('btnMenu').setAttribute('aria-expanded','true');document.body.classList.add('menu-aberto');}
 function abrirVista(nome,titulo){
  fecharMenu();
+ // Trocar de vista fecha a folha da parada (fixa na tela): nada da
+ // tela anterior fica por cima da proxima (19:08).
+ if(window.MapaRota&&MapaRota.fecharFicha)MapaRota.fecharFicha();
  document.body.dataset.vista=nome;
  document.querySelectorAll('.vista-detalhe').forEach(el=>el.classList.toggle('oculto',el.dataset.vistaNome!==nome));
  const detalhe=nome!=='inicio';

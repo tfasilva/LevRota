@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261228-levrota-baloes-notificacao';
+ const v='20261228-levrota-ficha-entrega';
  assert(html.split(v).length-1===6);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261228-baloes-notificacao'")&&sw.split(v).length-1===6);
+ assert(sw.includes("CACHE='levrota-20261228-ficha-entrega'")&&sw.split(v).length-1===6);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
@@ -111,8 +111,10 @@ teste('topo mostra o nome, nunca o e-mail',()=>{
 });
 teste('selo de acesso a direita do nome: Acesso: 1/30 dias',()=>{
  assert(html.includes('id="usuarioAcesso"')&&html.includes('class="inicio-acesso'));
- // Na frente do nome, alinhado a direita (margin-left:auto no selo).
- assert(css.includes('.inicio-acesso{margin-left:auto'));
+ // Acesso para cima (19:09): linha de cima a direita, nome/data inteiros.
+ assert(css.includes('grid-template-areas:"avatar acesso seta" "avatar texto seta"'));
+ assert(css.includes('.inicio-acesso{grid-area:acesso;justify-self:end'));
+ assert(!css.includes('.inicio-acesso{margin-left:auto'),'selo nao espreme o nome na mesma linha');
  assert(app.includes('function textoAcessoTopo('));
  assert(app.includes("'Acesso: '+info.diaAtual+'/'+info.diasTotal+' dias'"));
  assert(app.includes("'Acesso: isento'")&&app.includes("' · acabou'")&&app.includes("' · último dia'"));

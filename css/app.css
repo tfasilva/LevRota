@@ -196,10 +196,16 @@ body.escuro .inicio-btn-ajustes{color:#55d6a4;background:#202b26}
 @media print{.inicio,.inicio-acoes{display:none}}
 
 /* --- Gerenciador de usuários --- */
-.inicio-usuario{flex:1;min-width:0;background:transparent;border:0;color:#fff;cursor:pointer;text-align:left;padding:0;font:inherit}
-.inicio-usuario-texto{display:block;flex:1;min-width:0}
+/* Acesso para cima (19:09): selo na linha de cima, a direita, e nome/data
+   inteiros embaixo, sem o selo espremer/cortar as informacoes. */
+.inicio-usuario{flex:1;min-width:0;background:transparent;border:0;color:#fff;cursor:pointer;text-align:left;padding:0;font:inherit;
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;row-gap:3px;align-items:center;
+ grid-template-areas:"avatar acesso seta" "avatar texto seta"}
+.inicio-usuario .inicio-avatar{grid-area:avatar}
+.inicio-usuario-texto{display:block;grid-area:texto;min-width:0}
 .inicio-usuario-texto strong,.inicio-usuario-texto small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.inicio-acesso{margin-left:auto;flex:none;white-space:nowrap;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.30);border-radius:99px;padding:7px 11px;font-size:.82rem;font-weight:800;color:#fff}
+.inicio-acesso{grid-area:acesso;justify-self:end;white-space:nowrap;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.30);border-radius:99px;padding:5px 10px;font-size:.82rem;font-weight:800;color:#fff}
+.inicio-usuario .icone-seta-baixo{grid-area:seta}
 @media(max-width:640px){.inicio-acesso{padding:6px 9px;font-size:.76rem}}
 .usuarios{margin-top:14px}
 .lista-usuarios{display:grid;gap:9px;margin:12px 0}
@@ -439,8 +445,8 @@ body.escuro .ficha-linha strong{color:#55d6a4}
 .ficha-pacotes button{width:46px;height:46px;border-radius:12px;border:1px solid var(--borda);
  background:var(--bg);color:var(--texto);font-size:1.3rem;font-weight:900;cursor:pointer}
 .ficha-nav-btns{display:flex;gap:6px}.ficha-nav-btns .btn{text-decoration:none;min-height:48px;display:grid;place-items:center}
-.ficha-rodape{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px;position:sticky;bottom:0;background:var(--card);padding-top:8px}
-.ficha-rodape .acao-icone{min-height:64px}
+.ficha-acoes{margin:2px 0 14px}
+.ficha-acoes .acao-icone{min-height:64px}
 @media(max-width:640px){.ficha-end{font-size:1.3rem}.ficha-linha{padding:13px 2px}}
 @media print{.proxima{display:none}}
 .menu-grupo{margin:14px 6px 2px;color:var(--muted);font-size:.78rem;font-weight:900;
@@ -619,7 +625,6 @@ body.tem-rota .so-sem-rota{display:none!important}
 .mapa-card .ficha-nav-btns{display:grid;grid-template-columns:1.3fr 1fr 1fr;
  flex:1 1 100%;gap:8px}
 .mapa-card .ficha-nav-btns .btn{width:100%;min-height:52px;padding-inline:8px}
-.mapa-card .ficha-rodape{margin-top:18px;padding:10px 0 calc(2px + env(safe-area-inset-bottom))}
 @media(max-width:640px){
  .mapa-card{max-height:88dvh;padding-inline:16px}
  .mapa-card .ficha-end{font-size:1.38rem}
