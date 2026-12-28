@@ -74,4 +74,26 @@ teste('administrador com gestao completa de usuarios', () => {
   assert(app.includes('Você não bloqueia, exclui nem muda o próprio papel'));
 });
 
+teste('limite de logins simultaneos: padrao 1, administrador muda', () => {
+  for (const trecho of ['reivindicarSessao', 'observarSessao', 'encerrarMinhaSessao',
+    'encerrarSessaoUsuario', 'encerrarExcessoSessoes', 'listarSessoes', 'limiteSessoes',
+    "user.uid + '__' + sessaoId", "collection(db, 'sessoes')", 'onSnapshot', 'runTransaction'])
+    assert(acesso.includes(trecho), trecho);
+  assert(acesso.includes('Math.min(20, Math.max(1, n))'), 'padrao 1, teto 20');
+  assert(regras.includes('match /sessoes/{sessaoDoc}'));
+  assert(regras.includes("'limiteSessoes' in request.resource.data"));
+  assert(regras.includes('request.resource.data.limiteSessoes >= 1'));
+  assert(regras.includes("request.resource.data.keys().hasOnly(['uid', 'sessaoId', 'aparelho', 'iniciadoEm', 'vistoEm'])"));
+  for (const trecho of ['ativarSessaoUnica', 'derrubarSessaoAnterior',
+    'limite de logins simultâneos', 'data-firebase-acao="sessao"', 'Encerrar sessão',
+    'data-firebase-acao="limite"', 'Limite de logins', 'comprou mais acessos',
+    'encerrarExcessoSessoes(u.uid,limite)'])
+    assert(app.includes(trecho), trecho);
+  // Reivindica antes de abrir a sessao; sem regras novas, nao abre.
+  assert(app.indexOf('await ativarSessaoUnica(user,perfil)') < app.lastIndexOf('aplicarUsuarioFirebase(user,perfil)'));
+  // Sair/bloquear libera a sessao deste aparelho sem apagar a de outro.
+  assert(app.includes('encerrarMinhaSessao(uid,minha)'));
+  assert(acesso.includes('snap.data().sessaoId === sessaoId) tx.delete(ref)'));
+});
+
 console.log(`firebase: ${passando}/${total} passando`);

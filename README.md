@@ -131,7 +131,15 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   gerenciador: resumo (usuários/aguardando/liberados/administradores), busca,
   filtros, aguardando primeiro, liberar, bloquear (corta de longe), trocar
   papel, corrigir o nome, enviar redefinição de senha e excluir o perfil
-  (sem bloquear/excluir/mudar o próprio papel). Regras em `firestore.rules`: ninguém se libera
+  (sem bloquear/excluir/mudar o próprio papel), **encerrar a sessão** de
+  quem está logado e mudar a **quantidade de logins simultâneos** de cada
+  usuário (**🔢 Limite de logins**, padrão **1** — o administrador aumenta
+  se a pessoa comprar mais acessos). Cada aparelho logado tem um documento
+  em `sessoes/{uid}__{sessaoId}`; passar do limite **derruba o login mais
+  antigo na hora**, com o motivo na tela, então o mesmo usuário não fica
+  logado em vários celulares/pessoas além do limite comprado. Diminuir o
+  limite encerra o excesso na hora. Sair/bloquear libera a sessão.
+  Regras em `firestore.rules`: ninguém se libera
   nem vira administrador sozinho, e a senha nunca fica no Firestore. A rota
   continua neste aparelho/offline, separada por conta; no primeiro login, se
   só havia um usuário local, a rota dele acompanha a conta. Bloqueia após
@@ -150,11 +158,13 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 
 1. ~~**Authentication** → método **E-mail/senha**~~ — **já feito**: ativado e
    com o usuário do dono criado.
-2. ~~**Firestore Database** → criar banco e publicar as regras~~ — **já
-   feito**: banco nomeado **`levbase`** criado e regras de `firestore.rules`
-   publicadas nele em 28/12/2026 (o `firebase.json` aponta as regras para
-   esse banco; `firebase deploy --only firestore:rules` republica no
-   `levbase`).
+2. **Firestore Database** → banco nomeado **`levbase`** já criado. As
+   regras de `firestore.rules` foram publicadas nele em 28/12/2026, mas
+   **precisam ser republicadas** com a parte da sessão única
+   (`sessoes/{uid}__{sessaoId}` e `limiteSessoes`): Firestore → banco `levbase` → Regras → colar o
+   `firestore.rules` atual → Publicar (ou
+   `firebase deploy --only firestore:rules`, que o `firebase.json` aponta
+   para o `levbase`). Sem republicar, o login não abre e mostra o motivo.
 3. ~~Registrar o app Web e colar a configuração~~ — **já feito**: app Web
    registrado no projeto e configuração pública implantada em
    `js/firebase-config.js`. Nunca colar senha, chave privada ou conta de

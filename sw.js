@@ -1,5 +1,5 @@
-const CACHE='levrota-20261228-inicio-dia';
-const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-inicio-dia','js/firebase-config.js?v=20261228-levrota-inicio-dia','js/firebase-acesso.js?v=20261228-levrota-inicio-dia','js/rota-core.js?v=20261228-levrota-inicio-dia','js/mapa.js?v=20261228-levrota-inicio-dia','js/app.js?v=20261228-levrota-inicio-dia','manifest.webmanifest','icon.svg'];
+const CACHE='levrota-20261228-sessao-unica';
+const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-sessao-unica','js/firebase-config.js?v=20261228-levrota-sessao-unica','js/firebase-acesso.js?v=20261228-levrota-sessao-unica','js/rota-core.js?v=20261228-levrota-sessao-unica','js/mapa.js?v=20261228-levrota-sessao-unica','js/app.js?v=20261228-levrota-sessao-unica','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('tile.openstreetmap.org'))return;
