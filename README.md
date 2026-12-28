@@ -79,7 +79,9 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   mostra só aquela parte, com **← Início** para voltar.
 - **Acesso controlado pelo Firebase** (projeto `levrota-bfb21`):
   Authentication com **e-mail/senha** (olho para mostrar, esqueci a senha) e
-  perfil no Firestore (`usuarios/{uid}`). Cadastro novo nasce **aguardando
+  perfil no Firestore, banco nomeado **`levbase`** (`usuarios/{uid}`; o
+  LevRota abre esse banco pelo `databaseId` da configuração — sem o nome, o
+  SDK abriria o banco `(default)`, onde as regras não estão). Cadastro novo nasce **aguardando
   liberação**; só administrador liberado libera, bloqueia (corta de longe) e
   troca papel no gerenciador. Regras em `firestore.rules`: ninguém se libera
   nem vira administrador sozinho, e a senha nunca fica no Firestore. A rota
@@ -98,19 +100,22 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 
 ## Ligar o Firebase (uma vez, no console)
 
-1. **Authentication** → Começar → método **E-mail/senha** → ativar.
-2. **Firestore Database** → Criar banco → **modo de produção** →
-   `southamerica-east1` se aparecer → ativar. Em **Regras**, colar o conteúdo
-   de `firestore.rules` e publicar (ou `firebase deploy --only firestore:rules`
-   com a CLI logada na conta dona do projeto).
+1. ~~**Authentication** → método **E-mail/senha**~~ — **já feito**: ativado e
+   com o usuário do dono criado.
+2. ~~**Firestore Database** → criar banco e publicar as regras~~ — **já
+   feito**: banco nomeado **`levbase`** criado e regras de `firestore.rules`
+   publicadas nele em 28/12/2026 (o `firebase.json` aponta as regras para
+   esse banco; `firebase deploy --only firestore:rules` republica no
+   `levbase`).
 3. ~~Registrar o app Web e colar a configuração~~ — **já feito**: app Web
    registrado no projeto e configuração pública implantada em
    `js/firebase-config.js`. Nunca colar senha, chave privada ou conta de
    serviço no código.
 4. **Authentication → Configurações → Domínios autorizados** → adicionar
    `tfasilva.github.io`.
-5. Abrir o LevRota, **Criar conta** com o e-mail do dono e, uma única vez no
-   console do Firestore, no documento dele em `usuarios`, trocar `papel`
+5. Abrir o LevRota atualizado, **entrar/criar conta** com o e-mail do dono e,
+   uma única vez no console do Firestore (banco `levbase`), no documento
+   dele em `usuarios`, trocar `papel`
    para `administrador` e `liberado` para `true`. Daí em diante ele libera e
    bloqueia pelo próprio LevRota.
 - **Dia a dia**: busca/filtro, subir/descer manual, resumo no WhatsApp, exportar CSV,

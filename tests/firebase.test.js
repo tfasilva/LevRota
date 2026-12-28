@@ -22,6 +22,9 @@ teste('app web registrado: configuração pública completa e consistente', () =
   assert(!/private_key|BEGIN PRIVATE/.test(config + acesso));
   assert(JSON.parse(ler('.firebaserc')).projects.default === 'levrota-bfb21');
   assert(JSON.parse(ler('firebase.json')).firestore.rules === 'firestore.rules');
+  assert(config.includes("databaseId: 'levbase'"), 'banco nomeado levbase na configuração');
+  assert(JSON.parse(ler('firebase.json')).firestore.database === 'levbase',
+    'regras publicam no banco levbase');
 });
 
 teste('configurado liga o Firebase; guarda mantém o local se faltar campo', () => {
@@ -37,6 +40,10 @@ teste('Authentication e-mail/senha e Firestore pelo SDK modular', () => {
     "doc(db, 'usuarios', uid)", "collection(db, 'usuarios')"])
     assert(acesso.includes(trecho), trecho);
   assert(acesso.includes("papel: 'motorista'") && acesso.includes('liberado: false'));
+  // Banco nomeado: sem o nome o SDK abriria o (default), onde as regras
+  // não foram publicadas — o nome tem que ir explícito.
+  assert(acesso.includes('getFirestore(app, cfg.databaseId'), 'getFirestore com o banco nomeado');
+  assert(!acesso.includes('getFirestore(app)'), 'nunca o banco (default) sem nome');
 });
 
 teste('regras: ninguém se libera nem vira administrador sozinho', () => {
