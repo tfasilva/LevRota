@@ -374,7 +374,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261227-levrota-rota-sem-volta').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-olho-senha').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -722,8 +722,18 @@ function sessaoValida(){
 function abrirSessao(){sessionStorage.setItem(CHAVE_SESSAO,
  JSON.stringify({usuarioId:bancoUsuarios.atualId,expira:Date.now()+12*60*60*1000}));
  document.body.classList.remove('bloqueado');reiniciarInatividade();}
+function esconderSenhas(){document.querySelectorAll('[data-olho-senha]').forEach(btn=>{
+  const campo=$(btn.dataset.olhoSenha);if(campo)campo.type='password';
+  btn.textContent='👁️';btn.setAttribute('aria-pressed','false');
+  btn.setAttribute('aria-label','Mostrar senha');btn.title='Mostrar senha';});}
+document.querySelectorAll('[data-olho-senha]').forEach(btn=>{
+ btn.addEventListener('click',()=>{const campo=$(btn.dataset.olhoSenha);if(!campo)return;
+  const mostrar=campo.type==='password';campo.type=mostrar?'text':'password';
+  btn.textContent=mostrar?'🙈':'👁️';btn.setAttribute('aria-pressed',String(mostrar));
+  btn.setAttribute('aria-label',mostrar?'Ocultar senha':'Mostrar senha');
+  btn.title=mostrar?'Ocultar senha':'Mostrar senha';campo.focus();});});
 function bloquearAgora(){sessionStorage.removeItem(CHAVE_SESSAO);
- document.body.classList.add('bloqueado');prepararBloqueio();
+ document.body.classList.add('bloqueado');prepararBloqueio();esconderSenhas();
  $('bloqueioSenha').value='';$('bloqueioConfirmar').value='';}
 function reiniciarInatividade(){clearTimeout(temporizadorInatividade);
  temporizadorInatividade=setTimeout(()=>{if(!document.body.classList.contains('bloqueado')){
