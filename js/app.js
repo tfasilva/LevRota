@@ -1194,6 +1194,9 @@ function abrirMenu(){const m=$('menuLateral');if(!m)return;m.classList.add('aber
  $('btnMenu').setAttribute('aria-expanded','true');document.body.classList.add('menu-aberto');}
 function abrirVista(nome,titulo){
  fecharMenu();
+ // Trocar de vista fecha a folha da parada (fixa na tela): nada da
+ // tela anterior fica por cima da proxima (19:08).
+ if(window.MapaRota&&MapaRota.fecharFicha)MapaRota.fecharFicha();
  document.body.dataset.vista=nome;
  document.querySelectorAll('.vista-detalhe').forEach(el=>el.classList.toggle('oculto',el.dataset.vistaNome!==nome));
  const detalhe=nome!=='inicio';
