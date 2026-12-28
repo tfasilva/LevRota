@@ -4,13 +4,23 @@ const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
 function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,viradaPerguntadaEm:null,
- cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,navegador:'maps',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
+ cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,gpsPadrao:'maps',gpsPadraoEscolhido:false,evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
  // Rota aberta (28/12): inicio e fim em pontos distintos, sem voltar
  // ao comeco — nem se um estado antigo tiver isso ligado.
  m.cfg.voltar=false;
+ // GPS padrao (28/12): Maps de padrao, Waze como 2a opcao. Estado antigo
+ // sem escolha feita no menu nasce em Maps; depois que ele escolher no
+ // menu (gpsPadraoEscolhido), a escolha dele fica valendo.
+ if(!(e.cfg&&e.cfg.gpsPadraoEscolhido))m.cfg.gpsPadrao='maps';
+ else m.cfg.gpsPadrao=e.cfg.gpsPadrao==='waze'?'waze':'maps';
+ delete m.cfg.navegador;
  if(typeof RotaCore!=='undefined'&&RotaCore.agruparParadas)m.paradas=RotaCore.agruparParadas(m.paradas);
+ // Foto de comprovante saiu do app (28/12): nao exibe nem guarda de novo.
+ m.paradas.forEach(x=>delete x.foto);
+ Object.values(e.historico||{}).forEach(h=>(h.paradas||[]).forEach(x=>delete x.foto));
+ Object.values(e.rotasSalvas||{}).forEach(r=>(r.paradas||[]).forEach(x=>delete x.foto));
  m.paradasPorSaco=e.paradasPorSaco||e.pacotesPorSaco||10;delete m.pacotesPorSaco;
  m.historico=e.historico||{};m.rotasSalvas=e.rotasSalvas||{};
  // Partida padrao DESTE usuario: fica valendo (inclusive em rota nova/
@@ -288,7 +298,7 @@ function render(){
    :'⚠️ Sem ponto de partida localizado: digite e toque num resultado da busca, ou use 🎯 Meu GPS.';
   $('cfgVelocidade').value=estado.cfg.velocidade;$('cfgParada').value=estado.cfg.paradaMin;
   $('cfgFator').value=estado.cfg.fator;$('cfgCidade').value=estado.cfg.cidade||'';
-  $('cfgNavegador').value=estado.cfg.navegador||'maps';$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
+  $('cfgGpsPadrao').value=gpsPadrao();$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
   $('cfgPausa').value=estado.cfg.pausaMin||0;$('cfgPausaApos').value=estado.cfg.pausaApos||0;$('cfgCombustivel').value=estado.cfg.combustivel||'';$('cfgConsumo').value=estado.cfg.consumo||10;
   $('inicioEstado').innerHTML=r.totalStops
     ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · <strong>${r.packages} pacotes</strong> · faltam <strong>${r.pending} paradas (${r.packagesPending} pacotes)</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
@@ -303,6 +313,7 @@ function render(){
   renderLista(r);renderHistorico();renderUsuarios();salvar();if(window.MapaRota)MapaRota.atualizar(estado);
   if(!$('organizacaoPacotes').classList.contains('oculto'))renderOrganizacao();
 }
+function gpsPadrao(){return estado.cfg.gpsPadrao==='waze'?'waze':'maps';}
 function evitarMaps(){const a=[];if(estado.cfg.evitarPedagio)a.push('tolls');if(estado.cfg.evitarBalsa)a.push('ferries');return a.length?'&avoid='+a.join('|'):'';}
 function linksParada(p){
   // Pesquisa por endereco, nao pela coordenada (pode nao bater).
@@ -339,7 +350,9 @@ function renderProxima(r){
     return;
   }
   const p=estado.paradas[i],links=linksParada(p);
-  const navegar=`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.maps}">🧭 Navegar no Maps</a>`;
+  const navegar=gpsPadrao()==='waze'
+    ?`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.waze}">🧭 Navegar no Waze</a>`
+    :`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.maps}">🧭 Navegar no Maps</a>`;
   const anterior=i>0?estado.paradas[i-1]:(temPonto(estado.partida)?estado.partida:null);
   const km=(anterior&&temPonto(anterior)&&temPonto(p))?RotaCore.haversineKm(anterior,p)*estado.cfg.fator:null;
   const eta=km!=null?new Date(Date.now()+km/estado.cfg.velocidade*3600000):null;
@@ -425,11 +438,11 @@ function renderLista(r){
       <div class="end">${esc(p.enderecoBase||p.address)}</div>${(p.bairro||p.cidade||p.cep)?'<div class="meta">'+esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))+'</div>':''}
       <div class="parada-chips">${selo}${p.tipo==='coleta'?'<span class="selo coleta">🔙 Coleta</span>':''}${p.carregado?'<span class="selo ok">✅ Carregado</span>':''}${p.name?'<span class="parada-chip">👤 '+esc(p.name)+'</span>':''}${etaPorId[p.id]?'<span class="parada-chip">🏁 '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span>':''}${alertaJanela(p,etaPorId[p.id])}${p.window?'<span class="parada-chip">🕐 '+esc(p.window)+'</span>':''}${leg!=null?'<span class="parada-chip">🚗 '+RotaCore.fmtKm(leg)+' '+legRotulo+'</span>':''}${p.paradaOriginal?'<span class="parada-chip">📍 Stop '+esc(p.paradaOriginal)+'</span>':''}${(p.priority??1)!==1?'<span class="parada-chip">'+prio+'</span>':''}</div>
       ${!temPonto(p)?'<p class="parada-aviso">⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.</p>':''}
-      ${p.note?'<p class="parada-obs">📝 '+esc(p.note)+'</p>':''}${p.doneAt?'<p class="parada-obs">🕐 '+esc(p.doneAt)+(textoDuracaoReal(p)?' · '+textoDuracaoReal(p):'')+'</p>':''}${p.recebedor?'<p class="parada-obs">✍️ Recebido por: '+esc(p.recebedor)+'</p>':''}${p.motivoFalha?'<p class="parada-obs">⚠️ Motivo: '+esc(p.motivoFalha)+'</p>':''}${p.foto?'<img class="parada-foto" src="'+p.foto+'" alt="Comprovante">':''}</div></div>
+      ${p.note?'<p class="parada-obs">📝 '+esc(p.note)+'</p>':''}${p.doneAt?'<p class="parada-obs">🕐 '+esc(p.doneAt)+(textoDuracaoReal(p)?' · '+textoDuracaoReal(p):'')+'</p>':''}${p.recebedor?'<p class="parada-obs">✍️ Recebido por: '+esc(p.recebedor)+'</p>':''}${p.motivoFalha?'<p class="parada-obs">⚠️ Motivo: '+esc(p.motivoFalha)+'</p>':''}</div></div>
       ${cardsPacotes({...p,_sacoNumero:sacoPorId[p.id]},i+1)}
       <div class="acoes">
         <div class="acoes-principais">
-        ${estado.cfg.navegador==='maps'
+        ${gpsPadrao()==='maps'
           ?`<a class="btn primario" target="_blank" rel="noopener" href="${links.maps}">🧭 Navegar · Maps</a>`
           :`<a class="btn primario" target="_blank" rel="noopener" href="${links.waze}">🧭 Navegar · Waze</a>`}
         ${p.status==='pendente'
@@ -437,12 +450,10 @@ function renderLista(r){
           :`<button class="btn" data-acao="reabrir" data-id="${p.id}">↩️ Reabrir</button>`}
         </div>
         <div class="acoes-secundarias">
-        ${estado.cfg.navegador==='maps'
+        ${gpsPadrao()==='maps'
           ?`<a class="btn" target="_blank" rel="noopener" href="${links.waze}">Waze</a>`
           :`<a class="btn" target="_blank" rel="noopener" href="${links.maps}">Maps</a>`}
         ${p.status==='pendente'?`<button class="btn nao-deu" data-acao="falhou" data-id="${p.id}">✕ Não deu</button>`:''}
-        <button class="btn" data-acao="carregado" data-id="${p.id}">${p.carregado?'✅ Carregado':'🚚 Carregar'}</button>
-        <label class="btn">📸 Foto<input type="file" accept="image/*" capture="environment" hidden data-foto="${p.id}"></label>
         ${p.phone?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}">💬 WhatsApp</a>`:''}
         ${p.phone&&p.status==='pendente'?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/55${p.phone.replace(/\D/g,'').replace(/^55/,'')}?text=${encodeURIComponent('Olá! Estou a caminho da sua entrega'+(etaPorId[p.id]?' — chegada estimada às '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'.')}">📣 Avisar</a>`:''}
         <button class="btn" data-acao="proxima" data-id="${p.id}">⏭️ Próxima</button>
@@ -485,7 +496,7 @@ function arquivarRotaAtual(motivo){
     devolvidos:estado.paradas.filter(x=>x.status==='devolvido').length,
     pacotes:r.packages,km:r.totalKm,gpsKm:estado.percorridoGpsKm||0,
     motivo:motivo||'encerrada',encerradaEm:new Date().toISOString(),
-    paradas:estado.paradas.map(x=>{const copia={...x};delete copia.foto;return copia;})};
+    paradas:estado.paradas.map(x=>({...x}))};
   estado.data=hoje();estado.paradas=[];estado.percorridoGpsKm=0;estado.otimizadaEm=null;
   if(estado.partidaPadrao)estado.partida={...estado.partidaPadrao};
   estado.viradaPerguntadaEm=null;
@@ -538,7 +549,7 @@ $('btnDevolverGalpao').onclick=()=>{
 function alertaJanela(p,eta){if(!eta||!p.window)return'';const m=String(p.window).match(/(\d{1,2})[:h](\d{2})?/);if(!m)return'';
   const limite=new Date(eta);limite.setHours(+m[1],+(m[2]||0),0,0);
   return eta>limite?' <span class="selo erro">⚠️ Atraso estimado</span>':'';}
-function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',codes:[],pedidos:[],paradaOriginal:'',ordemPacote:null,sequencias:[],rotaId:'',enderecoBase:'',bairro:'',cidade:'',cep:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:'',foto:''},d);}
+function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',codes:[],pedidos:[],paradaOriginal:'',ordemPacote:null,sequencias:[],rotaId:'',enderecoBase:'',bairro:'',cidade:'',cep:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:''},d);}
 async function adicionarParadas(lista,origem,resumoImportacao){
   const codigosExistentes=new Set(estado.paradas.flatMap(codigosParada).map(c=>c.toLowerCase()));
   const pacotesRepetidos=lista.reduce((a,p)=>a+codigosParada(p).filter(c=>codigosExistentes.has(c.toLowerCase())).length,0);
@@ -784,8 +795,7 @@ $('listaParadas').onclick=e=>{
   }
   const i=estado.paradas.findIndex(p=>p.id===btn.dataset.id);if(i<0)return;
   const p=estado.paradas[i],acao=btn.dataset.acao;
-  if(acao==='carregado'){p.carregado=!p.carregado;}
-  else if(acao==='proxima'){estado.otimizadaEm=null;estado.paradas.splice(i,1);const j=estado.paradas.findIndex(x=>x.status==='pendente');estado.paradas.splice(j<0?estado.paradas.length:j,0,p);toast('⏭️ Parada colocada como próxima.');}
+  if(acao==='proxima'){estado.otimizadaEm=null;estado.paradas.splice(i,1);const j=estado.paradas.findIndex(x=>x.status==='pendente');estado.paradas.splice(j<0?estado.paradas.length:j,0,p);toast('⏭️ Parada colocada como próxima.');}
   else if(acao==='entregue'){if(estado.cfg.vibrar!==false&&navigator.vibrate)navigator.vibrate(80);p.recebedor=prompt('Quem recebeu? (opcional — comprovante de entrega)','')||'';registrarEntrega(p);}
   else if(acao==='falhou'){p.motivoFalha=prompt('Motivo de não entregar (ex.: ausente, endereço errado):','')||'';p.status=acao;p.doneAt='Não entregue '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}
   else if(acao==='reabrir'){p.status='pendente';p.doneAt='';p.entregueEm=null;p.duracaoMinReal=null;}
@@ -794,14 +804,6 @@ $('listaParadas').onclick=e=>{
   else if(acao==='descer'&&i<estado.paradas.length-1){estado.otimizadaEm=null;[estado.paradas[i+1],estado.paradas[i]]=[estado.paradas[i],estado.paradas[i+1]];}
   render();
 };
-$('listaParadas').addEventListener('change',e=>{
-  const inp=e.target.closest('[data-foto]');if(!inp||!inp.files[0])return;
-  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');
-    const escala=Math.min(1,800/img.width);c.width=img.width*escala;c.height=img.height*escala;
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    const p=estado.paradas.find(x=>x.id===inp.dataset.foto);
-    if(p){p.foto=c.toDataURL('image/jpeg',0.7);render();toast('📸 Foto do comprovante guardada na parada.');}};
-  img.src=URL.createObjectURL(inp.files[0]);});
 $('filtro').onchange=render;$('busca').oninput=render;
 $('btnTema').onclick=()=>{estado.tema=estado.tema==='escuro'?'claro':'escuro';render();};
 
@@ -823,16 +825,29 @@ $('btnEtiqueta').onclick=async()=>{
 };
 function tratarCodigo(code){
   const existente=estado.paradas.find(p=>codigosParada(p).some(c=>c.toLowerCase()===String(code).toLowerCase()));
-  if(existente){existente.carregado=true;render();toast('🏷️ Pacote localizado e marcado carregado'+(rotuloOrdemPacote(existente)?' ('+rotuloOrdemPacote(existente)+')':'')+': '+existente.address);return;}
+  if(existente){const saco=RotaCore.organizarSacos(estado.paradas,estado.paradasPorSaco||10)
+     .find(s=>s.itens.some(item=>item.parada.id===existente.id));
+    toast('🏷️ Pacote localizado'+(rotuloOrdemPacote(existente)?' ('+rotuloOrdemPacote(existente)+')':'')
+     +(saco?' · 🧺 Saco '+saco.numero:'')+': '+existente.address
+     +' — marque carregado na Organização dos Sacos.');return;}
   const address=prompt('Código '+code+' lido. Qual o endereço desta entrega?');
   if(address)adicionarParadas([{address,code}],'etiqueta');
 }
 
+// Escolheu no menu, mudou na hora: o botao Navegar do card (e da proxima
+// parada/ficha) ja muda e direciona para o GPS escolhido, sem Salvar.
+$('cfgGpsPadrao').onchange=e=>{
+  estado.cfg.gpsPadrao=e.target.value==='waze'?'waze':'maps';
+  estado.cfg.gpsPadraoEscolhido=true;
+  render();
+  toast('🧭 GPS padrão: '+(gpsPadrao()==='waze'?'Waze':'Google Maps')
+   +' — o botão Navegar já direciona para ele.');
+};
 $('btnSalvarCfg').onclick=()=>{
   estado.cfg={velocidade:Math.min(90,Math.max(5,+$('cfgVelocidade').value||28)),
     paradaMin:Math.min(60,Math.max(0,+$('cfgParada').value||0)),
     fator:Math.min(1.6,Math.max(1,+$('cfgFator').value||1.3)),
-    voltar:false,cidade:$('cfgCidade').value.trim(),pausaMin:+$('cfgPausa').value||0,pausaApos:+$('cfgPausaApos').value||0,combustivel:+$('cfgCombustivel').value||0,consumo:+$('cfgConsumo').value||10,navegador:$('cfgNavegador').value,evitarPedagio:$('cfgEvitarPedagio').checked,evitarBalsa:$('cfgEvitarBalsa').checked,vibrar:$('cfgVibrar').checked,telaLigada:$('cfgTelaLigada').checked};
+    voltar:false,cidade:$('cfgCidade').value.trim(),pausaMin:+$('cfgPausa').value||0,pausaApos:+$('cfgPausaApos').value||0,combustivel:+$('cfgCombustivel').value||0,consumo:+$('cfgConsumo').value||10,gpsPadrao:$('cfgGpsPadrao').value==='waze'?'waze':'maps',gpsPadraoEscolhido:true,evitarPedagio:$('cfgEvitarPedagio').checked,evitarBalsa:$('cfgEvitarBalsa').checked,vibrar:$('cfgVibrar').checked,telaLigada:$('cfgTelaLigada').checked};
   aplicarTelaLigada();
   render();toast('⚙️ Ajustes salvos — km e tempo recalculados.');
 };
@@ -841,7 +856,7 @@ function baixar(nome,conteudo,tipo){const a=document.createElement('a');
 $('btnBackup').onclick=()=>baixar('levrota-backup.json',JSON.stringify(estado,null,2),'application/json');
 $('restaurarArquivo').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const dados=JSON.parse(await f.text());if(!Array.isArray(dados.paradas))throw new Error('formato');
-    estado=Object.assign(padrao(),dados);render();toast('♻️ Backup restaurado.');}
+    estado=normalizarEstado(dados);render();toast('♻️ Backup restaurado.');}
   catch(_){toast('Arquivo de backup inválido.');}e.target.value='';};
 $('btnExportarCsv').onclick=()=>{
   const linhas=[['Ordem da rota','Ordem do pacote (Sequence)','Stop original','Rota','Endereco','Nome','Telefone','Pacotes','Prioridade','Janela','Codigos','Situacao','Km da anterior','Entregue em','Duracao desde a entrega anterior (min)'].join(';')];
@@ -871,11 +886,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-valores-texto')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-valores-texto');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-sem-foto-gps-padrao')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-sem-foto-gps-padrao');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-valores-texto',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-sem-foto-gps-padrao',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -914,7 +929,7 @@ $('rotasSalvas').onclick=e=>{
   const btn=e.target.closest('[data-rota]');if(!btn)return;
   const rota=estado.rotasSalvas[btn.dataset.rota];if(!rota)return;
   if(!confirm('Carregar a rota "'+btn.dataset.rota+'" no lugar da lista atual?'))return;
-  estado.partida=rota.partida;estado.paradas=rota.paradas.map(p=>Object.assign(novaParada({}),p,{status:'pendente',doneAt:'',carregado:false}));
+  estado.partida=rota.partida;estado.paradas=rota.paradas.map(p=>novaParada({...p,status:'pendente',doneAt:'',carregado:false}));
   estado.data=hoje();render();toast('🗂️ Rota carregada — paradas reabertas para hoje.');
 };
 // Importação Excel (.xlsx) e ODS sem biblioteca: lê o zip e extrai as células
@@ -1269,6 +1284,8 @@ $('btnInicioAdicionar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota'
  setTimeout(()=>{$('manualCard').scrollIntoView({behavior:'smooth',block:'start'});
   $('fEndereco').focus();},120);};
 $('btnInicioAjustes').onclick=()=>{$('ajustesDetalhes').open=true;abrirVista('ajustes','⚙️ Configurações');};
+$('btnMenuGpsPadrao').onclick=()=>{$('ajustesDetalhes').open=true;abrirVista('ajustes','🧭 GPS padrão');
+ setTimeout(()=>{$('cfgGpsPadrao').scrollIntoView({behavior:'smooth',block:'center'});$('cfgGpsPadrao').focus();},120);};
 $('btnNovaRota').onclick=()=>{
  fecharMenu();
  if(!estado.paradas.length){abrirVista('inicio');return;}

@@ -650,8 +650,11 @@
         <button class="ficha-linha" id="fichaLocalizador"><span>🔦 Localizador de pacote</span><strong>›</strong></button>
         <div class="ficha-linha ficha-nav"><span>🧭 Navegar</span>
           <span class="ficha-nav-btns">
-            <a class="btn primario" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}">🧭 Maps</a>
-            <a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?q=${destino}&navigate=yes">Waze</a>
+            ${cfg.gpsPadrao==='waze'
+              ?`<a class="btn primario" target="_blank" rel="noopener" href="https://waze.com/ul?q=${destino}&navigate=yes">🧭 Waze</a>
+            <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}">Maps</a>`
+              :`<a class="btn primario" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}">🧭 Maps</a>
+            <a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?q=${destino}&navigate=yes">Waze</a>`}
             <button class="btn" id="mapaCardLista">Lista</button>
           </span></div>
       </div>

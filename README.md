@@ -45,14 +45,15 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   **Próxima parada** flutuante e, ao tocar no pin, a **ficha da parada** em folha
   inferior — endereço grande, bairro/cidade/CEP, chips (ordem/total, situação,
   janela, ordem do pacote, código), abas Parada/Agenda, duração, tipo
-  Entrega/Coleta, pacotes +/−, localizador, Waze/Maps/Lista e, no rodapé,
+  Entrega/Coleta, pacotes +/−, localizador, GPS padrão/2ª opção/Lista e, no rodapé,
   **Ser a próxima** e **Confirmar entrega** em um toque. Serve para verificar no mapa se alguma parada
   ficou fora do caminho antes de sair. Precisa de internet para desenhar as ruas;
   os pins e a lista funcionam offline.
-- **Navegação**: o ícone **🧭 Navegar** joga direto no **Google Maps**
-  (fluido, um toque), com Waze como alternativa na ficha/lista — sem botão
-  de carro separado, porque é o mesmo direcionamento do Maps. Cada parada
-  também abre no Waze ou Google Maps; botão abre a rota no Maps
+- **Navegação**: **🧭 Navegar** joga direto no **GPS padrão** escolhido no
+  menu ☰ (**🧭 GPS padrão**): **Google Maps de padrão**, com o **Waze como
+  2ª opção** na ficha/lista — ou o contrário, se ele escolher Waze no menu.
+  Sem botão de carro separado, porque é o mesmo direcionamento do Maps.
+  Botão abre a rota no Maps
   (o Maps aceita 10 paradas por vez — abra de novo para as próximas).
 - **Importação do arquivo de rota (Excel/CSV/ODS)**: reconhece as colunas
   `AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City,
@@ -91,13 +92,14 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 - **Diferenciais dos similares pesquisados** (Spoke/Circuit, Optiroute, Routific — funções,
   sem copiar marca/visual): adicionar por voz, entregas × coletas separadas, chegada estimada
   por parada com alerta de atraso da janela, pausa/descanso programada, mover parada para
-  "ser a próxima", comprovante de entrega (foto + quem recebeu + motivo de não entrega),
-  aviso ao cliente no WhatsApp com chegada estimada, localizador de pacote, marcar carregado
-  ao escanear a etiqueta, detecção de endereço duplicado na importação, modelo de planilha,
+  "ser a próxima", comprovante de entrega (quem recebeu + motivo de não entrega),
+  aviso ao cliente no WhatsApp com chegada estimada, localizador de pacote pela etiqueta
+  (indica o saco; marcar carregado é só na Organização dos Sacos), detecção de endereço
+  duplicado na importação, modelo de planilha,
   importação Excel/ODS, rotas salvas reutilizáveis e custo estimado de combustível.
 - **Ajustes**: velocidade média, tempo por parada, fator de rua, voltar à partida,
-  cidade padrão, pausa programada, combustível/consumo, navegador padrão (Waze ou
-  Maps primeiro), evitar pedágios/balsas no Maps, vibrar ao entregar e manter a
+  cidade padrão, pausa programada, combustível/consumo, GPS padrão no menu
+  (Maps de padrão, Waze como 2ª opção), evitar pedágios/balsas no Maps, vibrar ao entregar e manter a
   tela ligada durante a rota.
 - **Página inicial em dois estados**: sem rota para o dia, ela só pede
   **📋 Importar lista** ou **➕ Inserir manualmente** — esses botões só
@@ -121,7 +123,8 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   Ordem 1 a 10 | Paradas 1 a 10** e o **+** abre os pacotes dentro dele.
   Ordens do pacote (Sequence) variadas geram alerta para **não colocar
   pacote em saco errado**. Dentro, pacotes na ordem da rota, com
-  **🚚 Carregar/✅ Carregado** por parada e filtro todos/só pendentes.
+  **🚚 Carregar saco/✅ Carregado em lote** por saco (e por parada ao abrir o saco no +)
+  e filtro todos/só pendentes. Nos cards da lista não há Carregar nem Foto.
 - **Concluir e virada do dia**: rota concluída vai para os **relatórios**
   (Dashboard, com as paradas) e a página inicial fica livre para uma nova
   importação. Se a rota começou e não terminou, no outro dia, ao entrar no
@@ -228,7 +231,7 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 2. Menu ⋮ → **Adicionar à tela inicial / Instalar aplicativo**.
 3. Toque no usuário no topo para criar/trocar usuários, se for compartilhar o aparelho.
 4. Defina o ponto de partida (🎯 Meu GPS) e importe as paradas — a rota já nasce otimizada. Toque em **🧺 Organização dos Sacos** para separar os sacos por parada antes de carregar.
-5. Em cada parada: **Waze/Maps** para navegar e **✅ Entreguei** ao concluir.
+5. Em cada parada: **🧭 Navegar** no GPS padrão (Maps, ou Waze se escolhido no menu) e **✅ Entreguei** ao concluir.
 
 ## O que os similares têm e o LevRota não promete
 
