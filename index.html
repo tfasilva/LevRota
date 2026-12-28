@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-sessao-unica">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-info-procedimento">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -295,7 +295,7 @@
   <div class="mapa-topo">
     <button id="btnMapaVoltar" class="mapa-voltar" aria-label="Voltar">←</button>
     <h2>🗺️ Rota no mapa <span class="selo ok" id="seloOrdemMapa">otimizada</span></h2>
-    <button id="btnMapaInfo" class="mapa-info" aria-label="Como usar o mapa">ⓘ</button>
+    <button id="btnMapaInfo" class="mapa-info info-i" aria-label="Como usar o mapa" aria-expanded="false" aria-controls="mapaAjuda">ⓘ</button>
   </div>
   <p id="mapaAjuda" class="muted oculto">Arraste para mover, pinça ou dois toques para aproximar. Toque num pin para ver o card da parada: número = ordem da rota, ✓ cinza = entregue, ✕ vermelha = não entregue, 🏠 = partida. A linha liga as paradas na ordem — confira se alguma ficou fora do caminho antes de sair.</p>
   <div id="mapaLegenda" class="mapa-legenda"></div>
@@ -365,8 +365,12 @@
 
 <section id="viradaDia" class="virada-dia oculto" role="dialog" aria-modal="true" aria-labelledby="viradaDiaTitulo">
   <div class="virada-dia-card">
-    <h2 id="viradaDiaTitulo">🌅 Rota do dia anterior</h2>
+    <div class="virada-dia-topo">
+      <h2 id="viradaDiaTitulo">🌅 Rota do dia anterior</h2>
+      <button id="btnViradaDiaInfo" class="info-i" type="button" aria-label="Detalhes do procedimento" aria-expanded="false" aria-controls="viradaDiaDetalhes">ⓘ</button>
+    </div>
     <p id="viradaDiaTexto"></p>
+    <p id="viradaDiaDetalhes" class="virada-dia-detalhes oculto">Continuar mantém todo o fluxo dela. Devolver fecha os não entregues como <strong>Devolvidos Galpão</strong>, guarda a rota nos relatórios e volta à página inicial para inserir uma nova rota.</p>
     <button id="btnContinuarRotaAnterior" class="btn primario grande">▶️ Continuar a rota anterior</button>
     <button id="btnDevolverGalpao" class="btn grande">🏭 Devolver os não entregues ao galpão</button>
   </div>
@@ -374,10 +378,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-sessao-unica"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-sessao-unica"></script>
-<script src="js/rota-core.js?v=20261228-levrota-sessao-unica"></script>
-<script src="js/mapa.js?v=20261228-levrota-sessao-unica"></script>
-<script src="js/app.js?v=20261228-levrota-sessao-unica"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-info-procedimento"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-info-procedimento"></script>
+<script src="js/rota-core.js?v=20261228-levrota-info-procedimento"></script>
+<script src="js/mapa.js?v=20261228-levrota-info-procedimento"></script>
+<script src="js/app.js?v=20261228-levrota-info-procedimento"></script>
 </body>
 </html>

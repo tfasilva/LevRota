@@ -535,6 +535,12 @@ body.tem-rota .so-sem-rota{display:none!important}
  display:grid;gap:12px}
 .virada-dia-card h2{margin:0}
 .virada-dia-card p{margin:0;line-height:1.55}
+.virada-dia-topo{display:flex;align-items:center;gap:8px}
+.virada-dia-topo h2{flex:1}
+.info-i{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--borda);
+ background:var(--bg);color:var(--texto);font-size:1.25rem;cursor:pointer;display:grid;place-items:center}
+.info-i[aria-expanded="true"]{background:var(--marca);color:#fff;border-color:transparent}
+.virada-dia-detalhes{color:var(--muted);font-size:.92rem}
 .historico-rota{border:1px solid var(--borda);border-radius:14px;padding:12px 14px;margin-top:10px;background:var(--card)}
 .historico-rota p{margin:0;line-height:1.5}
 .historico-detalhe{margin-top:8px}
