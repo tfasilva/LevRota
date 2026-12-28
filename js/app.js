@@ -250,17 +250,27 @@ $('btnOtimizar').onclick=()=>{
   const feitas=estado.paradas.filter(p=>p.status!=='pendente');
   if(pendentes.length<2){toast('Precisa de pelo menos 2 paradas pendentes para otimizar.');return;}
   const resumoOpts={roadFactor:estado.cfg.fator,returnToStart:estado.cfg.voltar};
-  const antes=RotaCore.summarize(estado.partida,pendentes,resumoOpts).totalKm;
-  const ordenadas=RotaCore.optimize(estado.partida,pendentes,resumoOpts);
-  const depois=RotaCore.summarize(estado.partida,ordenadas,resumoOpts).totalKm;
-  estado.paradas=feitas.concat(ordenadas);render();
-  const economiaKm=antes-depois;
-  if(economiaKm>0.01){
-    const economiaMin=economiaKm/(estado.cfg.velocidade||28)*60;
-    toast(`✨ Rota otimizada: ${RotaCore.fmtKm(antes)} → ${RotaCore.fmtKm(depois)} · economia de ${RotaCore.fmtKm(economiaKm)} (~${RotaCore.fmtMin(economiaMin)} a menos).`);
-  }else{
-    toast(`✨ A ordem atual já é a melhor encontrada: ${RotaCore.fmtKm(depois)} nas pendentes.`);
-  }
+  const botao=$('btnOtimizar'),textoBotao=botao.textContent;
+  botao.disabled=true;botao.textContent='⏳ Otimizando rota…';
+  // Deixa a tela mostrar o aviso antes da conta pesada (100+ paradas).
+  setTimeout(()=>{
+    try{
+      const antes=RotaCore.analisarOrdem(estado.partida,pendentes,resumoOpts);
+      const ordenadas=RotaCore.optimize(estado.partida,pendentes,resumoOpts);
+      const depois=RotaCore.analisarOrdem(estado.partida,ordenadas,resumoOpts);
+      estado.paradas=feitas.concat(ordenadas);render();
+      const economiaKm=antes.km-depois.km;
+      const voltas=`voltas à mesma rua: ${antes.revisitasRua} → ${depois.revisitasRua}`;
+      if(economiaKm>0.01){
+        const economiaMin=economiaKm/(estado.cfg.velocidade||28)*60;
+        toast(`✨ Rota otimizada: ${RotaCore.fmtKm(antes.km)} → ${RotaCore.fmtKm(depois.km)} · economia de ${RotaCore.fmtKm(economiaKm)} (~${RotaCore.fmtMin(economiaMin)} a menos) · ${voltas}.`);
+      }else if(depois.revisitasRua<antes.revisitasRua){
+        toast(`✨ Rota reorganizada para não voltar à mesma rua: ${voltas} · ${RotaCore.fmtKm(depois.km)} nas pendentes.`);
+      }else{
+        toast(`✨ A ordem atual já é a melhor encontrada: ${RotaCore.fmtKm(depois.km)} nas pendentes · ${voltas}.`);
+      }
+    }finally{botao.disabled=false;botao.textContent=textoBotao;}
+  },30);
 };
 $('btnGeocodificar').onclick=()=>localizarSemPonto();
 $('btnMapsTudo').onclick=()=>{
@@ -364,7 +374,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261227-levrota-importacao-rota').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261227-levrota-rota-sem-volta').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
