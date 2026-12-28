@@ -416,31 +416,26 @@ $('rotasSalvas').onclick=e=>{
 };
 // Importação Excel (.xlsx) e ODS sem biblioteca: lê o zip e extrai as células
 async function lerZipTexto(arquivo,filtro){
-  const buf=new Uint8Array(await arquivo.arrayBuffer());const dv=new DataView(buf.buffer);
+  const buf=new Uint8Array(await arquivo.arrayBuffer());
   const saida={};
   const quer=nome=>Array.isArray(filtro)?filtro.includes(nome):filtro(nome);
-  for(let i=0;i<buf.length-30;i++){
-    if(dv.getUint32(i,true)!==0x04034b50)continue;
-    const metodo=dv.getUint16(i+8,true),tamComp=dv.getUint32(i+18,true);
-    const tamNome=dv.getUint16(i+26,true),tamExtra=dv.getUint16(i+28,true);
-    const nome=new TextDecoder().decode(buf.slice(i+30,i+30+tamNome));
-    const inicio=i+30+tamNome+tamExtra;
-    if(quer(nome)){
-      const dados=buf.slice(inicio,inicio+tamComp);
-      if(metodo===0)saida[nome]=new TextDecoder().decode(dados);
-      else if(metodo===8&&window.DecompressionStream){
-        const stream=new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        saida[nome]=await new Response(stream).text();
-      }
+  for(const e of RotaCore.entradasZip(buf)){
+    if(!quer(e.nome))continue;
+    const dados=buf.slice(e.inicio,e.inicio+e.tamComp);
+    if(e.metodo===0)saida[e.nome]=new TextDecoder().decode(dados);
+    else if(e.metodo===8&&window.DecompressionStream){
+      const stream=new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      saida[e.nome]=await new Response(stream).text();
     }
-    i=inicio+tamComp-1;
   }
   return saida;
 }
 function decodificarXml(v){const t=document.createElement('textarea');t.innerHTML=String(v??'');return t.value;}
 async function lerPlanilhaRows(arquivo){
   const nome=arquivo.name.toLowerCase();
-  if(nome.endsWith('.xlsx')){
+  const cabeca=new Uint8Array(await arquivo.slice(0,4).arrayBuffer());
+  const ehZip=cabeca[0]===0x50&&cabeca[1]===0x4b; // "PK": xlsx/ods mesmo renomeado
+  if(nome.endsWith('.xlsx')||(ehZip&&!nome.endsWith('.ods'))){
     const partes=await lerZipTexto(arquivo,n=>n.startsWith('xl/')&&(n.endsWith('.xml')||n.endsWith('.rels')));
     // Primeira aba de verdade (nem sempre é sheet1.xml): workbook + relacionamentos.
     let caminhoAba='xl/worksheets/sheet1.xml';
@@ -452,7 +447,7 @@ async function lerPlanilhaRows(arquivo){
       if(alvo)caminhoAba=alvo.startsWith('/')?alvo.slice(1):(alvo.startsWith('xl/')?alvo:'xl/'+alvo.replace(/^\.\//,''));}
     return RotaCore.parseXlsxRows(partes['xl/sharedStrings.xml']||'',partes[caminhoAba]||'');
   }
-  if(nome.endsWith('.ods')){
+  if(nome.endsWith('.ods')||ehZip){
     const partes=await lerZipTexto(arquivo,['content.xml']);
     const rows=[...(partes['content.xml']||'').matchAll(/<table:table-row\b[^>]*>([\s\S]*?)<\/table:table-row>/g)].map(m=>{
       const row=[];
