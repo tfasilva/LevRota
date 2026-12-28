@@ -67,7 +67,7 @@
       'auth/missing-password': 'Digite sua senha.',
       'auth/missing-email': 'Digite seu e-mail.',
       'permission-denied': 'Firestore recusou: confira se as regras atuais de firestore.rules (limite de logins, teste de 3 dias e pagamento) foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
-      'unavailable': 'Firestore indisponível agora — tente de novo conectado.'
+      'unavailable': 'Firestore indisponível agora — confira a conexão e atualize a página; sua sessão continua salva.'
     };
     if (mapa[codigo]) return mapa[codigo];
     if (e && e.message === 'firebase-nao-configurado')
@@ -75,9 +75,30 @@
     return 'Não consegui falar com o Firebase' + (codigo ? ' (' + codigo + ')' : '') + ' — tente de novo.';
   }
 
+  // Falha momentanea do Firestore/rede (print 28/12 18:36: "Firestore
+  // indisponivel agora") nao pode derrubar o login: tenta de novo com
+  // espera crescente antes de mostrar erro, e nunca desloga por isso.
+  function erroTransitorio(e) {
+    return ['unavailable', 'deadline-exceeded', 'aborted', 'internal',
+      'auth/network-request-failed', 'network-request-failed']
+      .includes((e && e.code) || '');
+  }
+  async function comRetentativa(fn) {
+    let ultimoErro = null;
+    for (let tentativa = 0; tentativa < 4; tentativa++) {
+      try { return await fn(); }
+      catch (e) {
+        ultimoErro = e;
+        if (!erroTransitorio(e) || tentativa === 3) throw e;
+        await new Promise(r => setTimeout(r, 600 * Math.pow(2, tentativa)));
+      }
+    }
+    throw ultimoErro;
+  }
+
   async function perfil(uid) {
     const { db, fsMod } = await carregar();
-    const snap = await fsMod.getDoc(fsMod.doc(db, 'usuarios', uid));
+    const snap = await comRetentativa(() => fsMod.getDoc(fsMod.doc(db, 'usuarios', uid)));
     return snap.exists() ? { uid, ...snap.data() } : null;
   }
 
@@ -125,6 +146,18 @@
     return isNaN(d.getTime()) ? null : d;
   }
   function dataAssinatura(perfil) { return dataCampo(perfil, 'assinaturaAte'); }
+  // Contador do topo (Acesso: 1/30 dias): dia atual dentro do prazo
+  // contratado, contando do dia em que o teste/pagamento comecou.
+  // Completou o total (30/30, 3/3), o prazo acabou e o acesso bloqueia
+  // pela mesma data de vencimento ja usada em acessoLiberado.
+  function contadorAcesso(inicio, ate, totalPadrao, agoraMs) {
+    if (!ate) return { diaAtual: null, diasTotal: null };
+    let total = inicio ? Math.round((ate.getTime() - inicio.getTime()) / 86400000) : totalPadrao;
+    if (!(total > 0)) total = totalPadrao;
+    const comeco = inicio || new Date(ate.getTime() - total * 86400000);
+    const dia = Math.floor((agoraMs - comeco.getTime()) / 86400000) + 1;
+    return { diaAtual: Math.min(Math.max(dia, 1), total), diasTotal: total };
+  }
   // Situações: isento (administrador), analise (cadastro novo aguardando
   // o administrador), teste / teste-vencido, pago / vencida (aguardando
   // pagamento), sem-vencimento (perfil antigo) e bloqueado.
@@ -147,16 +180,18 @@
       if (!testeAte) return { situacao: 'analise', status: 'analise', ate: null, diasRestantes: null, testeUsado: true };
       const dias = Math.ceil((testeAte.getTime() - agoraMs) / 86400000);
       return { situacao: testeAte.getTime() > agoraMs ? 'teste' : 'teste-vencido',
-        status: 'teste', ate: testeAte, testeAte, diasRestantes: dias, testeUsado: true };
+        status: 'teste', ate: testeAte, testeAte, diasRestantes: dias, testeUsado: true,
+        ...contadorAcesso(dataCampo(perfil, 'testeInicioEm'), testeAte, DIAS_TESTE, agoraMs) };
     }
     if (!ate) return { situacao: 'sem-vencimento', status: status || 'sem-vencimento',
       ate: null, diasRestantes: null, testeAte, testeUsado: !!perfil.testeUsado || !!testeAte };
     const dias = Math.ceil((ate.getTime() - agoraMs) / 86400000);
+    const pagoEm = dataCampo(perfil, 'pagoEm');
     return { situacao: ate.getTime() > agoraMs ? 'pago' : 'vencida',
       status: ate.getTime() > agoraMs ? 'pago' : 'aguardando-pagamento',
-      ate, testeAte, diasRestantes: dias,
-      pagoEm: dataCampo(perfil, 'pagoEm'),
-      testeUsado: !!perfil.testeUsado || !!testeAte };
+      ate, testeAte, diasRestantes: dias, pagoEm,
+      testeUsado: !!perfil.testeUsado || !!testeAte,
+      ...contadorAcesso(pagoEm, ate, DIAS_PAGO, agoraMs) };
   }
   function historicoPagamentos(perfil) {
     const lista = perfil && Array.isArray(perfil.historicoPagamentos)
@@ -252,6 +287,7 @@
       return data;
     },
     mensagemErro,
+    erroTransitorio,
     projeto: cfg.projectId || '',
     async entrar(email, senha) {
       const { auth, authMod } = await carregar();
@@ -317,14 +353,14 @@
     async reivindicarSessao(user, limite) {
       const { db, fsMod } = await carregar();
       const sessaoId = idSessaoLocal(user.uid);
-      await fsMod.setDoc(fsMod.doc(db, 'sessoes', user.uid + '__' + sessaoId), {
+      await comRetentativa(() => fsMod.setDoc(fsMod.doc(db, 'sessoes', user.uid + '__' + sessaoId), {
         uid: user.uid,
         sessaoId,
         aparelho: ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || 'Aparelho').slice(0, 80),
         iniciadoEm: fsMod.serverTimestamp(),
         vistoEm: fsMod.serverTimestamp()
-      });
-      await this.encerrarExcessoSessoes(user.uid, limite || 1);
+      }));
+      await comRetentativa(() => this.encerrarExcessoSessoes(user.uid, limite || 1));
       return sessaoId;
     },
     async observarSessao(uid, sessaoId, cb) {

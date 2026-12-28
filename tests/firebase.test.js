@@ -125,6 +125,28 @@ teste('teste de 3 dias, virar pago 30 dias e historico de pagamentos', () => {
     assinaturaAte:new Date(agora-86400000)}, agora);
   assert.strictEqual(vencida.situacao, 'vencida');
   assert.strictEqual(vencida.status, 'aguardando-pagamento');
+  // Contador do topo (Acesso: 1/30 dias): dia atual dentro do prazo.
+  // 1 mes = 30 dias, 3 meses = 90, 12 meses = 360; completou, acabou.
+  const dia1 = assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'pago',
+    pagoEm:new Date(agora), assinaturaAte:new Date(agora+30*86400000)}, agora);
+  assert.strictEqual(dia1.diaAtual, 1); assert.strictEqual(dia1.diasTotal, 30);
+  const dia30 = assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'pago',
+    pagoEm:new Date(agora-29*86400000), assinaturaAte:new Date(agora+86400000)}, agora);
+  assert.strictEqual(dia30.diaAtual, 30); assert.strictEqual(dia30.diasTotal, 30);
+  assert.strictEqual(dia30.situacao, 'pago');
+  const acabou = assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'pago',
+    pagoEm:new Date(agora-30*86400000), assinaturaAte:new Date(agora)}, agora);
+  assert.strictEqual(acabou.diaAtual, 30); assert.strictEqual(acabou.situacao, 'vencida');
+  const tresMeses = assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'pago',
+    pagoEm:new Date(agora), assinaturaAte:new Date(agora+90*86400000)}, agora);
+  assert.strictEqual(tresMeses.diaAtual, 1); assert.strictEqual(tresMeses.diasTotal, 90);
+  const umAno = assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'pago',
+    pagoEm:new Date(agora-359*86400000), assinaturaAte:new Date(agora+86400000)}, agora);
+  assert.strictEqual(umAno.diaAtual, 360); assert.strictEqual(umAno.diasTotal, 360);
+  const testeDia2 = assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'teste',
+    testeUsado:true, testeInicioEm:new Date(agora-86400000),
+    testeAte:new Date(agora+2*86400000)}, agora);
+  assert.strictEqual(testeDia2.diaAtual, 2); assert.strictEqual(testeDia2.diasTotal, 3);
   // Perfil antigo sem vencimento continua entrando ate virar pago.
   assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista'}, agora).situacao, 'sem-vencimento');
   // Timestamp do Firestore (toDate) tambem vale.
@@ -182,6 +204,15 @@ teste('ponte segura: partida padrao do usuario no Firebase', () => {
     assert(app.includes(trecho), trecho);
 });
 
+teste('Firestore indisponivel: retenta e nao desloga (print 18:36)',()=>{
+ for(const trecho of ['function erroTransitorio(','async function comRetentativa(',
+   "'unavailable'","comRetentativa(() => fsMod.getDoc","erroTransitorio,",
+   'sua sessão continua salva'])
+  assert(acesso.includes(trecho),trecho);
+ // Erro transitorio nao chama sair() nem conta como falha de senha.
+ assert(app.includes('if(!LevRotaFirebase.erroTransitorio(e))LevRotaFirebase.sair()'));
+ assert(app.includes('if(!LevRotaFirebase.erroTransitorio(e))registrarFalhaLogin()'));
+});
 console.log(`firebase: ${passando}/${total} passando`);
 
 teste('valores discretos: botao Valores no cadastro, preco fora do menu',()=>{
