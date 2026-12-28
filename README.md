@@ -230,8 +230,10 @@ Km e tempo são **estimativas**: distância em linha reta entre os pontos × fat
 considera trânsito — para isso o Waze/Maps de cada parada manda. O **km pelo GPS** é o
 percorrido real medido pelo aparelho enquanto o percurso está iniciado.
 Endereços são localizados pelo serviço gratuito OpenStreetMap/Nominatim (precisa de internet
-nessa etapa; o resto funciona offline). Confira sempre o ponto antes de sair: endereço
-ambíguo pode cair no lugar errado — a parada sinaliza quando não tem ponto.
+nessa etapa; o resto funciona offline) **com conferência** de rua/nome, número, cidade e CEP:
+resultado ambíguo ou divergente fica **sem ponto** (navega pelo endereço) em vez de chutar um
+lugar errado. Coordenada da planilha fora do Brasil não entra como ponto e latitude/longitude
+trocadas são corrigidas quando a troca cai no Brasil.
 
 ## Publicação
 

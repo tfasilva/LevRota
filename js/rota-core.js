@@ -8,7 +8,17 @@ function pontoValido(p){return !!p&&typeof p.lat==='number'&&typeof p.lng==='num
  &&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180
  &&!(p.lat===0&&p.lng===0);}
 function haversineKm(a,b){if(!pontoValido(a)||!pontoValido(b))return null;const R=6371,dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));}
-function parseCoords(text){if(!text)return null;const s=String(text);let m=s.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/)||s.match(/^\s*(-?\d{1,3}[.,]\d+)\s*[,;]\s*(-?\d{1,3}[.,]\d+)\s*$/);if(!m)return null;const lat=parseFloat(m[1].replace(',','.')),lng=parseFloat(m[2].replace(',','.'));return Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;}
+// Localizacao correta, sem mandar ninguem para o lugar errado (28/12):
+// o LevRota e do Brasil. Ponto fora do Brasil nao entra como ponto (vira
+// sem ponto e o endereco e localizado/conferido); latitude/longitude
+// trocadas na planilha sao corrigidas quando a troca cai no Brasil.
+function corrigirPonto(lat,lng){
+ if(typeof lat!=='number'||typeof lng!=='number'||!isFinite(lat)||!isFinite(lng))return null;
+ const noBrasil=(la,lo)=>la>=-34&&la<=6&&lo>=-74&&lo<=-32&&!(la===0&&lo===0);
+ if(noBrasil(lat,lng))return{lat,lng};
+ if(noBrasil(lng,lat))return{lat:lng,lng:lat};
+ return null;}
+function parseCoords(text){if(!text)return null;const s=String(text);let m=s.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/)||s.match(/^\s*(-?\d{1,3}[.,]\d+)\s*[,;]\s*(-?\d{1,3}[.,]\d+)\s*$/);if(!m)return null;const lat=parseFloat(m[1].replace(',','.')),lng=parseFloat(m[2].replace(',','.'));return corrigirPonto(lat,lng);}
 function routeKm(points,roadFactor){let total=0,legs=[];for(let i=1;i<points.length;i++){const d=haversineKm(points[i-1],points[i]);const km=d==null?null:d*(roadFactor||1.3);legs.push(km);if(km!=null)total+=km;}return{total,legs};}
 // Rua e número da casa a partir do endereço: é o que permite enxergar
 // "voltei para a mesma rua" — distância sozinha não enxerga isso.
@@ -339,8 +349,13 @@ function agruparParadas(paradas){
   const p=original;
   const chave=chaveEndereco(p);
   const chaveGrupo=chave?[p.status||'pendente',p.tipo||'entrega',chave].join('|'):'';
-  const existente=chaveGrupo?porChave.get(chaveGrupo):null;
-  if(!existente){saida.push(p);if(chaveGrupo)porChave.set(chaveGrupo,p);continue;}
+  let existente=chaveGrupo?porChave.get(chaveGrupo):null;
+  // Mesmo texto de endereco mas pontos a mais de 500 m um do outro:
+  // sao lugares diferentes (ou coordenada errada) — nao junta, para
+  // nao marcar entregue/navegar para o lugar errado.
+  if(existente&&pontoValido(existente)&&pontoValido(p)
+     &&haversineKm(existente,p)>0.5)existente=null;
+  if(!existente){saida.push(p);if(chaveGrupo&&!porChave.has(chaveGrupo))porChave.set(chaveGrupo,p);continue;}
   const e=existente;
   e.packages=(+e.packages||1)+(+p.packages||1);
   e.codes=unicos(e.codes&&e.codes.length?e.codes:(e.code?[e.code]:[]),
@@ -444,13 +459,14 @@ function parseImportRows(rows,mapaManual){
  for(let i=headerIdx+1;i<rows.length;i++){
    const row=Array.isArray(rows[i])?rows[i]:[];
    const destino=valor(row,'address');
-   const lat=numeroImportacao(valor(row,'lat')),lng=numeroImportacao(valor(row,'lng'));
+   const pontoImportado=corrigirPonto(numeroImportacao(valor(row,'lat')),numeroImportacao(valor(row,'lng')));
+   const lat=pontoImportado?pontoImportado.lat:null,lng=pontoImportado?pontoImportado.lng:null;
    if(!destino&&!(lat!=null&&lng!=null))continue;
    registros.push({
      rotaId:valor(row,'rotaId'),sequence:numeroImportacao(valor(row,'sequence')),
      stop:valor(row,'stop'),code:valor(row,'code'),destino,
      bairro:valor(row,'bairro'),city:valor(row,'city'),zip:valor(row,'zip'),
-     lat:lat!=null&&Math.abs(lat)<=90?lat:null,lng:lng!=null&&Math.abs(lng)<=180?lng:null,
+     lat,lng,
      name:valor(row,'name'),phone:valor(row,'phone'),
      packages:Math.max(1,numeroImportacao(valor(row,'packages'))||1),
      window:valor(row,'window'),note:valor(row,'note'),ordemArquivo:i});
@@ -590,5 +606,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,pontoValido,agruparParadas,organizarSacos,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,pontoValido,corrigirPonto,agruparParadas,organizarSacos,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });
