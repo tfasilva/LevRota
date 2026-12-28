@@ -33,9 +33,13 @@ teste('dashboard com relatorios ligado aos dados reais da rota',()=>{
   assert((html+app).includes(trecho),trecho);
  assert(app.includes('renderDashboard(r);'));
 });
-teste('mapa fora da primeira pagina, abrindo em tela cheia',()=>{
- assert(css.includes('.mapa-painel{display:none}')&&css.includes('.mapa-painel.tela-cheia{display:flex}'));
+teste('mapa embutido na inicial com rota, tela cheia por cima',()=>{
+ assert(css.includes('body.tem-rota[data-vista="inicio"] .mapa-painel{display:block}'));
+ assert(css.includes('.mapa-painel.tela-cheia{display:flex!important}'));
  assert(app.includes("btn.dataset.acao==='mapa'"));
+ assert(html.indexOf('id="cardsResumo"')<html.indexOf('id="btnOrganizacao"'),'cards antes da organizacao');
+ assert(html.indexOf('id="btnOrganizacao"')<html.indexOf('id="mapaPainel"'),'organizacao antes do mapa');
+ assert(html.indexOf('id="mapaPainel"')<html.indexOf('id="painelParadas"'),'mapa antes dos cards dos pacotes');
 });
 teste('pagina inicial organizada e upload da rota intuitivo',()=>{
  for(const id of ['btnInicioAdicionar','zonaUpload','arquivoEscolhido','manualCard','barraProgresso'])
@@ -45,14 +49,14 @@ teste('pagina inicial organizada e upload da rota intuitivo',()=>{
   assert(html.includes(trecho),trecho);
  assert(html.indexOf('zonaUpload')<html.indexOf('manualCard'),'upload antes do manual');
  assert(app.includes('processarArquivoImportacao')&&app.includes("classList.add('arrastando')"));
- assert(app.includes('Primeira página só com o essencial'));
+ assert(app.includes('Página inicial em dois estados'));
  for(const trecho of ['.cards-essenciais{','.zona-upload{','.passos-rota{','.ferramentas-rota{','.grade-manual{'])
   assert(css.includes(trecho),trecho);
 });
 console.log(`menu-lateral: ${passando}/${total} passando`);
 teste('proxima parada na frente: navegar e confirmar em um toque',()=>{
- assert(html.includes('id="proximaParada"')&&html.includes('vista-inicio" id="proximaParada"'));
- assert(html.indexOf('id="proximaParada"')<html.indexOf('id="cardsResumo"'),'proxima antes dos cards');
+ assert(html.includes('id="proximaParada"')&&html.includes('vista-inicio so-com-rota" id="proximaParada"'));
+ assert(html.indexOf('id="cardsResumo"')<html.indexOf('id="proximaParada"'),'cards no topo, proxima depois da organizacao');
  for(const trecho of ['function renderProxima','Próxima parada','🧭 Navegar','✅ Entreguei','✕ Não deu',
    "data-proxima=\"mapa\"",'MapaRota.selecionar','Rota concluída'])
   assert(app.includes(trecho),trecho);
@@ -96,4 +100,32 @@ teste('relatorio do dia completo: dia, paradas, km, duracao total, media e cada 
    'Km do percurso','Duracao total (min)','Media de tempo por entrega','Duração total','Média de tempo'])
   assert(app.includes(trecho),trecho);
  assert(css.includes('.relatorio-tabela{'));
+});
+
+teste('sem rota so importar/manual; com rota cards no topo',()=>{
+ for(const trecho of ['so-com-rota','Sem rota para hoje: importe a lista do dia ou insira as paradas manualmente',
+   '🛣️ Percurso total','📦 Quantidade total','⏳ Quantos faltam','⏱️ Tempo estimado total',
+   "classList.toggle('tem-rota'","classList.toggle('sem-rota'"])
+  assert((html+app).includes(trecho),trecho);
+ assert(css.includes('body.sem-rota .so-com-rota{display:none!important}'));
+ assert(html.includes('Inserir manualmente'));
+});
+
+teste('organizacao dos pacotes: janela, separacao, sacos e sair',()=>{
+ for(const id of ['btnOrganizacao','organizacaoPacotes','btnSairOrganizacao','separacaoSacos',
+   'pacotesPorSaco','listaSacos','organizacaoResumo','btnSairOrganizacaoFim'])
+  assert(html.includes('id="'+id+'"'),id);
+ for(const trecho of ['De 10 em 10 pacotes','Voltar à página inicial','último saco',
+   'function abrirOrganizacao','function fecharOrganizacao','function renderOrganizacao',
+   'RotaCore.organizarSacos','data-saco-carregado','🧺 Saco '])
+  assert((html+app).includes(trecho),trecho);
+ for(const trecho of ['.organizacao{','.saco-card{','.saco-item{','body.organizacao-aberta{overflow:hidden}'])
+  assert(css.includes(trecho),trecho);
+});
+
+teste('importacao ja nasce otimizada, mapa e cards na ordem',()=>{
+ for(const trecho of ['function otimizarRota','Rota importada já nasce otimizada',
+   'aguardandoOtimizacao','otimizadaEm','✨ ordem otimizada','Pacotes na ordem da rota',
+   'Rota no mapa'])
+  assert((html+app).includes(trecho),trecho);
 });

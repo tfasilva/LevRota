@@ -363,6 +363,26 @@ function agruparParadas(paradas){
  }
  return saida;
 }
+// Organização dos pacotes em sacos, na ordem da rota (já otimizada):
+// separa de N em N pacotes (ex.: 10 em 10). A parada NÃO divide entre
+// sacos — os pacotes do mesmo endereço ficam juntos, então um saco pode
+// fechar um pouco abaixo do limite (ou passar, se uma parada sozinha já
+// tem mais pacotes que o limite). Não muda a ordem nem as paradas.
+function organizarSacos(paradas,porSaco){
+ const limite=Math.max(1,Math.min(500,Math.floor(+porSaco)||10));
+ const sacos=[];let atual=null;
+ (paradas||[]).forEach((parada,i)=>{
+  const pacotes=Math.max(1,+parada.packages||1);
+  if(!atual||(atual.pacotes>0&&atual.pacotes+pacotes>limite)){
+   atual={numero:sacos.length+1,itens:[],pacotes:0,
+    posicaoInicial:i+1,posicaoFinal:i+1};
+   sacos.push(atual);
+  }
+  atual.itens.push({parada,posicao:i+1,pacotes});
+  atual.pacotes+=pacotes;atual.posicaoFinal=i+1;
+ });
+ return sacos;
+}
 function normCabecalho(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
 const ALIASES_IMPORTACAO={
  rotaId:['atid','rotaid','idrota','routeid','rota'],
@@ -556,5 +576,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,pontoValido,agruparParadas,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,pontoValido,agruparParadas,organizarSacos,parseCoords,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });
