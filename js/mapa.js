@@ -409,7 +409,7 @@
     $('btnMapaEnquadrar').onclick=enquadrar;
     $('btnMapaTelaCheia').onclick=abrirTelaCheia;
     $('btnMapaVoltar').onclick=fecharTelaCheia;
-    $('btnMapaInfo').onclick=()=>$('mapaAjuda').classList.toggle('oculto');
+    $('btnMapaInfo').onclick=()=>{const ajuda=$('mapaAjuda');ajuda.classList.toggle('oculto');$('btnMapaInfo').setAttribute('aria-expanded',String(!ajuda.classList.contains('oculto')));};
     $('btnMapaGps').onclick=()=>{
       if(!navigator.geolocation){alert('GPS não disponível neste navegador.');return;}
       navigator.geolocation.getCurrentPosition(pos=>{

@@ -103,7 +103,8 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   (Dashboard, com as paradas) e a página inicial fica livre para uma nova
   importação. Se a rota começou e não terminou, no outro dia, ao entrar no
   app, ele pergunta se **continua a rota anterior** (mantém todo o fluxo)
-  ou **devolve os não entregues** — devolvendo, eles fecham como
+  ou **devolve os não entregues** (os detalhes do procedimento ficam no
+  **ⓘ** no fim do título da janela, fechados até tocar) — devolvendo, eles fecham como
   **🏭 Devolvidos Galpão**, a rota vai aos relatórios e a inicial volta
   para inserir nova rota.
 - **Montar a rota**: passos 1 Importar → 2 Conferir colunas → 3 Otimizar;

@@ -398,10 +398,19 @@ function verificarViradaDia(){
   if(!pendentes.length){arquivarRotaAtual('concluida');return;}
   if(estado.viradaPerguntadaEm===hoje())return;
   const pacotesPendentes=pendentes.reduce((a,x)=>a+(+x.packages||1),0);
-  $('viradaDiaTexto').innerHTML=`A rota de <strong>${esc(estado.data)}</strong> começou e não terminou: faltam <strong>${pendentes.length} parada(s)</strong> (${pacotesPendentes} pacote(s)).<br><br>`
-    +'Continuar mantém todo o fluxo dela. Devolver fecha os não entregues como <strong>Devolvidos Galpão</strong>, guarda a rota nos relatórios e volta à página inicial para inserir uma nova rota.';
+  // Na janela só o fato e os botões; os detalhes do procedimento
+  // ficam no ⓘ do título, fechados até ele tocar.
+  $('viradaDiaTexto').innerHTML=`A rota de <strong>${esc(estado.data)}</strong> começou e não terminou: faltam <strong>${pendentes.length} parada(s)</strong> (${pacotesPendentes} pacote(s)).`;
+  $('viradaDiaDetalhes').classList.add('oculto');
+  $('btnViradaDiaInfo').setAttribute('aria-expanded','false');
   $('viradaDia').classList.remove('oculto');
 }
+$('btnViradaDiaInfo').onclick=()=>{
+  const detalhes=$('viradaDiaDetalhes');
+  const abrir=detalhes.classList.contains('oculto');
+  detalhes.classList.toggle('oculto',!abrir);
+  $('btnViradaDiaInfo').setAttribute('aria-expanded',String(abrir));
+};
 $('btnContinuarRotaAnterior').onclick=()=>{
   estado.viradaPerguntadaEm=hoje();
   $('viradaDia').classList.add('oculto');render();abrirVista('inicio');
@@ -676,7 +685,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-sessao-unica').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-info-procedimento').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---

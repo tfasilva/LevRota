@@ -169,4 +169,16 @@ teste('virada do dia: concluida vai aos relatorios, pendente pergunta continuar/
    'viradaPerguntadaEm','setTimeout(verificarViradaDia,60)'])
   assert((html+app).includes(trecho),trecho);
  assert(css.includes('.virada-dia{'));
+ // Detalhes do procedimento no i, no fim do titulo, nascendo fechados:
+ // na janela so o fato (data/faltam) e os botoes de continuar/devolver.
+ for(const trecho of ['btnViradaDiaInfo','viradaDiaDetalhes','info-i',
+   'aria-controls="viradaDiaDetalhes"','Detalhes do procedimento'])
+  assert(html.includes(trecho),trecho);
+ assert(html.indexOf('id="viradaDiaTitulo"')<html.indexOf('id="btnViradaDiaInfo"'),'i no fim do titulo');
+ assert(html.includes('id="viradaDiaDetalhes" class="virada-dia-detalhes oculto"'),'detalhes nascem fechados');
+ assert(html.includes('Continuar mantém todo o fluxo dela'),'procedimento dentro do i');
+ assert(!app.includes('Continuar mantém todo o fluxo dela'),'procedimento fora do texto da janela');
+ for(const trecho of ["$('btnViradaDiaInfo').onclick","setAttribute('aria-expanded'"])
+  assert(app.includes(trecho),trecho);
+ assert(css.includes('.info-i{')&&css.includes('.virada-dia-topo{'));
 });
