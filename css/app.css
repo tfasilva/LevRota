@@ -195,6 +195,18 @@ body.bloqueado>.bloqueio{position:fixed;inset:0;z-index:200;display:grid;place-i
  linear-gradient(150deg,#073d2b,#0b6e4f 58%,#0e8a63)}
 body.bloqueado>section:not(.bloqueio),body.bloqueado>footer,body.bloqueado>.menu-lateral,body.bloqueado>.menu-fundo,body.bloqueado>.vista-barra{visibility:hidden}
 /* Toast fica visível por cima do bloqueio: é ele que diz o porquê do erro no login. */
+/* Ao atualizar, a sessão ainda está sendo conferida (Firebase é
+   assíncrono): tela neutra de carregamento, nunca o formulário de login
+   piscando antes de voltar à página inicial. */
+.verificando-acesso-card{display:none}
+body.verificando-acesso .bloqueio-card{display:none}
+body.bloqueado.verificando-acesso .verificando-acesso-card{width:min(420px,100%);background:var(--card);color:var(--texto);
+ border-radius:24px;padding:26px 22px;box-shadow:0 22px 60px rgba(0,0,0,.35);display:grid;gap:13px;text-align:center;justify-items:center}
+.verificando-acesso-card h1{margin:0;font-size:2rem}.verificando-acesso-card p{margin:0;color:var(--muted);line-height:1.45}
+.verificando-acesso-card small{color:var(--muted);line-height:1.45}
+.verificando-giro{width:34px;height:34px;border-radius:50%;border:4px solid var(--borda,#ccc);border-top-color:var(--marca);animation:verificando-girar .8s linear infinite}
+@keyframes verificando-girar{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.verificando-giro{animation:none}}
 .bloqueio-card{width:min(420px,100%);background:var(--card);color:var(--texto);border-radius:24px;
  padding:26px 22px;box-shadow:0 22px 60px rgba(0,0,0,.35);display:grid;gap:13px;text-align:center}
 .bloqueio-logo{font-size:2.6rem;background:linear-gradient(135deg,var(--marca),var(--marca2));
@@ -573,3 +585,39 @@ body.tem-rota .so-sem-rota{display:none!important}
  .mapa-card .ficha-nav-btns{grid-template-columns:1fr 1fr}
  .mapa-card .ficha-segmento button{padding-inline:13px}
 }
+
+/* --- Mapa: item fácil de tocar e ficha abrindo limpa --- */
+.mapa-pin::after{content:'';position:absolute;inset:-7px;border-radius:50%}
+.mapa-pin.selecionada{scale:1.18}
+.mapa-pin:active{scale:1.12}
+.mapa-card{animation:ficha-sobe .22s ease-out}
+@keyframes ficha-sobe{from{transform:translate(-50%,26px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.mapa-card{animation:none}}
+
+/* Pendentes amarelo, entregues verde, não entregue vermelho */
+.card.pendentes{border-top:5px solid #e6a817;background:#fff6dd}
+.card.pendentes b{color:#8a6100}
+.card.entregues{border-top:5px solid #1b8a4b;background:#e6f6ec}
+.card.entregues b{color:#146c3a}
+.card.nao-entregues{border-top:5px solid #c62828;background:#fdecea}
+.card.nao-entregues b{color:#b71c1c}
+body.escuro .card.pendentes{background:#3d3212}body.escuro .card.pendentes b{color:#ffd97a}
+body.escuro .card.entregues{background:#123526}body.escuro .card.entregues b{color:#7fe3bb}
+body.escuro .card.nao-entregues{background:#3d1a1a}body.escuro .card.nao-entregues b{color:#ff9d97}
+.mapa-chip[data-filtro-mapa="pendente"]{background:#fff6dd;color:#8a6100;border-color:#ecd28a}
+.mapa-chip[data-filtro-mapa="entregue"]{background:#e6f6ec;color:#146c3a;border-color:#a9dcbc}
+.mapa-chip[data-filtro-mapa="falhou"]{background:#fdecea;color:#b71c1c;border-color:#efb3ae}
+.mapa-chip[data-filtro-mapa="pendente"].ativa{background:#e6a817;color:#fff;border-color:transparent}
+.mapa-chip[data-filtro-mapa="entregue"].ativa{background:#1b8a4b;color:#fff;border-color:transparent}
+.mapa-chip[data-filtro-mapa="falhou"].ativa{background:#c62828;color:#fff;border-color:transparent}
+body.escuro .mapa-chip[data-filtro-mapa="pendente"]{background:#3d3212;color:#ffd97a;border-color:#6e5a1f}
+body.escuro .mapa-chip[data-filtro-mapa="entregue"]{background:#123526;color:#7fe3bb;border-color:#1f5c3d}
+body.escuro .mapa-chip[data-filtro-mapa="falhou"]{background:#3d1a1a;color:#ff9d97;border-color:#6e2b2b}
+
+/* Filtros do mapa todos na mesma linha, sem cortar */
+.mapa-legenda{flex-wrap:nowrap}
+.mapa-legenda .mapa-chip{flex:1 1 0;min-width:0;white-space:nowrap;text-align:center;
+ padding:8px 3px;font-size:clamp(.66rem,2.8vw,.82rem);letter-spacing:-.02em}
+.mapa-legenda .mapa-chip[data-filtro-mapa="todas"]{flex-grow:.8}
+.mapa-legenda .mapa-chip[data-filtro-mapa="falhou"]{flex-grow:1.35}
+.mapa-legenda .mapa-chip.aviso{flex-grow:1.1}

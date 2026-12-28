@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261228-levrota-mapa-maior';
+ const v='20261228-levrota-login-mapa';
  assert(html.split(v).length-1===6);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261228-mapa-maior'")&&sw.split(v).length-1===6);
+ assert(sw.includes("CACHE='levrota-20261228-login-mapa'")&&sw.split(v).length-1===6);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
@@ -78,5 +78,19 @@ teste('erro no login aparece: toast por cima do bloqueio e motivo fixo no card',
  const acesso=fs.readFileSync(path.join(raiz,'js/firebase-acesso.js'),'utf8');
  for(const codigo of ['auth/invalid-credential','auth/unauthorized-domain','auth/network-request-failed','permission-denied'])
   assert(acesso.includes(codigo),codigo);
+});
+teste('atualizar logado não pisca a página de login',()=>{
+ // Causa raiz: o HTML nascia bloqueado com o formulário visível e o
+ // Firebase só confirmava a sessão depois (assíncrono).
+ assert(html.includes('<body class="bloqueado verificando-acesso">'));
+ assert(html.includes('id="verificandoAcesso"')&&html.includes('Conferindo seu acesso'));
+ assert(css.includes('body.verificando-acesso .bloqueio-card{display:none}'));
+ assert(css.includes('body.bloqueado.verificando-acesso .verificando-acesso-card{'));
+ assert(app.includes('function concluirVerificacaoAcesso()'));
+ // Só conclui quando a sessão foi conferida: abrir, sem usuário,
+ // aguardando liberação, erro e demora (login com motivo, sem travar).
+ assert(app.includes("concluirVerificacaoAcesso();document.body.classList.remove('bloqueado')"));
+ assert((app.match(/concluirVerificacaoAcesso\(\);prepararBloqueio\(\)/g)||[]).length>=4);
+ assert(app.includes('Demorando para conferir o acesso'));
 });
 console.log(`inicio-usuarios: ${passando}/${total} passando`);

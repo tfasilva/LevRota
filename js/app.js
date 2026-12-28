@@ -28,6 +28,12 @@ let bancoUsuarios=carregarUsuarios();
 const firebaseAtivo=!!(window.LevRotaFirebase&&LevRotaFirebase.configurado());
 let perfilFirebase=null,usuariosFirebase=[],sessoesFirebase={},carregandoUsuariosFirebase=false,modoCadastroFirebase=false,filtroUsuariosFirebase='todos';
 let sessaoFirebaseId=null,pararObservarSessao=null,batimentoSessao=null,avisoSessaoEncerrada='';
+let temporizadorVerificacaoAcesso=null;
+// A página nasce em verificando-acesso (tela neutra): o formulário de
+// login só aparece depois que a sessão é conferida e não há login
+// válido — atualizar logado abre direto na página inicial, sem piscar.
+function concluirVerificacaoAcesso(){clearTimeout(temporizadorVerificacaoAcesso);temporizadorVerificacaoAcesso=null;
+ document.body.classList.remove('verificando-acesso');}
 let estado=bancoUsuarios.dados[bancoUsuarios.atualId];
 function usuarioAtual(){return bancoUsuarios.usuarios.find(u=>u.id===bancoUsuarios.atualId)||bancoUsuarios.usuarios[0];}
 function salvar(){bancoUsuarios.dados[bancoUsuarios.atualId]=estado;
@@ -140,10 +146,10 @@ function render(){
   $('cardsResumo').innerHTML=[
     ['🛣️ Percurso total',RotaCore.fmtKm(r.totalKm),'faltam '+RotaCore.fmtKm(r.remainingKm)],
     ['📦 Quantidade total',r.totalStops+' paradas',r.packages+' pacotes'],
-    ['⏳ Quantos faltam',r.pending+' paradas',r.packagesPending+' pacotes'],
+    ['⏳ Quantos faltam',r.pending+' paradas',r.packagesPending+' pacotes','pendentes'],
     ['⏱️ Tempo estimado total',RotaCore.fmtMin(tempoTotalMin),
      r.pending?'chegada '+r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'rota concluída']
-  ].map(([t,v,sub])=>`<div class="card"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
+  ].map(([t,v,sub,classe])=>`<div class="card${classe?' '+classe:''}"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
   const rotuloOrdem=estado.otimizadaEm?'✨ ordem otimizada':'ordem atual — toque em Otimizar';
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
     if(el){el.textContent=rotuloOrdem;el.className='selo '+(estado.otimizadaEm?'ok':'pend');}});
@@ -685,7 +691,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-maior').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-login-mapa').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
@@ -936,8 +942,8 @@ function renderDashboard(r){
  const semPonto=estado.paradas.filter(p=>!temPonto(p)).length;
  const custo=estado.cfg.combustivel&&estado.cfg.consumo?'R$ '+(r.totalKm/estado.cfg.consumo*estado.cfg.combustivel).toFixed(2).replace('.',','):'—';
  caixa.innerHTML=[
-  ['📦 Paradas',r.done+' / '+r.totalStops],['⏳ Faltam',r.pending],
-  ['✅ Entregues',entregues],['✕ Não entregues',falhou],['🏭 Devolvidos Galpão',devolvidos],
+  ['📦 Paradas',r.done+' / '+r.totalStops],['⏳ Faltam',r.pending,'pendentes'],
+  ['✅ Entregues',entregues,'entregues'],['✕ Não entregues',falhou,'nao-entregues'],['🏭 Devolvidos Galpão',devolvidos],
   ['🛣️ Km total (est.)',RotaCore.fmtKm(r.totalKm)],
   ['✅ Já percorreu (est.)',RotaCore.fmtKm(r.doneKm)],
   ['🎯 Km que falta',RotaCore.fmtKm(r.remainingKm)],
@@ -947,7 +953,7 @@ function renderDashboard(r){
   ['📦 Pacotes',r.packagesDone+' / '+r.packages],
   ['⏱️ Duração média/entrega',duracoes.length?String(Math.round(duracoes.reduce((s,x)=>s+x,0)/duracoes.length*10)/10).replace('.',',')+' min':'—'],
   ['⛽ Combustível (est.)',custo]
- ].map(([t,v])=>`<div class="card"><span>${t}</span><b>${v}</b></div>`).join('');
+ ].map(([t,v,classe])=>`<div class="card${classe?' '+classe:''}"><span>${t}</span><b>${v}</b></div>`).join('');
  $('dashboardDetalhe').innerHTML=
   `<p>🚚 <strong>${r.totalStops-coletas}</strong> entrega(s) · 🔙 <strong>${coletas}</strong> coleta(s) · 📦 <strong>${carregados}</strong> pacote(s)/parada(s) carregado(s)`+
   (semPonto?` · ⚠️ <strong>${semPonto}</strong> parada(s) sem ponto no mapa (use 🧭 Ações da rota → Localizar endereços sem ponto)`:' · ✅ todas as paradas com ponto no mapa')+`.</p>`+
@@ -1212,7 +1218,7 @@ async function derrubarSessaoAnterior(){
  pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=null;usuariosFirebase=[];sessoesFirebase={};
  avisoSessaoEncerrada='📱 Sessão encerrada: o limite de logins simultâneos deste usuário foi atingido em outro aparelho (ou o administrador encerrou). Este aparelho foi desconectado.';
  sessionStorage.removeItem(CHAVE_SESSAO);
- document.body.classList.add('bloqueado');prepararBloqueio();esconderSenhas();
+ document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();esconderSenhas();
  try{await LevRotaFirebase.sair();}catch(_){}
  erroLogin(avisoSessaoEncerrada);}
 async function ativarSessaoUnica(user,perfil){
@@ -1344,7 +1350,7 @@ function sessaoValida(){
   return !!(s&&s.usuarioId===bancoUsuarios.atualId&&s.expira>Date.now()&&usuarioAtual().pinHash);}catch(_){return false;}}
 function abrirSessao(){sessionStorage.setItem(CHAVE_SESSAO,
  JSON.stringify({usuarioId:bancoUsuarios.atualId,expira:Date.now()+12*60*60*1000}));
- document.body.classList.remove('bloqueado');reiniciarInatividade();
+ concluirVerificacaoAcesso();document.body.classList.remove('bloqueado');reiniciarInatividade();
  setTimeout(verificarViradaDia,60);}
 function esconderSenhas(){document.querySelectorAll('[data-olho-senha]').forEach(btn=>{
   const campo=$(btn.dataset.olhoSenha);if(campo)campo.type='password';
@@ -1361,7 +1367,7 @@ function bloquearAgora(){sessionStorage.removeItem(CHAVE_SESSAO);
   pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=null;usuariosFirebase=[];sessoesFirebase={};
   (async()=>{try{if(minha)await LevRotaFirebase.encerrarMinhaSessao(uid,minha);}catch(_){}
    try{await LevRotaFirebase.sair();}catch(_){}})();}
- document.body.classList.add('bloqueado');prepararBloqueio();esconderSenhas();
+ document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();esconderSenhas();
  $('bloqueioSenha').value='';$('bloqueioConfirmar').value='';}
 function reiniciarInatividade(){clearTimeout(temporizadorInatividade);
  temporizadorInatividade=setTimeout(()=>{if(!document.body.classList.contains('bloqueado')){
@@ -1460,9 +1466,14 @@ $('btnRecuperarSenha').onclick=async()=>{
 $('btnSairFirebase').onclick=()=>{bloquearAgora();toast('🔒 Você saiu.');};
 if(firebaseAtivo){
  document.body.classList.add('bloqueado');prepararBloqueio();
+ // Se a conferência demorar demais (sem conexão), mostra o login com o
+ // motivo em vez de ficar na tela de carregamento para sempre.
+ temporizadorVerificacaoAcesso=setTimeout(()=>{if(document.body.classList.contains('verificando-acesso')){
+  concluirVerificacaoAcesso();
+  erroLogin('🔒 Demorando para conferir o acesso — confira a conexão e tente entrar de novo.');}},12000);
  LevRotaFirebase.aoMudar(async user=>{
   if(!user){pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=null;usuariosFirebase=[];sessoesFirebase={};
-   document.body.classList.add('bloqueado');prepararBloqueio();
+   document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();
    if(avisoSessaoEncerrada)erroLogin(avisoSessaoEncerrada);return;}
   try{
    const perfil=await LevRotaFirebase.garantirPerfil(user);
@@ -1473,10 +1484,10 @@ if(firebaseAtivo){
     aplicarUsuarioFirebase(user,perfil);
     toast('👤 Bem-vindo, '+(perfil.nome||perfil.email)+'.');}
    else{pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=perfil;usuariosFirebase=[];
-    document.body.classList.add('bloqueado');prepararBloqueio();}
+    document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();}
   }catch(e){pararSessaoUnica();sessaoFirebaseId=null;
-   document.body.classList.add('bloqueado');prepararBloqueio();
+   document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();
    erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));
    LevRotaFirebase.sair().catch(()=>{});}
- }).catch(e=>erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e)));
+ }).catch(e=>{concluirVerificacaoAcesso();erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));});
 }else if(sessaoValida())abrirSessao();else bloquearAgora();
