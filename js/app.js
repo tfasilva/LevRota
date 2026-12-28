@@ -868,11 +868,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-baloes-certos')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-baloes-certos');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-teste-pago')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-teste-pago');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-baloes-certos',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-teste-pago',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1286,15 +1286,25 @@ function dataBR(d){return d?d.toLocaleDateString('pt-BR'):'—';}
 function textoAssinatura(u){
  const info=LevRotaFirebase.assinaturaInfo(u);
  if(info.situacao==='isento')return '🛠️ Administrador · isento de mensalidade';
- if(info.situacao==='aguardando')return '⏳ Aguardando liberação';
- if(info.situacao==='sem-vencimento')return '💳 Liberado · sem vencimento definido';
- if(info.situacao==='vencida')return '💳 Mensalidade vencida em '+dataBR(info.ate)+' · R$ 29,90/mês';
- return '💳 Assinatura ativa até '+dataBR(info.ate)+' ('+info.diasRestantes+' dia(s))';}
+ if(info.situacao==='analise')return '⏳ Em análise'+(info.testeUsado?' · teste já usado':' · teste de 3 dias disponível');
+ if(info.situacao==='bloqueado')return '🔒 Bloqueado pelo administrador';
+ if(info.situacao==='teste')return '🧪 Em teste até '+dataBR(info.ate)+' ('+info.diasRestantes+' dia(s))';
+ if(info.situacao==='teste-vencido')return '🧪 Teste de 3 dias acabou em '+dataBR(info.ate)+' · aguardando pagamento';
+ if(info.situacao==='sem-vencimento')return '💳 Liberado · sem vencimento definido (vire pago para iniciar os 30 dias)';
+ if(info.situacao==='vencida')return '💳 Aguardando pagamento · mensalidade venceu em '+dataBR(info.ate)+' · R$ 29,90/mês';
+ return '✅ Pago até '+dataBR(info.ate)+' ('+info.diasRestantes+' dia(s))';}
+function historicoPagamentosHTML(u){
+ const historico=LevRotaFirebase.historicoPagamentos(u);
+ if(u.papel==='administrador')return '';
+ if(!historico.length)return '<details class="historico-pagamentos"><summary>🧾 Histórico de pagamentos</summary><p class="muted">Nenhum pagamento registrado ainda.</p></details>';
+ return '<details class="historico-pagamentos"><summary>🧾 Histórico de pagamentos ('+historico.length+')</summary><ul>'
+  +historico.map(item=>'<li>Virou pago em <strong>'+dataBR(item.pagoEm)+'</strong> · válido até '+dataBR(item.ate)+' · R$ '+item.valor.toFixed(2).replace('.',',')+'</li>').join('')
+  +'</ul></details>';}
 function renderUsuariosFirebase(caixa){
  const admin=perfilFirebase&&perfilFirebase.papel==='administrador'&&perfilFirebase.liberado;
  $('usuariosExplicacao').textContent=admin
-  ?'Cadastro novo nasce aguardando liberação: ao receber o pagamento (Pix manual), toque em Liberar +30 dias; renovar antes de vencer soma a partir do vencimento. Mensalidade vencida não entra. Bloquear corta o acesso de longe. Cada usuário tem limite de logins simultâneos (padrão 1; aumente em 🔢 Limite de logins se ele comprar mais acessos) — passar do limite derruba o login mais antigo. A rota de cada um continua neste aparelho.'
-    :'Acesso pelo Firebase com e-mail e senha. Assinatura renovada pelo administrador ao receber o pagamento; vencida, o acesso não abre. Limite de logins simultâneos definido pelo administrador (padrão 1 aparelho por vez). A sua rota continua neste aparelho.';
+  ?'Cadastro novo nasce em análise: habilite o teste de 3 dias ou, ao receber o pagamento (Pix manual), toque em Virar pago — a contagem de 30 dias começa no dia em que você alterar para pago e fica no histórico de pagamentos. Acabou o teste ou venceu a mensalidade, o acesso bloqueia até a pessoa pagar e você virar pago de novo. Bloquear corta o acesso de longe. Cada usuário tem limite de logins simultâneos (padrão 1; aumente em 🔢 Limite de logins se ele comprar mais acessos) — passar do limite derruba o login mais antigo. A rota de cada um continua neste aparelho.'
+    :'Acesso pelo Firebase com e-mail e senha. Depois do teste de 3 dias, o acesso continua só com o pagamento em dia; vencido, fale com o administrador no WhatsApp para renovar. Limite de logins simultâneos definido pelo administrador (padrão 1 aparelho por vez). A sua rota continua neste aparelho.';
  $('novoUsuarioDetalhes').classList.add('oculto');
  $('btnExportarUsuario').classList.add('oculto');
  const rotuloImportar=document.querySelector('label:has(#importarUsuarioArquivo)');
@@ -1312,27 +1322,31 @@ function renderUsuariosFirebase(caixa){
    .catch(e=>toast('👥 '+LevRotaFirebase.mensagemErro(e)))
    .finally(()=>{carregandoUsuariosFirebase=false;});}
  $('usuariosAdmin').classList.remove('oculto');
- const aguardando=usuariosFirebase.filter(u=>!u.liberado).length;
- const vencidas=usuariosFirebase.filter(u=>LevRotaFirebase.assinaturaInfo(u).situacao==='vencida').length;
- const pagantes=usuariosFirebase.filter(u=>u.papel!=='administrador'&&LevRotaFirebase.acessoLiberado(u)).length;
+ const situacaoU=u=>LevRotaFirebase.assinaturaInfo(u).situacao;
+ const emAnalise=usuariosFirebase.filter(u=>situacaoU(u)==='analise').length;
+ const emTeste=usuariosFirebase.filter(u=>situacaoU(u)==='teste').length;
+ const vencidas=usuariosFirebase.filter(u=>['vencida','teste-vencido'].includes(situacaoU(u))).length;
+ const pagantes=usuariosFirebase.filter(u=>situacaoU(u)==='pago').length;
  $('usuariosCards').innerHTML=[
-  ['👥 Usuários',usuariosFirebase.length],['⏳ Aguardando',aguardando],
-  ['💳 Assinaturas ativas',pagantes],['💳 Vencidas',vencidas],
+  ['👥 Usuários',usuariosFirebase.length],['⏳ Em análise',emAnalise],
+  ['🧪 Em teste',emTeste],['✅ Pagos',pagantes],
+  ['💳 Aguardando pagamento',vencidas],
   ['🛠️ Administradores',usuariosFirebase.filter(u=>u.papel==='administrador').length]
  ].map(([titulo,valor])=>`<div class="card"><span>${titulo}</span><b>${valor}</b></div>`).join('');
  const pv=$('painelValores');
  if(pv)pv.innerHTML='<p><strong>💳 Mensalidade:</strong> R$ '+LevRotaFirebase.precoMensalidade.toFixed(2).replace('.',',')+'/mês por motorista (administrador isento)</p>'
   +'<p><strong>💰 Receita mensal:</strong> R$ '+(pagantes*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',')+' · '+pagantes+' assinatura(s) ativa(s)</p>'
-  +'<p class="muted">Valor informado no cadastro; ao receber o pagamento (Pix manual), libere ou renove +30 dias no card do usuário.</p>';
+  +'<p class="muted">Teste de 3 dias habilitado pelo administrador na análise; depois, só com pagamento. Ao receber (Pix manual), toque em Virar pago no card do usuário: os 30 dias contam do dia da alteração e o pagamento fica no histórico.</p>';
  const buscaU=($('buscaUsuario').value||'').trim().toLowerCase();
  const visiveis=usuariosFirebase
   .filter(u=>filtroUsuariosFirebase==='todos'
-    ||(filtroUsuariosFirebase==='aguardando'&&!u.liberado)
-    ||(filtroUsuariosFirebase==='liberados'&&u.liberado)
-    ||(filtroUsuariosFirebase==='vencidas'&&LevRotaFirebase.assinaturaInfo(u).situacao==='vencida')
+    ||(filtroUsuariosFirebase==='analise'&&situacaoU(u)==='analise')
+    ||(filtroUsuariosFirebase==='teste'&&situacaoU(u)==='teste')
+    ||(filtroUsuariosFirebase==='pago'&&situacaoU(u)==='pago')
+    ||(filtroUsuariosFirebase==='vencidas'&&['vencida','teste-vencido'].includes(situacaoU(u)))
     ||(filtroUsuariosFirebase==='administradores'&&u.papel==='administrador'))
   .filter(u=>!buscaU||String(u.nome||'').toLowerCase().includes(buscaU)||String(u.email||'').toLowerCase().includes(buscaU))
-  .sort((x,y)=>{const peso=u=>!u.liberado?0:(LevRotaFirebase.assinaturaInfo(u).situacao==='vencida'?1:2);
+  .sort((x,y)=>{const peso=u=>{const st=situacaoU(u);return st==='analise'?0:(['vencida','teste-vencido'].includes(st)?1:(st==='teste'?2:3));};
    return peso(x)-peso(y);});
  caixa.innerHTML=usuariosFirebase.length?(visiveis.length?visiveis.map(u=>{
   const atual=perfilFirebase&&u.uid===perfilFirebase.uid;
@@ -1344,12 +1358,14 @@ function renderUsuariosFirebase(caixa){
    <span class="usuario-foto">${esc(iniciais(nomeExibicao(u.nome,u.email)))}</span>
    <span class="usuario-info"><strong>${esc(nomeExibicao(u.nome,u.email))}${atual?' · atual':''}</strong>
    <small>${u.papel==='administrador'?'🛠️ Administrador':'🚚 Motorista'} · ${esc(u.email||'')} · ${situacao} · ${logadosU?'📱 Logado agora em '+logadosU+' aparelho(s)':'⚪ Sem login agora'} · 🔢 Limite: ${limiteU} login(s) simultâneo(s)</small></span>
+   ${historicoPagamentosHTML(u)}
    <span class="usuario-acoes">
-    ${u.liberado
-      ?`<button class="btn perigo" data-firebase-acao="bloquear" data-firebase-id="${u.uid}"${atual?' disabled':''}>Bloquear</button>`
-      :`<button class="btn primario" data-firebase-acao="liberar" data-firebase-id="${u.uid}">💳 Liberar +30 dias</button>`}
-    ${u.papel!=='administrador'?`<button class="btn" data-firebase-acao="renovar" data-firebase-id="${u.uid}">💳 Renovar +30 dias</button>
-    <button class="btn" data-firebase-acao="vencimento" data-firebase-id="${u.uid}">📅 Vencimento</button>`:''}
+    ${u.papel!=='administrador'&&situacaoU(u)==='analise'&&!LevRotaFirebase.assinaturaInfo(u).testeUsado
+      ?`<button class="btn" data-firebase-acao="teste" data-firebase-id="${u.uid}">🧪 Habilitar teste de 3 dias</button>`:''}
+    ${u.papel!=='administrador'
+      ?`<button class="btn primario" data-firebase-acao="pago" data-firebase-id="${u.uid}">✅ Virar pago · +30 dias</button>`:''}
+    ${u.liberado?`<button class="btn perigo" data-firebase-acao="bloquear" data-firebase-id="${u.uid}"${atual?' disabled':''}>Bloquear</button>`:''}
+    ${u.papel!=='administrador'?`<button class="btn" data-firebase-acao="vencimento" data-firebase-id="${u.uid}">📅 Vencimento</button>`:''}
     <button class="btn" data-firebase-acao="papel" data-firebase-id="${u.uid}"${atual?' disabled':''}>${u.papel==='administrador'?'Virar motorista':'Virar administrador'}</button>
     <button class="btn" data-firebase-acao="renomear" data-firebase-id="${u.uid}">✏️ Nome</button>
     <button class="btn" data-firebase-acao="senha" data-firebase-id="${u.uid}">🔑 Redefinir senha</button>
@@ -1366,10 +1382,14 @@ async function acaoUsuarioFirebase(btn){
  if(perfilFirebase&&u.uid===perfilFirebase.uid&&['bloquear','papel','excluir'].includes(acao)){
   toast('🔒 Você não bloqueia, exclui nem muda o próprio papel.');return;}
  try{
-  if(acao==='liberar'||acao==='renovar'){
-   if(!confirm((acao==='liberar'?'Liberar ':'Renovar a mensalidade de ')+(u.nome||u.email)+' por R$ 29,90 (+30 dias)? Faça isso ao receber o pagamento.'))return;
-   const ate=await LevRotaFirebase.renovarAssinatura(u.uid,u,30);
-   toast('💳 '+(u.nome||u.email)+' liberado até '+dataBR(ate)+'.');}
+  if(acao==='teste'){
+   if(!confirm('Habilitar o teste de 3 dias para '+(u.nome||u.email)+'? Depois do teste, o acesso continua só com o pagamento.'))return;
+   const ate=await LevRotaFirebase.habilitarTeste(u.uid);
+   toast('🧪 '+(u.nome||u.email)+' em teste até '+dataBR(ate)+'.');}
+  else if(acao==='pago'){
+   if(!confirm('Virar pago: '+(u.nome||u.email)+' pagou R$ 29,90? A contagem de 30 dias começa hoje e o pagamento fica no histórico.'))return;
+   const ate=await LevRotaFirebase.marcarPago(u.uid,u);
+   toast('✅ '+(u.nome||u.email)+' pago até '+dataBR(ate)+'.');}
   else if(acao==='vencimento'){
    const info=LevRotaFirebase.assinaturaInfo(u);
    const resposta=prompt('Vencimento da mensalidade de '+(u.nome||u.email)+' (DD/MM/AAAA):',info.ate?dataBR(info.ate):'');
@@ -1378,7 +1398,7 @@ async function acaoUsuarioFirebase(btn){
    const data=m?new Date(+m[3],+m[2]-1,+m[1],23,59,59):null;
    if(!data||isNaN(data.getTime())||data.getDate()!==+m[1]){toast('📅 Data inválida — use DD/MM/AAAA.');return;}
    await LevRotaFirebase.definirVencimento(u.uid,data);
-   toast('📅 '+(u.nome||u.email)+' liberado até '+dataBR(data)+'.');}
+   toast('📅 Vencimento de '+(u.nome||u.email)+' ajustado para '+dataBR(data)+'.');}
   else if(acao==='bloquear'){if(!confirm('Bloquear '+(u.nome||u.email)+'? O acesso dele corta na hora.'))return;
    await LevRotaFirebase.atualizarUsuario(u.uid,{liberado:false});
    await LevRotaFirebase.encerrarSessaoUsuario(u.uid).catch(()=>{});
@@ -1410,7 +1430,7 @@ async function acaoUsuarioFirebase(btn){
    await LevRotaFirebase.encerrarSessaoUsuario(u.uid);
    toast('📱 Sessão de '+(u.nome||u.email)+' encerrada.');}
   else if(acao==='excluir'){
-   if(!confirm('Excluir o perfil de '+(u.nome||u.email)+'? Ele perde o acesso e, se entrar de novo, nasce aguardando liberação.'))return;
+   if(!confirm('Excluir o perfil de '+(u.nome||u.email)+'? Ele perde o acesso e o histórico de pagamentos, e se entrar de novo nasce em análise.'))return;
    await LevRotaFirebase.excluirUsuario(u.uid);
    await LevRotaFirebase.encerrarSessaoUsuario(u.uid).catch(()=>{});
    toast('🗑️ Perfil excluído.');}
@@ -1608,32 +1628,55 @@ function reiniciarInatividade(){clearTimeout(temporizadorInatividade);
   bloquearAgora();toast('🔒 LevRota bloqueado por inatividade.');}},15*60*1000);}
 ['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{
  if(!document.body.classList.contains('bloqueado'))reiniciarInatividade();},{passive:true}));
+// Contato do administrador na tela de análise/bloqueio: clicar abre o
+// WhatsApp direto para ele, já com os dados da pessoa na mensagem.
+const WHATSAPP_ADMINISTRADOR='5567992544080';
+function atualizarLinkWhatsAppAdministrador(situacaoTexto){
+ const link=$('linkWhatsAppAdministrador');if(!link)return;
+ if(!perfilFirebase){link.classList.add('oculto');return;}
+ const nome=nomeExibicao(perfilFirebase.nome,perfilFirebase.email);
+ const mensagem='Olá, Thiago! Quero adquirir o LevRota.\n'
+  +'Nome: '+nome+'\nE-mail: '+(perfilFirebase.email||'')+'\n'
+  +'Status: '+situacaoTexto;
+ link.href='https://wa.me/'+WHATSAPP_ADMINISTRADOR+'?text='+encodeURIComponent(mensagem);
+ link.classList.remove('oculto');}
 function prepararBloqueio(){
  if(firebaseAtivo){
-  const aguardando=!!perfilFirebase&&!perfilFirebase.liberado;
   const infoAss=perfilFirebase?LevRotaFirebase.assinaturaInfo(perfilFirebase):null;
-  const vencida=!!infoAss&&infoAss.situacao==='vencida';
-  const travado=aguardando||vencida;
+  const situacao=infoAss?infoAss.situacao:null;
+  const travado=!!perfilFirebase&&!LevRotaFirebase.acessoLiberado(perfilFirebase);
   $('bloqueioNomeRotulo').classList.toggle('oculto',!modoCadastroFirebase||travado);
   $('bloqueioEmailRotulo').classList.toggle('oculto',travado);
   $('bloqueioUsuarioRotulo').classList.add('oculto');
   $('bloqueioConfirmarRotulo').classList.toggle('oculto',!modoCadastroFirebase||travado);
-  $('bloqueioTexto').textContent=vencida
-   ?'Sua mensalidade venceu em '+dataBR(infoAss.ate)+'. Renove com o administrador (R$ 29,90/mês) para voltar a usar o LevRota.'
-   :aguardando?'Conta criada. Aguardando o administrador liberar o seu acesso após o pagamento da mensalidade (R$ 29,90/mês).'
-   :modoCadastroFirebase?'Crie sua conta. Mensalidade de R$ 29,90/mês, sem limite de paradas. Ela nasce aguardando liberação do administrador após o pagamento.'
+  $('bloqueioTexto').textContent=situacao==='vencida'
+   ?'Sua mensalidade venceu em '+dataBR(infoAss.ate)+'. Para voltar a usar o LevRota, pague a mensalidade (R$ 29,90/mês) e o administrador vira o seu status para pago por mais 30 dias.'
+   :situacao==='teste-vencido'
+   ?'Seu teste de 3 dias acabou em '+dataBR(infoAss.ate)+'. Para continuar usando o LevRota, adquira a mensalidade (R$ 29,90/mês): após o pagamento, o administrador vira o seu status para pago por 30 dias.'
+   :situacao==='bloqueado'
+   ?'Seu acesso foi bloqueado pelo administrador. Fale com ele no WhatsApp abaixo.'
+   :travado?'Conta criada e em análise. O administrador pode habilitar um teste de 3 dias ou liberar após o pagamento da mensalidade (R$ 29,90/mês). Para adquirir o LevRota, fale com ele no WhatsApp abaixo — a mensagem já vai com os seus dados.'
+   :modoCadastroFirebase?'Crie sua conta. Ela nasce em análise: o administrador pode habilitar um teste de 3 dias e, depois, o acesso continua só com a mensalidade de R$ 29,90/mês em dia. Sem limite de paradas.'
    :'Entre com seu e-mail e senha para usar. Sem limite de paradas.';
-  $('btnDesbloquear').textContent=vencida?'💳 Mensalidade vencida'
-   :aguardando?'⏳ Aguardando liberação'
+  $('btnDesbloquear').textContent=situacao==='vencida'?'💳 Aguardando pagamento'
+   :situacao==='teste-vencido'?'🧪 Teste acabou · aguardando pagamento'
+   :situacao==='bloqueado'?'🔒 Acesso bloqueado'
+   :travado?'⏳ Em análise'
    :modoCadastroFirebase?'📝 Criar conta':'🔓 Entrar';
   $('btnDesbloquear').disabled=travado;
   $('btnAlternarCadastro').classList.toggle('oculto',travado);
   $('btnAlternarCadastro').textContent=modoCadastroFirebase?'Já tenho conta':'Criar conta';
   $('btnRecuperarSenha').classList.toggle('oculto',travado||modoCadastroFirebase);
   $('btnSairFirebase').classList.toggle('oculto',!travado);
-  $('bloqueioAviso').textContent='Acesso controlado pelo Firebase ('+LevRotaFirebase.projeto+'). Só entra quem o administrador liberar e estiver em dia.';
+  if(travado)atualizarLinkWhatsAppAdministrador(
+   situacao==='vencida'?'mensalidade vencida em '+dataBR(infoAss.ate)
+   :situacao==='teste-vencido'?'teste de 3 dias acabou em '+dataBR(infoAss.ate)
+   :situacao==='bloqueado'?'acesso bloqueado':'em análise');
+  else $('linkWhatsAppAdministrador').classList.add('oculto');
+  $('bloqueioAviso').textContent='Acesso controlado pelo Firebase ('+LevRotaFirebase.projeto+'). Só entra quem estiver em teste ou com o pagamento em dia.';
   return;
  }
+ const linkWhats=$('linkWhatsAppAdministrador');if(linkWhats)linkWhats.classList.add('oculto');
  const semSenha=bancoUsuarios.usuarios.filter(u=>!u.pinHash);
  const primeiroUso=!bancoUsuarios.usuarios.some(u=>u.papel==='admin'&&u.pinHash);
  $('bloqueioNomeRotulo').classList.toggle('oculto',!primeiroUso);
@@ -1665,7 +1708,7 @@ $('btnDesbloquear').onclick=async()=>{
     perfilFirebase=r.perfil;modoCadastroFirebase=false;
     $('bloqueioSenha').value='';$('bloqueioConfirmar').value='';
     document.body.classList.add('bloqueado');prepararBloqueio();
-    limparErroLogin();toast('📝 Conta criada — aguardando liberação após o pagamento (R$ 29,90/mês).');
+    limparErroLogin();toast('📝 Conta criada — em análise. Fale com o administrador no WhatsApp para o teste de 3 dias ou para adquirir.');
    }else{
     await LevRotaFirebase.entrar(email,senha);
     $('bloqueioSenha').value='';

@@ -1,12 +1,19 @@
 // Acesso pelo Firebase: Authentication (e-mail/senha) + Firestore (perfil).
 // SDK modular oficial via CDN, sem build — o LevRota segue no GitHub Pages.
-// Cadastro nasce aguardando liberação; só administrador liberado libera,
-// bloqueia e troca papel (regras em firestore.rules).
-// Mensalidade de R$ 29,90: usuarios/{uid}.assinaturaAte guarda o
-// vencimento; o administrador libera/renova (+30 dias) ao receber o
-// pagamento (Pix manual, sem gateway). Vencida, o motorista não entra;
-// administrador é isento. Perfil antigo liberado sem vencimento continua
-// entrando até o administrador definir/renovar (não trava quem já usava).
+// Cadastro nasce em análise (statusPagamento 'analise'); só administrador
+// liberado habilita o teste de 3 dias, vira pago, bloqueia e troca papel
+// (regras em firestore.rules).
+// Fluxo comercial: análise -> teste de 3 dias (uma vez, habilitado pelo
+// administrador) -> só entra com status pago. Mensalidade de R$ 29,90:
+// ao virar pago, a contagem de 30 dias começa no dia em que o
+// administrador alterou para pago (usuarios/{uid}.pagoEm e
+// assinaturaAte = pagoEm + 30 dias); vencido, volta a aguardar pagamento
+// e não entra, até pagar e o administrador virar pago de novo. Cada
+// pagamento entra em historicoPagamentos (dia em que virou pago, até
+// quando vale e valor) para controle dos pagamentos anteriores.
+// Pagamento é manual (Pix fora do app, sem gateway); administrador é
+// isento. Perfil antigo liberado sem vencimento/status continua entrando
+// até o administrador virar pago (não trava quem já usava).
 // Limite de logins simultâneos por usuário (usuarios/{uid}.limiteSessoes,
 // padrão 1; o administrador aumenta se a pessoa comprar mais acessos).
 // Cada aparelho logado tem um documento em sessoes/{uid}__{sessaoId};
@@ -59,7 +66,7 @@
       'auth/app-not-authorized': 'App não autorizado no Firebase — confira o app Web registrado no projeto.',
       'auth/missing-password': 'Digite sua senha.',
       'auth/missing-email': 'Digite seu e-mail.',
-      'permission-denied': 'Firestore recusou: confira se as regras atuais de firestore.rules (limite de logins e mensalidade) foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
+      'permission-denied': 'Firestore recusou: confira se as regras atuais de firestore.rules (limite de logins, teste de 3 dias e pagamento) foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
       'unavailable': 'Firestore indisponível agora — tente de novo conectado.'
     };
     if (mapa[codigo]) return mapa[codigo];
@@ -108,42 +115,111 @@
 
   const PRECO_MENSALIDADE = 29.90;
   const PRECO_TEXTO = 'R$ 29,90';
-  function dataAssinatura(perfil) {
-    const v = perfil && perfil.assinaturaAte;
+  const DIAS_TESTE = 3;
+  const DIAS_PAGO = 30;
+  function dataCampo(perfil, campo) {
+    const v = perfil && perfil[campo];
     if (!v) return null;
     const d = v.toDate ? v.toDate() : new Date(v);
     return isNaN(d.getTime()) ? null : d;
   }
+  function dataAssinatura(perfil) { return dataCampo(perfil, 'assinaturaAte'); }
+  // Situações: isento (administrador), analise (cadastro novo aguardando
+  // o administrador), teste / teste-vencido, pago / vencida (aguardando
+  // pagamento), sem-vencimento (perfil antigo) e bloqueado.
   function assinaturaInfo(perfil, agora) {
     const agoraMs = agora == null ? Date.now() : agora;
-    if (!perfil || !perfil.liberado) return { situacao: 'aguardando', ate: null, diasRestantes: null };
-    if (perfil.papel === 'administrador') return { situacao: 'isento', ate: null, diasRestantes: null };
+    if (!perfil) return { situacao: 'analise', status: 'analise', ate: null, diasRestantes: null };
+    if (perfil.papel === 'administrador' && perfil.liberado)
+      return { situacao: 'isento', status: 'isento', ate: null, diasRestantes: null };
+    const status = perfil.statusPagamento || null;
+    const testeAte = dataCampo(perfil, 'testeAte');
     const ate = dataAssinatura(perfil);
-    if (!ate) return { situacao: 'sem-vencimento', ate: null, diasRestantes: null };
+    if (!perfil.liberado) {
+      // Bloqueado pelo administrador mantém o status que tinha; cadastro
+      // novo (sem status) está em análise.
+      const situacao = (status === 'teste' || status === 'pago') ? 'bloqueado' : 'analise';
+      return { situacao, status: status || 'analise', ate: null, diasRestantes: null,
+        testeAte, testeUsado: !!perfil.testeUsado || !!testeAte };
+    }
+    if (status === 'teste' || (!status && testeAte && !ate)) {
+      if (!testeAte) return { situacao: 'analise', status: 'analise', ate: null, diasRestantes: null, testeUsado: true };
+      const dias = Math.ceil((testeAte.getTime() - agoraMs) / 86400000);
+      return { situacao: testeAte.getTime() > agoraMs ? 'teste' : 'teste-vencido',
+        status: 'teste', ate: testeAte, testeAte, diasRestantes: dias, testeUsado: true };
+    }
+    if (!ate) return { situacao: 'sem-vencimento', status: status || 'sem-vencimento',
+      ate: null, diasRestantes: null, testeAte, testeUsado: !!perfil.testeUsado || !!testeAte };
     const dias = Math.ceil((ate.getTime() - agoraMs) / 86400000);
-    return { situacao: ate.getTime() > agoraMs ? 'ativa' : 'vencida', ate, diasRestantes: dias };
+    return { situacao: ate.getTime() > agoraMs ? 'pago' : 'vencida',
+      status: ate.getTime() > agoraMs ? 'pago' : 'aguardando-pagamento',
+      ate, testeAte, diasRestantes: dias,
+      pagoEm: dataCampo(perfil, 'pagoEm'),
+      testeUsado: !!perfil.testeUsado || !!testeAte };
+  }
+  function historicoPagamentos(perfil) {
+    const lista = perfil && Array.isArray(perfil.historicoPagamentos)
+      ? perfil.historicoPagamentos : [];
+    return lista.map(item => ({
+      pagoEm: dataCampo(item, 'pagoEm'),
+      ate: dataCampo(item, 'ate'),
+      valor: Number(item && item.valor) || PRECO_MENSALIDADE,
+      dias: Number(item && item.dias) || DIAS_PAGO
+    })).filter(item => item.pagoEm)
+      .sort((a, b) => b.pagoEm.getTime() - a.pagoEm.getTime());
   }
 
   window.LevRotaFirebase = {
     configurado,
     precoMensalidade: PRECO_MENSALIDADE,
     precoTexto: PRECO_TEXTO,
+    diasTeste: DIAS_TESTE,
+    diasPago: DIAS_PAGO,
     assinaturaInfo,
+    historicoPagamentos,
     acessoLiberado(perfil) {
-      return !!perfil && !!perfil.liberado && assinaturaInfo(perfil).situacao !== 'vencida';
+      if (!perfil || !perfil.liberado) return false;
+      const situacao = assinaturaInfo(perfil).situacao;
+      // Só entra: administrador isento, teste dentro dos 3 dias, pago
+      // dentro dos 30 dias (e o perfil antigo sem vencimento, até o
+      // administrador virar pago). Análise, teste vencido e mensalidade
+      // vencida aguardam o administrador/pagamento.
+      return situacao === 'isento' || situacao === 'teste'
+        || situacao === 'pago' || situacao === 'sem-vencimento';
     },
-    async renovarAssinatura(uid, perfilAtual, dias) {
+    // Administrador habilita o período de teste de 3 dias (uma vez só,
+    // a partir da análise). Depois dele, só com pagamento.
+    async habilitarTeste(uid) {
       const { db, fsMod } = await carregar();
-      const info = assinaturaInfo(perfilAtual);
-      // Renovar antes de vencer soma a partir do vencimento atual;
-      // vencida ou sem vencimento soma a partir de hoje.
-      const base = info.situacao === 'ativa' && info.ate ? info.ate.getTime() : Date.now();
-      const ate = new Date(base + (dias || 30) * 86400000);
+      const ate = new Date(Date.now() + DIAS_TESTE * 86400000);
       await fsMod.updateDoc(fsMod.doc(db, 'usuarios', uid), {
         liberado: true,
+        statusPagamento: 'teste',
+        testeUsado: true,
+        testeInicioEm: fsMod.serverTimestamp(),
+        testeAte: ate,
+        assinaturaAtualizadaEm: fsMod.serverTimestamp()
+      });
+      return ate;
+    },
+    // Administrador vira pago ao receber o pagamento: a contagem de
+    // 30 dias começa no dia desta alteração e o pagamento fica no
+    // histórico (dia/mês em que virou pago) para controle.
+    async marcarPago(uid, perfilAtual) {
+      const { db, fsMod } = await carregar();
+      const agora = new Date();
+      const ate = new Date(agora.getTime() + DIAS_PAGO * 86400000);
+      const historico = (perfilAtual && Array.isArray(perfilAtual.historicoPagamentos)
+        ? perfilAtual.historicoPagamentos.slice() : []);
+      historico.push({ pagoEm: agora, ate, valor: PRECO_MENSALIDADE, dias: DIAS_PAGO });
+      await fsMod.updateDoc(fsMod.doc(db, 'usuarios', uid), {
+        liberado: true,
+        statusPagamento: 'pago',
+        pagoEm: fsMod.serverTimestamp(),
         assinaturaAte: ate,
         assinaturaValor: PRECO_MENSALIDADE,
-        assinaturaAtualizadaEm: fsMod.serverTimestamp()
+        assinaturaAtualizadaEm: fsMod.serverTimestamp(),
+        historicoPagamentos: historico.slice(-240)
       });
       return ate;
     },
@@ -162,6 +238,7 @@
       const { db, fsMod } = await carregar();
       await fsMod.updateDoc(fsMod.doc(db, 'usuarios', uid), {
         liberado: true,
+        statusPagamento: data.getTime() > Date.now() ? 'pago' : 'aguardando-pagamento',
         assinaturaAte: data,
         assinaturaValor: PRECO_MENSALIDADE,
         assinaturaAtualizadaEm: fsMod.serverTimestamp()

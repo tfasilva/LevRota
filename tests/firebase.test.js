@@ -57,7 +57,7 @@ teste('regras: ninguém se libera nem vira administrador sozinho', () => {
 teste('tela de login e gerenciador ligados ao Firebase', () => {
   for (const id of ['bloqueioEmail', 'btnAlternarCadastro', 'btnRecuperarSenha', 'btnSairFirebase'])
     assert(html.includes('id="' + id + '"'), id);
-  for (const trecho of ['Aguardando liberação', 'data-firebase-acao="liberar"',
+  for (const trecho of ['Em análise', 'data-firebase-acao="teste"', 'data-firebase-acao="pago"',
     'data-firebase-acao="bloquear"', 'aplicarUsuarioFirebase', 'garantirPerfil'])
     assert(app.includes(trecho), trecho);
   assert(html.indexOf('firebase-config.js') < html.indexOf('js/app.js'));
@@ -67,7 +67,7 @@ teste('tela de login e gerenciador ligados ao Firebase', () => {
 teste('administrador com gestao completa de usuarios', () => {
   for (const id of ['usuariosAdmin','usuariosCards','buscaUsuario','filtroUsuarios','btnAtualizarUsuarios'])
     assert(html.includes('id="' + id + '"'), id);
-  for (const trecho of ['data-filtro-usuario="aguardando"','⏳ Aguardando','🛠️ Administradores',
+  for (const trecho of ['data-filtro-usuario="analise"','⏳ Em análise','🧪 Teste','✅ Pagos','🛠️ Administradores',
     'data-firebase-acao="renomear"','data-firebase-acao="senha"','data-firebase-acao="excluir"',
     'filtroUsuariosFirebase','excluirUsuario'])
     assert((html+app+acesso).includes(trecho), trecho);
@@ -96,40 +96,74 @@ teste('limite de logins simultaneos: padrao 1, administrador muda', () => {
   assert(acesso.includes('snap.data().sessaoId === sessaoId) tx.delete(ref)'));
 });
 
-teste('mensalidade R$ 29,90: liberar/renovar, vencida nao entra, admin isento', () => {
+teste('teste de 3 dias, virar pago 30 dias e historico de pagamentos', () => {
   for (const trecho of ['PRECO_MENSALIDADE = 29.90', "PRECO_TEXTO = 'R$ 29,90'",
-    'assinaturaInfo', 'acessoLiberado', 'renovarAssinatura', 'definirVencimento',
-    'assinaturaAte', 'assinaturaValor', 'assinaturaAtualizadaEm'])
+    'DIAS_TESTE = 3', 'DIAS_PAGO = 30', 'assinaturaInfo', 'acessoLiberado',
+    'habilitarTeste', 'marcarPago', 'historicoPagamentos', 'statusPagamento',
+    'testeAte', 'testeUsado', 'pagoEm', 'assinaturaAte', 'assinaturaValor'])
     assert(acesso.includes(trecho), trecho);
   // Logica pura conferida executando as funcoes extraidas do fonte.
   const ini = acesso.indexOf('const PRECO_MENSALIDADE');
   const fim = acesso.indexOf('window.LevRotaFirebase');
   const fabrica = new Function(acesso.slice(ini, fim) +
-    '; return {assinaturaInfo, PRECO_MENSALIDADE};');
-  const { assinaturaInfo, PRECO_MENSALIDADE } = fabrica();
+    '; return {assinaturaInfo, historicoPagamentos, PRECO_MENSALIDADE};');
+  const { assinaturaInfo, historicoPagamentos, PRECO_MENSALIDADE } = fabrica();
   assert.strictEqual(PRECO_MENSALIDADE, 29.90);
   const agora = Date.UTC(2026, 11, 28);
-  assert.strictEqual(assinaturaInfo({liberado:false}, agora).situacao, 'aguardando');
+  // Cadastro novo: em analise, sem acesso ate o administrador agir.
+  assert.strictEqual(assinaturaInfo({liberado:false}, agora).situacao, 'analise');
   assert.strictEqual(assinaturaInfo({liberado:true, papel:'administrador'}, agora).situacao, 'isento');
+  // Teste dentro dos 3 dias entra; acabou, aguardando pagamento.
+  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'teste',
+    testeUsado:true, testeAte:new Date(agora+2*86400000)}, agora).situacao, 'teste');
+  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'teste',
+    testeUsado:true, testeAte:new Date(agora-86400000)}, agora).situacao, 'teste-vencido');
+  // Pago dentro dos 30 dias entra; venceu, aguardando pagamento.
+  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'pago',
+    assinaturaAte:new Date(agora+10*86400000)}, agora).situacao, 'pago');
+  const vencida = assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'pago',
+    assinaturaAte:new Date(agora-86400000)}, agora);
+  assert.strictEqual(vencida.situacao, 'vencida');
+  assert.strictEqual(vencida.status, 'aguardando-pagamento');
+  // Perfil antigo sem vencimento continua entrando ate virar pago.
   assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista'}, agora).situacao, 'sem-vencimento');
-  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista',
-    assinaturaAte:new Date(agora+10*86400000)}, agora).situacao, 'ativa');
-  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista',
-    assinaturaAte:new Date(agora-86400000)}, agora).situacao, 'vencida');
   // Timestamp do Firestore (toDate) tambem vale.
-  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista',
-    assinaturaAte:{toDate:()=>new Date(agora+86400000)}}, agora).situacao, 'ativa');
-  for (const trecho of ['Mensalidade de R$ 29,90', '💳 Liberar +30 dias',
-    '💳 Renovar +30 dias', '📅 Vencimento', '💳 Mensalidade vencida',
+  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista', statusPagamento:'pago',
+    assinaturaAte:{toDate:()=>new Date(agora+86400000)}}, agora).situacao, 'pago');
+  // Historico: mais recente primeiro, com dia em que virou pago.
+  const hist = historicoPagamentos({historicoPagamentos:[
+    {pagoEm:new Date(agora-60*86400000), ate:new Date(agora-30*86400000), valor:29.9, dias:30},
+    {pagoEm:new Date(agora-30*86400000), ate:new Date(agora), valor:29.9, dias:30}]});
+  assert.strictEqual(hist.length, 2);
+  assert(hist[0].pagoEm.getTime() > hist[1].pagoEm.getTime());
+  // Virar pago conta 30 dias do dia da alteracao e guarda no historico.
+  assert(acesso.includes('agora.getTime() + DIAS_PAGO * 86400000'));
+  assert(acesso.includes('historico.push({ pagoEm: agora, ate'));
+  assert(acesso.includes('Date.now() + DIAS_TESTE * 86400000'));
+  for (const trecho of ['🧪 Habilitar teste de 3 dias', '✅ Virar pago · +30 dias',
+    '📅 Vencimento', '💳 Aguardando pagamento', '🧾 Histórico de pagamentos',
     'Receita mensal', 'data-filtro-usuario="vencidas"', 'textoAssinatura',
-    'LevRotaFirebase.acessoLiberado(perfil)', 'renovarAssinatura(u.uid,u,30)'])
+    'LevRotaFirebase.acessoLiberado(perfil)', 'marcarPago(u.uid,u)',
+    'habilitarTeste(u.uid)', '⏳ Em análise', '🧪 Teste acabou'])
     assert((html+app).includes(trecho), trecho);
   assert(!/sem mensalidade/i.test(html+app), 'nenhum "sem mensalidade" na tela');
-  assert(regras.includes("'assinaturaAte' in request.resource.data"));
-  assert(regras.includes('request.resource.data.assinaturaAte is timestamp'));
-  assert(regras.includes('request.resource.data.assinaturaValor >= 0'));
-  // O proprio usuario so muda nome/partida padrao: nao se renova sozinho.
+  for (const trecho of ["'statusPagamento' in request.resource.data",
+    "'testeAte' in request.resource.data", "'pagoEm' in request.resource.data",
+    "'historicoPagamentos' in request.resource.data",
+    'historicoPagamentos.size() <= 240'])
+    assert(regras.includes(trecho), trecho);
+  // O proprio usuario so muda nome/partida padrao: nao se da teste nem vira pago.
   assert(regras.includes("affectedKeys().hasOnly(['nome', 'partidaPadrao'])"));
+});
+
+teste('analise com WhatsApp do administrador clicavel e dados da pessoa', () => {
+  assert(html.includes('id="linkWhatsAppAdministrador"'));
+  assert(html.includes('(67) 99254-4080'), 'contato visivel na tela de analise');
+  assert(app.includes("WHATSAPP_ADMINISTRADOR='5567992544080'"));
+  assert(app.includes("'https://wa.me/'+WHATSAPP_ADMINISTRADOR+'?text='+encodeURIComponent(mensagem)"));
+  for (const trecho of ['Quero adquirir o LevRota', 'Nome: ', 'E-mail: ', 'Status: ',
+    'atualizarLinkWhatsAppAdministrador'])
+    assert(app.includes(trecho), trecho);
 });
 
 teste('ponte segura: partida padrao do usuario no Firebase', () => {

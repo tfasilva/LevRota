@@ -1,15 +1,19 @@
 rules_version = '2';
 
 // LevRota — perfil de acesso em usuarios/{uid}.
-// Cadastro nasce motorista aguardando liberação; ninguém se libera nem vira
-// administrador sozinho. Só administrador liberado lista e altera
-// papel/liberação. Senha nunca fica no Firestore (é do Authentication).
+// Cadastro nasce motorista em análise; ninguém se libera, se dá teste,
+// vira pago nem vira administrador sozinho. Só administrador liberado
+// lista, habilita o teste de 3 dias, vira pago (30 dias a partir do dia
+// da alteração, com histórico de pagamentos) e altera papel/liberação.
+// Senha nunca fica no Firestore (é do Authentication).
 // Partida padrao do usuario: usuarios/{uid}.partidaPadrao {label,lat,lng}
 // — particularidade de cada um, so o proprio grava a dele (formato e
 // faixa validados); a rota em si continua so no aparelho.
-// Mensalidade R$ 29,90: usuarios/{uid}.assinaturaAte (vencimento),
-// assinaturaValor e assinaturaAtualizadaEm — só o administrador grava
-// (liberar/renovar); o próprio usuário não se renova (só muda o nome).
+// Teste/pagamento: usuarios/{uid}.statusPagamento
+// (analise/teste/pago/aguardando-pagamento), testeUsado, testeInicioEm,
+// testeAte, pagoEm, assinaturaAte, assinaturaValor,
+// assinaturaAtualizadaEm e historicoPagamentos — só o administrador
+// grava; o próprio usuário não se renova (só muda nome/partida).
 // Limite de logins simultâneos: usuarios/{uid}.limiteSessoes (padrão 1,
 // só o administrador muda, ex.: pessoa comprou mais acessos) e um
 // documento por aparelho em sessoes/{uid}__{sessaoId}; passar do limite
@@ -60,6 +64,22 @@ service cloud.firestore {
               && request.resource.data.assinaturaValor <= 1000))
           && (!('assinaturaAtualizadaEm' in request.resource.data)
             || request.resource.data.assinaturaAtualizadaEm is timestamp)
+          && (!('statusPagamento' in request.resource.data)
+            || request.resource.data.statusPagamento in ['analise', 'teste', 'pago', 'aguardando-pagamento'])
+          && (!('testeUsado' in request.resource.data)
+            || request.resource.data.testeUsado is bool)
+          && (!('testeInicioEm' in request.resource.data)
+            || request.resource.data.testeInicioEm == null
+            || request.resource.data.testeInicioEm is timestamp)
+          && (!('testeAte' in request.resource.data)
+            || request.resource.data.testeAte == null
+            || request.resource.data.testeAte is timestamp)
+          && (!('pagoEm' in request.resource.data)
+            || request.resource.data.pagoEm == null
+            || request.resource.data.pagoEm is timestamp)
+          && (!('historicoPagamentos' in request.resource.data)
+            || (request.resource.data.historicoPagamentos is list
+              && request.resource.data.historicoPagamentos.size() <= 240))
           && (!('partidaPadrao' in request.resource.data)
             || request.resource.data.partidaPadrao == null
             || (request.resource.data.partidaPadrao is map
