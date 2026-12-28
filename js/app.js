@@ -789,7 +789,17 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-google').catch(()=>{});
+if('serviceWorker' in navigator){
+ const jaControlado=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(!jaControlado)return;
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-mapa-sem-bug')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-mapa-sem-bug');}catch(e){}
+  location.reload();
+ });
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-sem-bug',{updateViaCache:'none'})
+  .then(reg=>reg.update()).catch(()=>{});
+}
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---

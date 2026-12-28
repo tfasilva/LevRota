@@ -122,5 +122,20 @@ t('mapa modelo anterior + base estilo Google Maps, zoom fluido',()=>{
  assert.ok(html.includes('© CARTO'),'atribuicao da base');
 });
 
+t('mapa sem bug: enquadra paradas, filtro acima legivel e atualizacao sem misturar versao',()=>{
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+ const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
+ const sw=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
+ assert.ok(js.includes('function pontosEnquadramento()'),'enquadramento proprio');
+ assert.ok(js.includes('const pts=pontosEnquadramento();'),'partida longe nao espreme as paradas');
+ assert.ok(!js.includes('agruparPins')&&!css.includes('.mapa-grupo{'),'sem balao de grupo');
+ assert.ok(css.includes('.mapa-legenda{position:static'),'filtro nao flutua sobre o mapa');
+ assert.ok(css.includes('body.escuro .mapa-chip[data-filtro-mapa="todas"].ativa'),'Todas legivel no escuro');
+ assert.ok(!css.includes('invert(90%)'),'sem mapa escuro invertido');
+ assert.ok(sw.includes("cache:'no-store'")&&sw.includes('url.origin!==self.location.origin'),'rede sem cache HTTP');
+ assert.ok(app.includes("updateViaCache:'none'")&&app.includes('controllerchange'),'atualiza e recarrega uma vez');
+});
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);

@@ -77,7 +77,7 @@ footer{text-align:center;color:var(--muted);padding:10px}
 #mapaLinha{pointer-events:none;z-index:10}
 #mapaPins{z-index:20;pointer-events:none}
 .mapa-tile{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none}
-body.escuro .mapa-tile{filter:invert(90%) hue-rotate(180deg) saturate(.65) brightness(.92)}
+body.escuro .mapa-tile{filter:none} /* base clara estilo Google nos dois temas */
 body.escuro .mapa-caixa{background:#16211c}
 .mapa-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;
   width:34px;height:34px;border-radius:50% 50% 50% 4px;rotate:-45deg;
@@ -628,7 +628,7 @@ body.escuro .mapa-chip[data-filtro-mapa="falhou"]{background:#3d1a1a;color:#ff9d
    proxima parada embaixo. Base clara no modelo do Google Maps (CARTO
    Voyager) nos dois temas, controles brancos e linha azul; o manuseio
    fluido (inercia, pinca, camera suave) continua por baixo. */
-.mapa-tile{left:0;top:0;opacity:0;transition:opacity .25s ease}
+.mapa-tile{left:0;top:0;opacity:1}
 .mapa-tile.carregado{opacity:1}
 body.escuro .mapa-tile{filter:none}
 body.escuro .mapa-caixa{background:#e8eaed}
@@ -652,3 +652,11 @@ body.escuro .mapa-atribuicao{background:rgba(255,255,255,.85);color:#5f6368}
 .busca-endereco-item small{color:var(--muted);line-height:1.35}
 .busca-endereco-item:active{border-color:var(--marca)}
 .busca-endereco-estado{margin:0;padding:12px;border:1px dashed var(--borda);border-radius:12px;color:var(--muted)}
+
+/* Mapa sem bug (print 28/12): filtros acima do mapa, nunca flutuando sobre
+   ele, e chip Todas legivel nos dois temas. */
+.mapa-legenda{position:static;z-index:auto;margin:8px 0}
+.mapa-chip[data-filtro-mapa="todas"]{background:#e6f6ec;color:#146c3a;border-color:#a9dcbc}
+.mapa-chip[data-filtro-mapa="todas"].ativa{background:#0b7a55;color:#fff;border-color:transparent}
+body.escuro .mapa-chip[data-filtro-mapa="todas"]{background:#123526;color:#7fe3bb;border-color:#1f5c3d}
+body.escuro .mapa-chip[data-filtro-mapa="todas"].ativa{background:#0b7a55;color:#fff;border-color:transparent}

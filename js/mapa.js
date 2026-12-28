@@ -63,9 +63,15 @@
     (estado?estado.paradas:[]).forEach(p=>{if(temPonto(p))pts.push(p);});
     return pts;
   }
+  function pontosEnquadramento(){
+    // Enquadra as paradas da rota. A partida pode ficar longe (galpao) e
+    // incluir ela espremia todas as paradas num canto, parecendo bug.
+    const paradas=(estado?estado.paradas:[]).filter(temPonto);
+    return paradas.length?paradas:pontosRota();
+  }
   function enquadrar(animar){
     const caixa=$('mapaCaixa');if(!caixa)return;
-    const pts=pontosRota();if(!pts.length)return;
+    const pts=pontosEnquadramento();if(!pts.length)return;
     const r=caixa.getBoundingClientRect();
     // Painel escondido tem tamanho zero: enquadrar assim gravava zoom errado
     // e o mapa abria longe da rota. Só enquadra com a tela de verdade aberta.
