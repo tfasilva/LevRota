@@ -212,8 +212,9 @@
         <button class="ficha-linha" id="fichaLocalizador"><span>🔦 Localizador de pacote</span><strong>›</strong></button>
         <div class="ficha-linha ficha-nav"><span>🧭 Navegar</span>
           <span class="ficha-nav-btns">
-            <a class="btn primario" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${destino}&navigate=yes">Waze</a>
-            <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}">Maps</a>
+            <a class="btn primario" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving${evitarMaps()}">🧭 Maps</a>
+            <a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${destino}&navigate=yes">Waze</a>
+            <button class="btn" id="fichaCompartilhar">🚗 Carro</button>
             <button class="btn" id="mapaCardLista">Lista</button>
           </span></div>
       </div>
@@ -246,6 +247,16 @@
       const v=prompt('Tempo médio em cada parada (minutos):',String(cfg.paradaMin??2));
       if(v==null)return;const n=Math.max(0,Math.min(60,parseInt(v,10)||0));
       estado.cfg.paradaMin=n;atualizar();
+    };
+    $('fichaCompartilhar').onclick=async()=>{
+      const url='https://www.google.com/maps/dir/?api=1&destination='+destino+'&travelmode=driving'+evitarMaps();
+      try{
+        if(navigator.share){await navigator.share({title:'LevRota — parada',text:'🧭 '+(p.enderecoBase||p.address),url});return;}
+        throw new Error('sem-compartilhar');
+      }catch(e){
+        if(e&&e.name==='AbortError')return;
+        try{await navigator.clipboard.writeText(url);}catch(_){window.open(url,'_blank');}
+      }
     };
     $('fichaLocalizador').onclick=()=>document.dispatchEvent(new CustomEvent('levrota:localizar'));
     $('fichaRefinar').onclick=()=>{

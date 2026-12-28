@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-inicio-mapa">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-navegar-maps">
 </head>
 <body class="bloqueado">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -253,6 +253,7 @@
   <h2>🧭 Ações da rota</h2>
   <button id="btnGeocodificar" class="btn grande">🗺️ Localizar endereços sem ponto</button>
   <button id="btnMapsTudo" class="btn grande">🧭 Abrir rota no Maps</button>
+  <button id="btnCompartilharRota" class="btn grande">🚗 Compartilhar rota com o carro</button>
   <button id="btnCompartilhar" class="btn grande">💬 Resumo no WhatsApp</button>
   <p class="aviso-estimativa">Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️ Configurações, no menu ☰). O GPS quem faz é o Waze/Maps, aberto em cada parada.</p>
 </section>
@@ -310,7 +311,7 @@
       <label>Preço do combustível (R$/L)<input id="cfgCombustivel" type="number" min="0" step="0.01"></label>
       <label>Consumo do veículo (km/L)<input id="cfgConsumo" type="number" min="1" step="0.1"></label>
       <label>Navegador padrão
-        <select id="cfgNavegador"><option value="waze">🧭 Waze primeiro</option><option value="maps">🗺️ Google Maps primeiro</option></select></label>
+        <select id="cfgNavegador"><option value="maps">🗺️ Google Maps primeiro</option><option value="waze">🧭 Waze primeiro</option></select></label>
       <label class="check"><input id="cfgEvitarPedagio" type="checkbox"> 🚧 Evitar pedágios (Maps)</label>
       <label class="check"><input id="cfgEvitarBalsa" type="checkbox"> ⛴️ Evitar balsas (Maps)</label>
       <label class="check"><input id="cfgVibrar" type="checkbox"> 📳 Vibrar ao marcar entregue</label>
@@ -331,10 +332,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-inicio-mapa"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-inicio-mapa"></script>
-<script src="js/rota-core.js?v=20261228-levrota-inicio-mapa"></script>
-<script src="js/mapa.js?v=20261228-levrota-inicio-mapa"></script>
-<script src="js/app.js?v=20261228-levrota-inicio-mapa"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-navegar-maps"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-navegar-maps"></script>
+<script src="js/rota-core.js?v=20261228-levrota-navegar-maps"></script>
+<script src="js/mapa.js?v=20261228-levrota-navegar-maps"></script>
+<script src="js/app.js?v=20261228-levrota-navegar-maps"></script>
 </body>
 </html>

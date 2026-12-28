@@ -17,6 +17,9 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   respeitando prioridade (alta → normal → baixa), contando a volta ao ponto de partida quando
   ligada e nunca pior que a ordem atual. Ao otimizar, mostra a economia de km/minutos e as
   voltas à mesma rua antes → depois. Parada sem ponto localizado fica no fim, sinalizada.
+- **Relatório do dia** (Dashboard, CSV e WhatsApp): **dia, quantidade de
+  paradas, km do percurso, duração total, média de tempo** e a **duração de
+  cada parada** em tabela.
 - **Duração real da entrega**: ao clicar em entregue, conta o tempo **da
   entrega do pacote anterior até clicar na entrega do atual** e reflete no
   relatório — card e detalhe no Dashboard, coluna no CSV, resumo no WhatsApp
@@ -35,7 +38,11 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   **Ser a próxima** e **Confirmar entrega** em um toque. Serve para verificar no mapa se alguma parada
   ficou fora do caminho antes de sair. Precisa de internet para desenhar as ruas;
   os pins e a lista funcionam offline.
-- **Navegação**: cada parada abre no Waze ou Google Maps; botão abre a rota no Maps
+- **Navegação**: o ícone **🧭 Navegar** joga direto no **Google Maps**
+  (fluido, um toque), com Waze como alternativa na ficha/lista; **🚗 Enviar
+  p/ carro** e **Compartilhar rota com o carro** mandam o link do Maps pela
+  folha de compartilhamento do celular para o navegador do carro (sem
+  compartilhar, copia o link). Cada parada também abre no Waze ou Google Maps; botão abre a rota no Maps
   (o Maps aceita 10 paradas por vez — abra de novo para as próximas).
 - **Importação do arquivo de rota (Excel/CSV/ODS)**: reconhece as colunas
   `AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City,

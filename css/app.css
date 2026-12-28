@@ -413,3 +413,12 @@ body.escuro .menu-badge{background:#173a2d;color:#7fe3bb}
 .parada{cursor:pointer}
 .parada:active{border-color:var(--marca)}
 .ficha-pre{display:block;color:var(--muted);font-size:.75rem;font-weight:600}
+.relatorio-dia{margin-top:14px;border:1px solid var(--borda);border-radius:16px;padding:14px;background:var(--bg)}
+.relatorio-dia h3{margin:0 0 10px}
+.relatorio-resumo{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.relatorio-resumo span{background:var(--card);border:1px solid var(--borda);border-radius:99px;padding:6px 11px;font-size:.85rem}
+.relatorio-tabela-caixa{overflow-x:auto}
+.relatorio-tabela{width:100%;border-collapse:collapse;font-size:.88rem}
+.relatorio-tabela th,.relatorio-tabela td{padding:8px 6px;border-bottom:1px solid var(--borda);text-align:left;vertical-align:top}
+.relatorio-tabela th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+@media print{.relatorio-dia{border:none}}
