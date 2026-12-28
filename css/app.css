@@ -20,7 +20,9 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--borda);bord
 .grade-form #fEndereco{grid-column:1/-1}
 label{font-size:.85rem;color:var(--muted);display:grid;gap:4px}label.check{display:flex;align-items:center;gap:8px;color:var(--texto)}label.check input{width:auto}
 .btn{border:1px solid var(--borda);background:var(--bg);color:var(--texto);border-radius:12px;padding:11px 14px;font-size:.95rem;font-weight:600;cursor:pointer;text-align:center}
-.btn:active{transform:scale(.98)}.btn.primario{background:linear-gradient(135deg,var(--marca),var(--marca2));color:#fff;border-color:transparent}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.6)}
+.btn:disabled:active{transform:none}.btn.primario{background:linear-gradient(135deg,var(--marca),var(--marca2));color:#fff;border-color:transparent}
 .btn.perigo{color:var(--erro);border-color:var(--erro)}.btn.grande{flex:1;min-width:150px;padding:14px}
 .acoes-rota{display:flex;gap:8px;flex-wrap:wrap}
 details summary{cursor:pointer;font-weight:700;padding:6px 0}

@@ -114,7 +114,11 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   manualmente** / **Nova rota**). Assim que importa, a rota **já nasce
   otimizada**. As **informações de Rota de hoje nascem fechadas** (estado,
   progresso e cards de percurso/quantidade/faltam/tempo) e o **+** expande.
-  Na frente ficam só **🧺 Organização dos Sacos** e **✨ Otimizar rota**,
+  Na frente ficam só **🧺 Organização dos Sacos** e **✨ Otimizar rota**
+  (enquanto houver otimização o botão fica liberado; quando otimizar não
+  acha mais melhoria, ele bloqueia como **✨ Rota já otimizada** e libera
+  sozinho quando algo muda — entregar, adicionar, excluir, reordenar ou
+  trocar a partida),
   o card **▶️ Próxima parada**, o **mapa embutido com a rota formada e
   otimizada**, em **janela mais alta** para os pins não ficarem apertados
   (o botão de **tela cheia fica dentro do card do mapa**; zoom/arrasto

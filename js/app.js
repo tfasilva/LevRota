@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
-function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,viradaPerguntadaEm:null,
+function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
  cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,gpsPadrao:'maps',gpsPadraoEscolhido:false,evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
@@ -330,6 +330,7 @@ function render(){
   const rotuloOrdem=estado.otimizadaEm?'✨ ordem otimizada':'ordem atual — toque em Otimizar';
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
     if(el){el.textContent=rotuloOrdem;el.className='selo '+(estado.otimizadaEm?'ok':'pend');}});
+  atualizarBotaoOtimizar();
   $('barraProgresso').style.width=(r.totalStops?Math.round(r.done/r.totalStops*100):0)+'%';
   // Tela inicial facilitada: o essencial do dia aparece sem abrir o + —
   // quantas faltam, chegada estimada e km que falta, numa linha só.
@@ -778,6 +779,32 @@ $('btnRastrear').onclick=()=>{
   $('btnRastrear').textContent='⏸️ Pausar percurso';
 };
 
+// Botao Otimizar (28/12 19:00): "enquanto tiver otimizacao o botao
+// fica liberado, quando nao tiver mais ele bloqueia". A assinatura
+// guarda o cenario em que otimizar nao achou mais melhoria (pendentes,
+// pontos e partida); qualquer mudanca nesse cenario — entregar, nao
+// entregar, adicionar, excluir, reordenar, trocar a partida — muda a
+// assinatura e o botao libera sozinho, sem ficar travado para sempre.
+function assinaturaOtimizacao(){
+ const pendentes=estado.paradas.filter(p=>p.status==='pendente');
+ const ponto=p=>temPonto(p)?p.lat.toFixed(5)+','+p.lng.toFixed(5):'sem-ponto';
+ return [temPonto(estado.partida)?ponto(estado.partida):'sem-partida',
+  estado.cfg.fator,...pendentes.map(p=>p.id+'@'+ponto(p))].join('|');
+}
+function atualizarBotaoOtimizar(){
+ const botao=$('btnOtimizar');if(!botao)return;
+ const pendentes=estado.paradas.filter(p=>p.status==='pendente');
+ const semOtimizacao=pendentes.length<2
+  ||(!pendentes.some(temPonto)&&!temPonto(estado.partida));
+ const esgotada=!semOtimizacao&&estado.otimizacaoEsgotadaAssinatura
+  &&estado.otimizacaoEsgotadaAssinatura===assinaturaOtimizacao();
+ botao.disabled=!!(semOtimizacao||esgotada);
+ botao.textContent=esgotada?'✨ Rota já otimizada':'✨ Otimizar rota';
+ botao.title=esgotada?'Não há mais otimização para esta rota — muda algo (entregar, adicionar, reordenar) e o botão libera'
+  :semOtimizacao?'Precisa de pelo menos 2 paradas pendentes com ponto para otimizar'
+  :'Otimizar a ordem das paradas pendentes';
+ botao.setAttribute('aria-disabled',String(botao.disabled));
+}
 // Otimiza as pendentes e marca a ordem como otimizada (selo no mapa e
 // na lista, sacos na ordem nova). Retorna as estatísticas ou null.
 function otimizarRota(){
@@ -796,9 +823,15 @@ function otimizarRota(){
   const antes=RotaCore.analisarOrdem(partidaEfetiva,pendentes,resumoOpts);
   const ordenadas=RotaCore.optimize(partidaEfetiva,pendentes,resumoOpts);
   const depois=RotaCore.analisarOrdem(partidaEfetiva,ordenadas,resumoOpts);
+  const ordemMudou=ordenadas.some((p,i)=>pendentes[i]&&p.id!==pendentes[i].id);
+  const melhorou=ordemMudou||antes.km-depois.km>0.01
+    ||depois.revisitasRua<antes.revisitasRua;
   estado.paradas=feitas.concat(ordenadas);
   estado.otimizadaEm=Date.now();
-  return{antes,depois};
+  // Melhorou: botao continua liberado para tentar mais. Nao achou
+  // mais nada: bloqueia neste cenario (assinatura acima).
+  estado.otimizacaoEsgotadaAssinatura=melhorou?null:assinaturaOtimizacao();
+  return{antes,depois,melhorou};
 }
 function textoOtimizacao(stats){
   const economiaKm=stats.antes.km-stats.depois.km;
@@ -823,7 +856,7 @@ $('btnOtimizar').onclick=()=>{
     try{const stats=otimizarRota();render();
       if(stats)toast(textoOtimizacao(stats));
       if(window.MapaRota)requestAnimationFrame(()=>MapaRota.enquadrar());
-    }finally{botao.disabled=false;botao.innerHTML=textoBotao;render();}
+    }finally{botao.innerHTML=textoBotao;render();}
   },30);
 };
 $('btnGeocodificar').onclick=()=>localizarSemPonto();
