@@ -371,17 +371,31 @@ function agruparParadas(paradas){
 // tem mais pacotes que o limite). Não muda a ordem nem as paradas.
 function organizarSacos(paradas,porSaco){
  const limite=Math.max(1,Math.min(500,Math.floor(+porSaco)||10));
- const sacos=[];let atual=null;
+ const sacos=[];let atual=null,pacoteCorrente=0;
  (paradas||[]).forEach((parada,i)=>{
   const pacotes=Math.max(1,+parada.packages||1);
   if(!atual||(atual.pacotes>0&&atual.pacotes+pacotes>limite)){
    atual={numero:sacos.length+1,itens:[],pacotes:0,
-    posicaoInicial:i+1,posicaoFinal:i+1};
+    posicaoInicial:i+1,posicaoFinal:i+1,
+    pacoteInicial:pacoteCorrente+1,pacoteFinal:pacoteCorrente,
+    ordensPacote:[],ordensVariadas:false,semOrdemPacote:0};
    sacos.push(atual);
   }
   atual.itens.push({parada,posicao:i+1,pacotes});
   atual.pacotes+=pacotes;atual.posicaoFinal=i+1;
+  pacoteCorrente+=pacotes;atual.pacoteFinal=pacoteCorrente;
+  // Ordens reais do pacote (Sequence) dentro do saco: como a rota é
+  // otimizada, elas costumam vir variadas (ex.: #48, #3, #91) — a tela
+  // avisa para ninguém separar só pelo número e pôr no saco errado.
+  atual.ordensPacote.push(...ordensPacote(parada));
  });
+ for(const saco of sacos){
+  const ordenadas=[...saco.ordensPacote].sort((a,b)=>a-b);
+  const continua=ordenadas.length===saco.pacotes
+   &&ordenadas.every((n,j)=>n===ordenadas[0]+j);
+  saco.ordensVariadas=saco.ordensPacote.length>0&&!continua;
+  saco.semOrdemPacote=Math.max(0,saco.pacotes-saco.ordensPacote.length);
+ }
  return sacos;
 }
 function normCabecalho(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}

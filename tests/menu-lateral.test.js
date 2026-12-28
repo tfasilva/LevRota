@@ -121,6 +121,13 @@ teste('organizacao dos pacotes: janela, separacao, sacos e sair',()=>{
   assert((html+app).includes(trecho),trecho);
  for(const trecho of ['.organizacao{','.saco-card{','.saco-item{','body.organizacao-aberta{overflow:hidden}'])
   assert(css.includes(trecho),trecho);
+ // Sacos fechados ao abrir, + detalha; cabecalho Saco/Ordem/Paradas e
+ // alerta de ordens variadas para nao por pacote em saco errado.
+ for(const trecho of ['sacosAbertos.clear()','data-saco-alternar','aria-expanded',
+   ' / Ordem ',' | Paradas ','Ordens do pacote variadas neste saco',
+   'não colocar em saco errado','saco-alerta'])
+  assert((app+css).includes(trecho),trecho);
+ assert(app.includes("aberto?'':' hidden'"),'saco nasce fechado');
 });
 
 teste('importacao ja nasce otimizada, mapa e cards na ordem',()=>{

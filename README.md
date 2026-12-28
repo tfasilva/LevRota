@@ -96,7 +96,12 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 - **🧺 Organização dos pacotes**: janela própria com **← Sair** para voltar à
   página inicial. No topo, a seleção da separação (**de 5, 10, 15, 20, 25 ou
   30 em 30 pacotes**, ou outro número de pacotes por saco); abaixo, a
-  quantidade de sacos e, dentro de cada saco, os pacotes **na ordem da rota
+  quantidade de sacos. Cada saco **nasce fechado** com o cabeçalho
+  **🧺 Saco 1 / Ordem 1 a 10 | Paradas 1 a 10** (sucessivamente por saco) e
+  o **+** abre os pacotes dentro dele. Quando as **ordens do pacote
+  (Sequence) vêm variadas** no saco — comum depois de otimizar — o saco
+  avisa com as ordens reais, para conferir ordem e ID e **não colocar
+  pacote em saco errado**. Dentro, os pacotes **na ordem da rota
   otimizada**, cada pacote com seu card (ordem do pacote e ID), com
   **🚚 Carregar/✅ Carregado** por parada e filtro todos/só pendentes. A
   parada não divide entre sacos — pacotes do mesmo endereço ficam juntos,

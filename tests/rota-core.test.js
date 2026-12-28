@@ -174,6 +174,21 @@ t('organizacao em sacos: 10 em 10, parada nao divide, ordem preservada',()=>{
   assert.deepStrictEqual(juntos.map(x=>x.pacotes),[8,5],'mesmo endereco nao divide');
   const grande=R.organizarSacos([{packages:12},{packages:1}],10);
   assert.deepStrictEqual(grande.map(x=>x.pacotes),[12,1],'parada maior que o saco vai sozinha');
+  assert.strictEqual(sacos[0].pacoteInicial,1);
+  assert.strictEqual(sacos[0].pacoteFinal,10,'Saco 1: Ordem 1 a 10');
+  assert.strictEqual(sacos[1].pacoteInicial,11);
+  assert.strictEqual(sacos[sacos.length-1].pacoteFinal,107);
+  const variados=R.organizarSacos([
+   {packages:1,ordemPacote:48},{packages:1,ordemPacote:3},
+   {packages:2,pedidos:[{sequence:91},{sequence:7}]},
+   {packages:1,ordemPacote:12}],10);
+  assert.strictEqual(variados.length,1);
+  assert.deepStrictEqual(variados[0].ordensPacote,[48,3,91,7,12]);
+  assert.strictEqual(variados[0].ordensVariadas,true,'ordem variada avisa');
+  const sequencia=R.organizarSacos(
+   Array.from({length:10},(_,i)=>({packages:1,ordemPacote:i+1})),10);
+  assert.strictEqual(sequencia[0].ordensVariadas,false,'1 a 10 em sequencia nao alerta');
+  assert.strictEqual(sequencia[0].pacoteFinal,10);
   assert.strictEqual(R.organizarSacos([],10).length,0);
   assert.strictEqual(R.organizarSacos([{packages:1}],0)[0].pacotes,1,'limite invalido vira padrao');
 });
