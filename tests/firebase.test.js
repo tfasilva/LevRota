@@ -64,4 +64,14 @@ teste('tela de login e gerenciador ligados ao Firebase', () => {
   assert(html.indexOf('firebase-acesso.js') < html.indexOf('js/app.js'));
 });
 
+teste('administrador com gestao completa de usuarios', () => {
+  for (const id of ['usuariosAdmin','usuariosCards','buscaUsuario','filtroUsuarios','btnAtualizarUsuarios'])
+    assert(html.includes('id="' + id + '"'), id);
+  for (const trecho of ['data-filtro-usuario="aguardando"','⏳ Aguardando','🛠️ Administradores',
+    'data-firebase-acao="renomear"','data-firebase-acao="senha"','data-firebase-acao="excluir"',
+    'filtroUsuariosFirebase','excluirUsuario'])
+    assert((html+app+acesso).includes(trecho), trecho);
+  assert(app.includes('Você não bloqueia, exclui nem muda o próprio papel'));
+});
+
 console.log(`firebase: ${passando}/${total} passando`);

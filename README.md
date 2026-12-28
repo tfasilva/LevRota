@@ -17,13 +17,22 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   respeitando prioridade (alta → normal → baixa), contando a volta ao ponto de partida quando
   ligada e nunca pior que a ordem atual. Ao otimizar, mostra a economia de km/minutos e as
   voltas à mesma rua antes → depois. Parada sem ponto localizado fica no fim, sinalizada.
+- **Duração real da entrega**: ao clicar em entregue, conta o tempo **da
+  entrega do pacote anterior até clicar na entrega do atual** e reflete no
+  relatório — card e detalhe no Dashboard, coluna no CSV, resumo no WhatsApp
+  e na ficha da parada. A **quantidade de pacotes já vem pré-selecionada**
+  da lista importada (mesmo endereço soma os pacotes numa parada só).
 - **Km e tempo**: km total estimado, já percorrido, que falta, tempo que falta e chegada estimada,
   recalculando ao marcar entregue/não entregue. Km real pelo GPS com "Iniciar percurso".
 - **Mostrar no mapa**: mapa da rota inteira (base OpenStreetMap, escuro no tema escuro)
   com pin numerado por parada na ordem, ✓ cinza nas entregues, ✕ vermelha nas não
   entregues, 🏠 na partida, linha ligando a rota, arrastar/pinça para zoom, tela cheia,
-  botão ◎ de GPS, filtro Todas/Pendentes/Entregues/Não entregues e card da parada ao
-  tocar no pin (Waze/Maps/Ver na lista). Serve para verificar no mapa se alguma parada
+  botão ◎ de GPS, filtro Todas/Pendentes/Entregues/Não entregues, selo da
+  **Próxima parada** flutuante e, ao tocar no pin, a **ficha da parada** em folha
+  inferior — endereço grande, bairro/cidade/CEP, chips (ordem/total, situação,
+  janela, ordem do pacote, código), abas Parada/Agenda, duração, tipo
+  Entrega/Coleta, pacotes +/−, localizador, Waze/Maps/Lista e, no rodapé,
+  **Ser a próxima** e **Confirmar entrega** em um toque. Serve para verificar no mapa se alguma parada
   ficou fora do caminho antes de sair. Precisa de internet para desenhar as ruas;
   os pins e a lista funcionam offline.
 - **Navegação**: cada parada abre no Waze ou Google Maps; botão abre a rota no Maps
@@ -66,6 +75,9 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 - **Primeira página objetiva e organizada**: ☰ menu lateral, usuário atual,
   card **Rota de hoje** com estado e progresso, ações grandes **📋 Importar
   lista** (Excel/CSV/ODS ou colar), **＋ Nova rota** e adicionar manualmente,
+  card **▶️ Próxima parada** logo abaixo (endereço, pacotes, km, chegada e
+  **Navegar / Entreguei / Mapa / Não deu** em um toque, sem caçar na lista;
+  tocar em qualquer item da lista de paradas abre o mapa já na ficha dele),
   4 cards essenciais coloridos (paradas, faltam, km que falta, chegada),
   **✨ Otimizar rota**, **🗺️ Mostrar no mapa** e a lista de paradas do dia.
   O resumo completo fica no Dashboard.
@@ -74,7 +86,10 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   Excel/CSV/ODS, nome do arquivo escolhido, colar lista recolhível,
   ferramentas (etiqueta, voz, modelo, localizar) em grade e preenchimento
   manual depois, com rótulo em cada caixa.
-- **Menu lateral (☰, os 3 pauzinhos)**: os demais detalhes ficam dentro dele —
+- **Menu lateral (☰, os 3 pauzinhos)**: páginas agrupadas e limpas — **Rota do
+  dia**, **Relatórios** e **Conta e ajustes** — cada item com descrição curta do
+  que faz e contador ao vivo (faltam, paradas, entregues, partida localizada).
+  Os demais detalhes ficam dentro dele —
   **📊 Dashboard e relatórios** (resumo completo do dia, WhatsApp/CSV/imprimir/
   backup), adicionar/importar paradas, ponto de partida e GPS, mapa, ações da
   rota, gerenciador de usuários, **⚙️ Configurações** (ajustes, histórico e
@@ -87,8 +102,11 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   perfil no Firestore, banco nomeado **`levbase`** (`usuarios/{uid}`; o
   LevRota abre esse banco pelo `databaseId` da configuração — sem o nome, o
   SDK abriria o banco `(default)`, onde as regras não estão). Cadastro novo nasce **aguardando
-  liberação**; só administrador liberado libera, bloqueia (corta de longe) e
-  troca papel no gerenciador. Regras em `firestore.rules`: ninguém se libera
+  liberação**; só administrador liberado tem a **gestão completa** no
+  gerenciador: resumo (usuários/aguardando/liberados/administradores), busca,
+  filtros, aguardando primeiro, liberar, bloquear (corta de longe), trocar
+  papel, corrigir o nome, enviar redefinição de senha e excluir o perfil
+  (sem bloquear/excluir/mudar o próprio papel). Regras em `firestore.rules`: ninguém se libera
   nem vira administrador sozinho, e a senha nunca fica no Firestore. A rota
   continua neste aparelho/offline, separada por conta; no primeiro login, se
   só havia um usuário local, a rota dele acompanha a conta. Bloqueia após

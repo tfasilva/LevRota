@@ -34,6 +34,20 @@ t('mapa fluido: arrastar por transform e abrir enquadrado',()=>{
   assert.ok(js.includes('aplicarTransformacao()'),'arrastar por transform');
   assert.ok(!js.includes("$('mapaTiles').innerHTML"),'tiles nao sao recriados a cada movimento');
   assert.ok(js.includes('tilesCache'),'tiles reaproveitados');});
+t('ficha da parada em folha inferior, limpa e com acoes reais',()=>{
+  const fs=require('fs'),path=require('path');
+  const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const css=fs.readFileSync(path.join(__dirname,'../css/app.css'),'utf8');
+  for(const trecho of ['ficha-end','ficha-chips','data-aba="parada"','data-aba="agenda"',
+    'fichaDuracao','data-tipo="coleta"','fichaMais','fichaMenos','fichaLocalizador',
+    'fichaRefinar','Confirmar entrega','levrota:atualizar','levrota:localizar',
+    'atualizarSeloProxima','selecionar(id)','fecharTelaCheia,'])
+   assert.ok(js.includes(trecho),trecho);
+  assert.ok(html.includes('id="mapaProxima"'),'selo da proxima no mapa');
+  for(const trecho of ['.mapa-proxima{','.ficha-abas{','.ficha-rodape{','.ficha-segmento button.ativa{'])
+   assert.ok(css.includes(trecho),trecho);
+});
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
 
