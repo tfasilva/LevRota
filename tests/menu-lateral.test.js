@@ -197,3 +197,11 @@ teste('partida pesquisavel mostra resultados e fica padrao por usuario',()=>{
  assert(app.includes('if(estado.partidaPadrao)estado.partida={...estado.partidaPadrao}'));
  assert(app.includes('bancoUsuarios.dados[bancoUsuarios.atualId]=estado'));
 });
+
+teste('cards limpos sem duplicar informacao',()=>{
+ for(const trecho of ['parada-chips','acoes-principais','acoes-secundarias',
+   'Navegar · Maps','pacote-card-corpo','Ordem #'])
+  assert((app+css).includes(trecho),trecho);
+ assert(!app.includes('· 📦 ${p.packages'),'meta sem repetir pacotes');
+ assert(!css.includes('.pacote-card dl'),'sem grade antiga do pacote');
+});
