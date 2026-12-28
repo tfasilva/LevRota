@@ -10,16 +10,21 @@ const html = ler('index.html');
 let total = 0, passando = 0;
 function teste(nome, fn) { total++; try { fn(); passando++; console.log('ok -', nome); } catch (e) { console.error('falhou -', nome, e.message); process.exitCode = 1; } }
 
-teste('projeto levrota-bfb21 sem segredo inventado', () => {
+teste('app web registrado: configuração pública completa e consistente', () => {
   assert(config.includes("projectId: 'levrota-bfb21'"));
   assert(config.includes("authDomain: 'levrota-bfb21.firebaseapp.com'"));
-  assert(!/AIza[0-9A-Za-z_-]{10,}/.test(config), 'apiKey real não pode ser inventada');
+  assert(config.includes("storageBucket: 'levrota-bfb21.firebasestorage.app'"));
+  const campo = nome => (config.match(new RegExp(nome + ": '([^']*)'")) || [])[1] || '';
+  assert(/^AIza[0-9A-Za-z_-]{20,}$/.test(campo('apiKey')), 'apiKey pública preenchida');
+  assert(/^\d+$/.test(campo('messagingSenderId')), 'messagingSenderId preenchido');
+  assert(campo('appId').startsWith('1:' + campo('messagingSenderId') + ':web:'),
+    'appId do mesmo projeto/remetente');
   assert(!/private_key|BEGIN PRIVATE/.test(config + acesso));
   assert(JSON.parse(ler('.firebaserc')).projects.default === 'levrota-bfb21');
   assert(JSON.parse(ler('firebase.json')).firestore.rules === 'firestore.rules');
 });
 
-teste('sem apiKey/appId o Firebase fica desligado e o local continua', () => {
+teste('configurado liga o Firebase; guarda mantém o local se faltar campo', () => {
   assert(acesso.includes('cfg.apiKey && cfg.appId && cfg.projectId'));
   assert(app.includes('firebaseAtivo'));
   assert(app.includes('else if(sessaoValida())abrirSessao();else bloquearAgora();'));

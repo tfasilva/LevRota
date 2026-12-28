@@ -1,15 +1,13 @@
-// Configuração pública do app web do Firebase (projeto levrota-bfb21).
-// Ao registrar o app Web no console do Firebase, cole aqui apiKey e appId
-// (e messagingSenderId/storageBucket se aparecerem). Esses identificadores
-// são públicos; a proteção fica nas regras do Firestore. Nunca cole senha,
-// chave privada ou arquivo de conta de serviço neste arquivo.
-// Enquanto apiKey/appId estiverem vazios, o LevRota mantém o controle local
-// neste aparelho e não tenta falar com o Firebase.
+// Configuração pública do app web do Firebase (projeto levrota-bfb21),
+// registrada pelo dono do projeto no console do Firebase em 28/12/2026.
+// Esses identificadores são públicos; a proteção fica nas regras do
+// Firestore e no Authentication. Nunca cole senha, chave privada ou
+// arquivo de conta de serviço neste arquivo.
 window.LEVROTA_FIREBASE_CONFIG = {
-  apiKey: '',
+  apiKey: 'AIzaSyDHHaQ1sBcVwLnaJ0NeOKwImMN8vfs22r0',
   authDomain: 'levrota-bfb21.firebaseapp.com',
   projectId: 'levrota-bfb21',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: ''
+  storageBucket: 'levrota-bfb21.firebasestorage.app',
+  messagingSenderId: '327172087905',
+  appId: '1:327172087905:web:cb3fa701ef828dd1b94a20'
 };
