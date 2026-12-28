@@ -82,3 +82,11 @@ teste('duracao real da entrega anterior ate a atual, no relatorio',()=>{
  const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
  assert(mapa.includes('duracaoMinReal')&&mapa.includes('pré-selecionado da lista'));
 });
+
+teste('navegar joga no Google Maps e compartilha com o carro',()=>{
+ for(const trecho of ['Navegar no Maps','Enviar p/ carro','async function compartilharDestino',
+   'async function compartilharRota','navigator.share','btnCompartilharRota',"navegador:'maps'"])
+  assert((html+app).includes(trecho),trecho);
+ const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
+ assert(mapa.includes('fichaCompartilhar')&&mapa.includes('🧭 Maps'));
+});

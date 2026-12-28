@@ -4,7 +4,7 @@ const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
 function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},paradas:[],percorridoGpsKm:0,
- cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,navegador:'waze',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
+ cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,navegador:'maps',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
  if(typeof RotaCore!=='undefined'&&RotaCore.agruparParadas)m.paradas=RotaCore.agruparParadas(m.paradas);
@@ -102,7 +102,7 @@ function render(){
   $('partidaInfo').textContent=temPonto(estado.partida)?'✅ Partida localizada — a otimização e os km partem daqui.':'⚠️ Sem ponto de partida localizado: toque em 🎯 Meu GPS ou salve o endereço.';
   $('cfgVelocidade').value=estado.cfg.velocidade;$('cfgParada').value=estado.cfg.paradaMin;
   $('cfgFator').value=estado.cfg.fator;$('cfgVoltar').checked=!!estado.cfg.voltar;$('cfgCidade').value=estado.cfg.cidade||'';
-  $('cfgNavegador').value=estado.cfg.navegador||'waze';$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
+  $('cfgNavegador').value=estado.cfg.navegador||'maps';$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
   $('cfgPausa').value=estado.cfg.pausaMin||0;$('cfgPausaApos').value=estado.cfg.pausaApos||0;$('cfgCombustivel').value=estado.cfg.combustivel||'';$('cfgConsumo').value=estado.cfg.consumo||10;
   $('inicioEstado').innerHTML=r.totalStops
     ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · <strong>${r.packages} pacotes</strong> · faltam <strong>${r.pending} paradas (${r.packagesPending} pacotes)</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
@@ -139,6 +139,37 @@ function registrarEntrega(p){
 function textoDuracaoReal(p){
   return p.duracaoMinReal!=null?'⏱️ '+String(p.duracaoMinReal).replace('.',',')+' min desde a entrega anterior':'';
 }
+// Compartilhar o destino (link do Google Maps) com o navegador do carro
+// ou outro aplicativo, pela folha de compartilhamento do celular.
+async function compartilharDestino(p){
+  const url=linksParada(p).maps;
+  const dados={title:'LevRota — próxima parada',text:'🧭 '+(p.enderecoBase||p.address),url};
+  try{
+    if(navigator.share){await navigator.share(dados);return;}
+    throw new Error('sem-compartilhar');
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    try{await navigator.clipboard.writeText(url);toast('🚗 Link do Maps copiado — cole no navegador do carro.');}
+    catch(_){window.open(url,'_blank');}
+  }
+}
+async function compartilharRota(){
+  const pend=estado.paradas.filter(p=>p.status==='pendente');
+  if(!pend.length){toast('Nenhuma parada pendente para compartilhar.');return;}
+  const ponto=p=>temPonto(p)?p.lat+','+p.lng:encodeURIComponent(p.address);
+  const destino=ponto(pend[pend.length-1]);
+  const meio=pend.slice(0,-1).slice(0,9).map(ponto).join('|');
+  const origem=temPonto(estado.partida)?'&origin='+estado.partida.lat+','+estado.partida.lng:'';
+  const url=`https://www.google.com/maps/dir/?api=1${origem}&destination=${destino}${meio?'&waypoints='+meio:''}&travelmode=driving${evitarMaps()}`;
+  try{
+    if(navigator.share){await navigator.share({title:'LevRota — rota do dia',text:'🧭 Rota com '+pend.length+' parada(s) pendente(s)',url});return;}
+    throw new Error('sem-compartilhar');
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    try{await navigator.clipboard.writeText(url);toast('🚗 Link da rota copiado — cole no navegador do carro.');}
+    catch(_){window.open(url,'_blank');}
+  }
+}
 function renderProxima(r){
   const caixa=$('proximaParada');if(!caixa)return;
   const i=estado.paradas.findIndex(p=>p.status==='pendente');
@@ -149,9 +180,7 @@ function renderProxima(r){
     return;
   }
   const p=estado.paradas[i],links=linksParada(p);
-  const navegar=estado.cfg.navegador==='maps'
-    ?`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.maps}">🧭 Navegar</a>`
-    :`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.waze}">🧭 Navegar</a>`;
+  const navegar=`<a class="btn primario proxima-nav" target="_blank" rel="noopener" href="${links.maps}">🧭 Navegar no Maps</a>`;
   const anterior=i>0?estado.paradas[i-1]:(temPonto(estado.partida)?estado.partida:null);
   const km=(anterior&&temPonto(anterior)&&temPonto(p))?RotaCore.haversineKm(anterior,p)*estado.cfg.fator:null;
   const eta=km!=null?new Date(Date.now()+km/estado.cfg.velocidade*3600000):null;
@@ -172,12 +201,14 @@ function renderProxima(r){
    <div class="proxima-acoes">${navegar}
      <button class="btn feito proxima-ok" data-proxima="entregue" data-id="${p.id}">✅ Entreguei</button>
      <button class="btn" data-proxima="mapa" data-id="${p.id}">🗺️ Mapa</button>
+     <button class="btn" data-proxima="compartilhar" data-id="${p.id}">🚗 Enviar p/ carro</button>
      <button class="btn" data-proxima="falhou" data-id="${p.id}">✕ Não deu</button>
    </div>`;
 }
 $('proximaParada').addEventListener('click',e=>{
   const btn=e.target.closest('[data-proxima]');if(!btn)return;
   const p=estado.paradas.find(x=>x.id===btn.dataset.id);if(!p)return;
+  if(btn.dataset.proxima==='compartilhar'){compartilharDestino(p);return;}
   if(btn.dataset.proxima==='mapa'){
     if(window.MapaRota){MapaRota.abrirTelaCheia();MapaRota.selecionar(p.id);}
     return;
@@ -373,6 +404,7 @@ $('btnOtimizar').onclick=()=>{
   },30);
 };
 $('btnGeocodificar').onclick=()=>localizarSemPonto();
+$('btnCompartilharRota').onclick=compartilharRota;
 $('btnMapsTudo').onclick=()=>{
   const pend=estado.paradas.filter(p=>p.status==='pendente');
   if(!pend.length){toast('Nenhuma parada pendente.');return;}
@@ -483,7 +515,7 @@ $('btnNovoDia').onclick=()=>{
 let promptInstalar=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptInstalar=e;$('btnInstalar').classList.remove('oculto');});
 $('btnInstalar').onclick=async()=>{if(promptInstalar){promptInstalar.prompt();await promptInstalar.userChoice;promptInstalar=null;$('btnInstalar').classList.add('oculto');}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-inicio-mapa').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=20261228-levrota-navegar-maps').catch(()=>{});
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
