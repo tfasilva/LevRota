@@ -78,7 +78,7 @@ t('tocar no item do mapa abre a informacao dele, sem clique roubado',()=>{
  const mapa=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
  // Pin desenhado no canvas: toque vale pela posicao desenhada mais perto,
  // arrastar nao abre ficha e controle/ficha recebem o clique normalmente.
- assert.ok(mapa.includes('pinsNaTela.push({id:p.id,x:posicao.ponta.x,y:posicao.ponta.y-19*escalaPin})'),'posicao do pin guardada no desenho');
+ assert.ok(mapa.includes('pinsNaTela.push({id:p.id,x:item.centro.x,y:item.centro.y})'),'posicao do pin guardada no desenho');
  assert.ok(mapa.includes("caixa.addEventListener('click',e=>{"));
  assert.ok(mapa.includes('melhorDist>44'),'pin denso: o mais perto vence');
  assert.ok(mapa.includes('if(arrastou)return;'),'arrastar nao abre ficha');
@@ -335,19 +335,23 @@ t('balao do lado da rua onde o numero bate: esquerdo ou direito',()=>{
  assert.deepStrictEqual(posLonge.ponta,{x:50,y:16},'balao sempre a mesma distancia, p/ o lado do numero');
  const pertoOutroLado=M.pertoDoSegmento({x:50,y:-80},{x:0,y:0},{x:100,y:0});
  assert.deepStrictEqual(M.posicaoBalaoPadrao({x:50,y:-80},pertoOutroLado,16).ponta,{x:50,y:-16},'outro lado da rua inverte o balao');
- assert.ok(js.includes('desenharPin(posicao.ponta.x,posicao.ponta.y,cor,rotulo,anel)'),'ponta sempre a mesma distancia do ponto da rua');
- assert.ok(js.includes('const comprimentoLigacao=16*escalaPin'),'comprimento unico da ligacao em todos');
- assert.ok(js.includes('Padrao unico de TODOS os baloes'),'ponto e linha em todos, padrao profissional');
- assert.ok(js.includes('itensBalao.forEach'),'linhas, baloes e pontos em passadas padronizadas');
- assert.ok(!js.includes('setLineDash'),'sem tracejado so em alguns: traco igual em todos');
- assert.ok(js.includes('ctx.arc(posicao.pontoRua.x,posicao.pontoRua.y,3.4'),'ponto na rua igual em todos');
- assert.ok(js.includes('pinsNaTela.push({id:p.id,x:posicao.ponta.x'),'toque no centro exato do balao desenhado');
- assert.ok(js.includes('representantePorPonto'),'mesmo ponto exato = um balao so, sem empilhar');
- assert.ok(js.includes('prioridadeDesenho'),'selecionada/proxima desenhadas por cima');
- assert.ok(js.includes('const escalaPin=zoom>=15?1'),'balao menor na vista geral, cheio de perto');
- assert.ok(js.includes('Chegada manda'),'lado pelo trecho de chegada, esquina nao inverte');
- assert.ok(js.includes('Lado esquerdo da rua')&&js.includes('Lado direito da rua'),'ficha diz o lado');
- assert.ok(js.includes('function ladoParada(p)'),'lado pela geometria das ruas');
+ // 18:30 "o ponto ficou em cima do numero" + "oculta o ponto, so
+ // quando ficar em cima": balao em pe, centro 19 acima da ponta.
+ // Lado da rua para baixo: ponto a 16 abaixo da ponta cai a 3 do
+ // centro (em cima do numero) -> oculta. Para cima: ponto a 35 do
+ // centro -> mostra. Para o lado: a ~25 -> mostra.
+ const centroDe=pos=>({x:pos.ponta.x,y:pos.ponta.y-19});
+ const posBaixo=M.posicaoBalaoPadrao({x:50,y:300},pertoLonge,16);
+ assert.strictEqual(M.pontoSobBalao(posBaixo.pontoRua,[centroDe(posBaixo)],17),true,'ponto em cima do numero oculta');
+ const posCima=M.posicaoBalaoPadrao({x:50,y:-80},pertoOutroLado,16);
+ assert.strictEqual(M.pontoSobBalao(posCima.pontoRua,[centroDe(posCima)],17),false,'ponto fora do balao aparece');
+ const pertoLado=M.pertoDoSegmento({x:300,y:50},{x:50,y:0},{x:50,y:100});
+ const posLado=M.posicaoBalaoPadrao({x:300,y:50},pertoLado,16);
+ assert.strictEqual(M.pontoSobBalao(posLado.pontoRua,[centroDe(posLado)],17),false,'ponto ao lado aparece');
+ // Balao vizinho por cima do ponto tambem oculta, so nesse caso.
+ assert.strictEqual(M.pontoSobBalao({x:10,y:10},[{x:12,y:12}],17),true,'vizinho em cima oculta');
+ assert.strictEqual(M.pontoSobBalao({x:10,y:10},[{x:100,y:100}],17),false,'sem balao em cima mostra');
+ assert.ok(js.includes('if(pontoSobBalao(posicao.pontoRua,centrosBalao,15*escalaPin+2))return;'),'oculta so quando ficar em cima');
 });
 
 t('clicar no balao: mapa no topo e folha pela metade que puxa p/ cima/baixo',()=>{

@@ -868,11 +868,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-pago-prazo')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-pago-prazo');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-ponto-saco-lote')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-ponto-saco-lote');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-pago-prazo',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-ponto-saco-lote',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1178,10 +1178,17 @@ function renderOrganizacao(){
    :saco.ordensPacote.length
     ?`<p class="saco-ordens-ok">✅ Ordens do pacote em sequência: ${ordens}.</p>`
     :`<p class="saco-alerta" role="alert">⚠️ <strong>Sem ordem do pacote na lista</strong> — confira pelo ID/endereço para não colocar em saco errado.</p>`;
-  return `<article class="saco-card${aberto?' aberto':''}">
+  // Carregado EM LOTE por saco (18:32): Saco 1 tem o botao dele,
+  // Saco 2 o dele, e assim sucessivamente — um toque marca todas as
+  // paradas pendentes do saco; tocando de novo, desmarca o lote.
+  const pendentesSaco=saco.itens.map(item=>item.parada).filter(x=>x.status==='pendente');
+  const carregadasSaco=pendentesSaco.filter(x=>x.carregado).length;
+  const sacoCarregado=pendentesSaco.length>0&&carregadasSaco===pendentesSaco.length;
+  return `<article class="saco-card${aberto?' aberto':''}${sacoCarregado?' carregado':''}">
    <header class="saco-cab"><span class="saco-titulo"><span class="saco-num">🧺 Saco ${saco.numero} / Ordem ${faixa(saco.pacoteInicial,saco.pacoteFinal)} | Paradas ${faixa(saco.posicaoInicial,saco.posicaoFinal)}</span>
-    <span class="saco-meta">${saco.pacotes} pacote(s)${filtroOrganizacao==='pendente'?' · '+pacotesVisiveis+' pendente(s) neste filtro':''}</span></span>
-    <button class="btn saco-alternar" data-saco-alternar="${saco.numero}" aria-expanded="${aberto}" aria-label="${aberto?'Fechar':'Abrir'} pacotes do Saco ${saco.numero}">${aberto?'−':'+'}</button></header>
+    <span class="saco-meta">${saco.pacotes} pacote(s)${pendentesSaco.length?' · ✅ '+carregadasSaco+'/'+pendentesSaco.length+' paradas carregadas':''}${filtroOrganizacao==='pendente'?' · '+pacotesVisiveis+' pendente(s) neste filtro':''}</span></span>
+    <span class="saco-acoes">${pendentesSaco.length?`<button class="btn saco-lote${sacoCarregado?' feito':''}" data-saco-lote="${saco.numero}" aria-pressed="${sacoCarregado}">${sacoCarregado?'✅ Carregado':'🚚 Carregar saco'}</button>`:''}
+    <button class="btn saco-alternar" data-saco-alternar="${saco.numero}" aria-expanded="${aberto}" aria-label="${aberto?'Fechar':'Abrir'} pacotes do Saco ${saco.numero}">${aberto?'−':'+'}</button></span></header>
    ${avisoOrdens}
    <ol class="saco-itens"${aberto?'':' hidden'}>${itens.map(item=>{
      const x=item.parada;
@@ -1230,6 +1237,15 @@ $('listaSacos').addEventListener('click',e=>{
  if(alternar){const n=+alternar.dataset.sacoAlternar;
   if(sacosAbertos.has(n))sacosAbertos.delete(n);else sacosAbertos.add(n);
   renderOrganizacao();return;}
+ const lote=e.target.closest('[data-saco-lote]');
+ if(lote){const n=+lote.dataset.sacoLote;
+  const saco=RotaCore.organizarSacos(estado.paradas,estado.paradasPorSaco||10)
+   .find(s=>s.numero===n);if(!saco)return;
+  const pendentes=saco.itens.map(item=>item.parada).filter(x=>x.status==='pendente');
+  const alvo=!pendentes.every(x=>x.carregado);
+  pendentes.forEach(x=>{x.carregado=alvo;});
+  render();toast(alvo?'🧺 Saco '+n+' carregado em lote: '+pendentes.length+' parada(s).'
+   :'🧺 Saco '+n+' desmarcado em lote.');return;}
  const btn=e.target.closest('[data-saco-carregado]');if(!btn)return;
  const parada=estado.paradas.find(x=>x.id===btn.dataset.sacoCarregado);if(!parada)return;
  parada.carregado=!parada.carregado;render();});

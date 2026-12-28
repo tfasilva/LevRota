@@ -132,6 +132,12 @@ teste('organizacao dos pacotes: janela, separacao, sacos e sair',()=>{
    'não colocar em saco errado','saco-alerta'])
   assert((app+css).includes(trecho),trecho);
  assert(app.includes("aberto?'':' hidden'"),'saco nasce fechado');
+ // 18:32 carregado EM LOTE por saco: Saco 1 tem o botao dele, e assim
+ // sucessivamente; um toque marca o saco inteiro, outro desmarca.
+ for(const trecho of ['data-saco-lote','🚚 Carregar saco','✅ Carregado',
+   'carregado em lote','paradas carregadas','saco-acoes','saco-lote'])
+  assert((html+app+css).includes(trecho),trecho);
+ assert(app.includes('pendentes.forEach(x=>{x.carregado=alvo;})'),'lote marca todas as pendentes do saco');
 });
 
 teste('importacao ja nasce otimizada, mapa e cards na ordem',()=>{
