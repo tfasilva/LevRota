@@ -307,3 +307,22 @@ teste('reanalise videos: lista com resumo/finalizar e rotas salvas com acoes (19
  for(const t of ['.lista-resumo{','#listaParadas .parada::before{','.rota-salva{'])
   assert(css.includes(t),t);
 });
+
+teste('videos restantes: pesquisar e adicionar, planejamento, nova rota, tema sistema e unidade (19:23)',()=>{
+ for(const t of ['id="planejamentoTitulo"','id="btnEditarPlanejamento"','id="partidaLinhaTempo"',
+   'Pesquisar e adicionar','id="btnBuscaVoz"','id="btnAdicionarBusca"',
+   'id="novaRotaDialogo"','id="novaRotaNome"','id="novaRotaTempo"',
+   'id="cfgTema"','Sistema (acompanha o aparelho)','id="cfgUnidadeDistancia"',
+   'id="btnExcluirContaSolicitar"','Central de ajuda no WhatsApp','Termos e privacidade'])
+  assert(html.includes(t),t);
+ for(const t of ["nomeRota:''","tema:'sistema'","unidadeDistancia:'km'",
+   'function temaEscuroAtivo()',"prefers-color-scheme: dark",
+   "$('btnAdicionarBusca').onclick","ouvirEndereco('busca',render)",
+   "$('btnConfirmarNovaRota').onclick",'estado.nomeRota=nome',
+   "$('cfgTema').onchange","$('cfgUnidadeDistancia').onchange",
+   'function fmtDist(km)','duracaoMin:null','agrupadas por mes'])
+  assert(app.includes(t),t);
+ assert(!app.includes('RotaCore.fmtKm(r.totalKm)'),'distancias pela unidade escolhida');
+ for(const t of ['.planejamento-cab{','.partida-linha-tempo{','.busca-linha{','.ajustes-grupo{'])
+  assert(css.includes(t),t);
+});

@@ -35,7 +35,13 @@ t('importa lista com nome; endereço; telefone; pacotes',()=>{
 t('coordena de link do Maps',()=>{
   assert.deepStrictEqual(R.parseCoords('https://maps/@-20.4428,-54.6464,17z'),{lat:-20.4428,lng:-54.6464});});
 t('formatos km e tempo',()=>{
-  assert.strictEqual(R.fmtKm(0.45),'450 m');assert.strictEqual(R.fmtMin(75),'1h15');});
+  assert.strictEqual(R.fmtKm(0.45),'450 m');assert.strictEqual(R.fmtMin(75),'1h15');
+  assert.strictEqual(R.fmtKm(1.609344,'milhas'),'1,00 mi');
+  assert.strictEqual(R.fmtKm(17,'milhas'),'10,6 mi');
+  assert.strictEqual(R.fmtKm(2),'2,00 km');
+  const r=R.summarize(null,[{lat:-20.44,lng:-54.64,status:'pendente',packages:1,duracaoMin:10},
+    {lat:-20.45,lng:-54.65,status:'pendente',packages:1}],{stopMinutes:2},0);
+  assert.ok(r.remainMin>=16&&r.remainMin<17,'duracao individual entra na chegada: '+r.remainMin);});
 
 t('grupo pequeno: ordem exata igual à força bruta (com e sem volta)',()=>{
   let seed=42;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};

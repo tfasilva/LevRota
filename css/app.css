@@ -752,3 +752,22 @@ body.escuro .whatsapp-administrador{background:#1faa59;border-color:#1faa59;colo
 body.escuro .ficha-excluir span{color:#ff8a80}
 a.ficha-linha{text-decoration:none;color:inherit}
 .ficha-pacotes button:disabled{opacity:.35}
+
+/* --- Restantes dos videos (28/12 19:23): planejamento, pesquisar e
+   adicionar, nova rota nomeada e ajustes por grupo --- */
+.planejamento-cab{display:flex;align-items:center;gap:10px;margin:10px 0 8px}
+.planejamento-cab>div{flex:1;min-width:0;display:grid;gap:1px}
+.planejamento-cab strong{font-size:1.25rem;line-height:1.15}
+.planejamento-cab small{color:var(--muted);font-weight:700}
+.partida-linha-tempo{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+ border:1px solid var(--borda);border-radius:14px;background:var(--card);color:var(--texto);
+ padding:10px 12px;margin:0 0 10px;cursor:pointer;font:inherit}
+.partida-linha-tempo span{flex:1;min-width:0;display:grid;gap:1px}
+.partida-linha-tempo small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.busca-linha{display:flex;gap:8px}
+.busca-linha input{flex:1;min-width:0}
+#btnAdicionarBusca{margin-top:8px}
+.ajustes-grupo{grid-column:1/-1;margin:14px 0 0;font-size:.78rem;font-weight:900;
+ letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.virada-dia-card .campo-rotulo{display:grid;gap:6px;font-weight:800}
+.virada-dia-card input{width:100%}

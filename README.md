@@ -238,8 +238,17 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
    dele em `usuarios`, trocar `papel`
    para `administrador` e `liberado` para `true`. Daí em diante ele libera e
    bloqueia pelo próprio LevRota.
-- **Dia a dia**: busca/filtro, subir/descer manual, resumo no WhatsApp, exportar CSV,
-  imprimir, backup/restaurar, histórico dos dias encerrados, tema claro/escuro.
+- **Dia a dia**: **pesquisar e adicionar** (digitando ou por voz; não achou na
+  rota, o texto vira parada nova localizada com conferência), cabeçalho do
+  planejamento com nome da rota/dia da semana, paradas, distância, **Editar
+  planejamento** e a **Partida** na linha do tempo, subir/descer manual,
+  resumo no WhatsApp, exportar CSV, imprimir, backup/restaurar, histórico
+  dos dias encerrados.
+- **Nova rota** com nome opcional e tempo nas paradas; **tema Sistema**
+  (acompanha o aparelho), claro ou escuro; **unidade de distância** em
+  quilômetros ou milhas; **camadas do mapa** ruas/satélite; aba **Agenda**
+  da ficha editável (janela, prioridade, quem recebe, observação); conta e
+  ajuda nas Configurações (sair/bloquear, WhatsApp, solicitar exclusão).
 
 ## Como usar no celular
 

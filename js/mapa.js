@@ -381,8 +381,21 @@
     const ctx=canvas.getContext('2d');
     // Origem nas coordenadas da caixa: pontoTela/pins nao mudam.
     ctx.setTransform(dpr,0,0,dpr,margem*dpr,margem*dpr);
-    ctx.fillStyle='#e8eaed';
+    const sateliteAtivo=!!(estado&&estado.cfg&&estado.cfg.mapaSatelite);
+    ctx.fillStyle=sateliteAtivo?'#202124':'#e8eaed';
     ctx.fillRect(-margem,-margem,r.width+2*margem,r.height+2*margem);
+    const atribuicao=document.querySelector('.mapa-atribuicao');
+    if(atribuicao){
+      const textoAtrib=sateliteAtivo?'Imagens © Esri · Rotas OSRM':'© OpenStreetMap · Rotas OSRM';
+      if(atribuicao.textContent!==textoAtrib){
+        atribuicao.textContent=textoAtrib;
+        atribuicao.href=sateliteAtivo
+          ?'https://www.esri.com/en-us/legal/terms/data-attributions'
+          :'https://www.openstreetmap.org/copyright';}}
+    const btnCamadas=$('btnMapaCamadas');
+    if(btnCamadas){btnCamadas.setAttribute('aria-pressed',String(sateliteAtivo));
+      btnCamadas.textContent=sateliteAtivo?'🗺️':'🛰️';
+      btnCamadas.title=sateliteAtivo?'Camadas: voltar para ruas':'Camadas: ver satélite';}
     const c=projetar(centro.lat,centro.lng,zoom);
     const x0=c.x-r.width/2,y0=c.y-r.height/2;
     // --- blocos das ruas (OpenStreetMap, sem chave) ---
@@ -393,8 +406,11 @@
     const tx0=Math.floor((x0-margem)/tamTile),tx1=Math.floor((x0+r.width+margem)/tamTile);
     const ty0=Math.floor((y0-margem)/tamTile),ty1=Math.floor((y0+r.height+margem)/tamTile);
     const maxTile=Math.pow(2,zoomTile);
+    // Camadas (video): ruas OpenStreetMap ou satelite Esri, sem chave;
+    // cache separado por camada e atribuicao trocando junto.
+    const satelite=!!(estado&&estado.cfg&&estado.cfg.mapaSatelite);
     const pedirBloco=(z,bx,by)=>{
-      const chave=z+'/'+bx+'/'+by;
+      const chave=(satelite?'sat/':'rua/')+z+'/'+bx+'/'+by;
       let img=tilesCache.get(chave);
       if(!img){
         img=new Image();img.alt='';img.decoding='async';
@@ -402,7 +418,9 @@
         img.onerror=()=>{tilesCache.delete(chave);
           const n=(falhasTile.get(chave)||0)+1;falhasTile.set(chave,n);
           if(n<=3)setTimeout(desenhar,700*n);};
-        img.src='https://tile.openstreetmap.org/'+z+'/'+bx+'/'+by+'.png';
+        img.src=satelite
+          ?'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+by+'/'+bx
+          :'https://tile.openstreetmap.org/'+z+'/'+bx+'/'+by+'.png';
         tilesCache.set(chave,img);
       }else{tilesCache.delete(chave);tilesCache.set(chave,img);} // LRU
       return img;
@@ -615,7 +633,7 @@
       card.classList.remove('fechando');}},300);
     desenhar();
   }
-  function mostrarCard(p){
+  function mostrarCard(p,abaInicial){
     const card=$('mapaCard'),seloProxima=$('mapaProxima');
     if(!p){fecharFicha();return;}
     const mesmaFicha=fichaAbertaId===p.id&&!card.classList.contains('oculto');
@@ -674,11 +692,11 @@
           title="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9.5 15.5 5 5M14.5 15.5l-5 5"/></svg></button>
       </div>
       <div class="ficha-abas" role="tablist">
-        <button class="ficha-aba ativa" data-aba="parada" role="tab">📍 Parada</button>
-        <button class="ficha-aba" data-aba="agenda" role="tab">🗓️ Agenda</button>
+        <button class="ficha-aba${abaInicial==='agenda'?'':' ativa'}" data-aba="parada" role="tab">📍 Parada</button>
+        <button class="ficha-aba${abaInicial==='agenda'?' ativa':''}" data-aba="agenda" role="tab">🗓️ Agenda</button>
       </div>
-      <div class="ficha-painel" data-painel="parada">
-        <button class="ficha-linha" id="fichaDuracao"><span>⏳ Duração</span><strong>${cfg.paradaMin??2} min ›</strong></button>
+      <div class="ficha-painel${abaInicial==='agenda'?' oculto':''}" data-painel="parada">
+        <button class="ficha-linha" id="fichaDuracao"><span>⏳ Duração</span><strong>${p.duracaoMin!=null?p.duracaoMin:(cfg.paradaMin??2)} min${p.duracaoMin==null?' (padrão)':''} ›</strong></button>
         <div class="ficha-linha"><span>🚚 Tipo</span>
           <span class="ficha-segmento">
             <button data-tipo="entrega" class="${p.tipo!=='coleta'?'ativa':''}">Entrega</button>
@@ -710,12 +728,12 @@
             <button class="btn" id="mapaCardLista">Lista</button>
           </span></div>
       </div>
-      <div class="ficha-painel oculto" data-painel="agenda">
-        <div class="ficha-linha"><span>🕐 Janela</span><strong>${esc(p.window||'Sem horário marcado')}</strong></div>
-        <div class="ficha-linha"><span>🎯 Prioridade</span><strong>${['🔴 Alta','🟡 Normal','🟢 Baixa'][p.priority??1]}</strong></div>
-        ${p.name?`<div class="ficha-linha"><span>👤 Quem recebe</span><strong>${esc(p.name)}</strong></div>`:''}
+      <div class="ficha-painel${abaInicial==='agenda'?'':' oculto'}" data-painel="agenda">
+        <button class="ficha-linha" id="fichaJanela"><span>🕐 Janela</span><strong>${esc(p.window||'Sem horário marcado')} ›</strong></button>
+        <button class="ficha-linha" id="fichaPrioridade"><span>🎯 Prioridade</span><strong>${['🔴 Alta','🟡 Normal','🟢 Baixa'][p.priority??1]} ›</strong></button>
+        <button class="ficha-linha" id="fichaQuemRecebe"><span>👤 Quem recebe</span><strong>${esc(p.name||'Não informado')} ›</strong></button>
         ${p.paradaOriginal?`<div class="ficha-linha"><span>📍 Stop original</span><strong>${esc(p.paradaOriginal)}</strong></div>`:''}
-        ${p.note?`<div class="ficha-linha"><span>📝 Observação</span><strong>${esc(p.note)}</strong></div>`:''}
+        <button class="ficha-linha" id="fichaObservacao"><span>📝 Observação</span><strong>${esc(p.note||'Sem observação')} ›</strong></button>
         ${p.duracaoMinReal!=null?`<div class="ficha-linha"><span>⏱️ Duração real</span><strong>${String(p.duracaoMinReal).replace('.',',')} min desde a entrega anterior</strong></div>`:''}
         ${p.doneAt?`<div class="ficha-linha"><span>🕐 Registro</span><strong>${esc(p.doneAt)}${p.recebedor?' · '+esc(p.recebedor):''}${p.motivoFalha?' · '+esc(p.motivoFalha):''}</strong></div>`:''}
       </div>
@@ -739,10 +757,24 @@
     $('fichaMais').onclick=()=>{p.packages=(p.packages||1)+1;atualizar();};
     $('fichaMenos').onclick=()=>{p.packages=Math.max(1,(p.packages||1)-1);atualizar();};
     $('fichaDuracao').onclick=()=>{
-      const v=prompt('Tempo médio em cada parada (minutos):',String(cfg.paradaMin??2));
-      if(v==null)return;const n=Math.max(0,Math.min(60,parseInt(v,10)||0));
-      estado.cfg.paradaMin=n;atualizar();
+      const v=prompt('Tempo nesta parada (minutos). Vazio volta ao padrão de '+(cfg.paradaMin??2)+' min:',
+        p.duracaoMin!=null?String(p.duracaoMin):'');
+      if(v==null)return;
+      p.duracaoMin=v.trim()===''?null:Math.max(0,Math.min(60,parseInt(v,10)||0));
+      atualizar();
     };
+    // Agenda editavel na propria ficha: janela, prioridade, quem
+    // recebe e observacao sem sair do mapa (video: aba Agenda).
+    const editarTexto=(id,rotulo,campo)=>{
+      const el=$(id);if(!el)return;
+      el.onclick=()=>{const v=prompt(rotulo,p[campo]||'');
+        if(v==null)return;p[campo]=v.trim();avisarApp();mostrarCard(p,'agenda');};};
+    editarTexto('fichaJanela','Janela de horário (ex.: até 12:00 ou 09:00–11:00; vazio limpa):','window');
+    editarTexto('fichaQuemRecebe','Quem recebe nesta parada:','name');
+    editarTexto('fichaObservacao','Observação da parada (ex.: portaria, fundos):','note');
+    const btnPrioridade=$('fichaPrioridade');
+    if(btnPrioridade)btnPrioridade.onclick=()=>{
+      p.priority=((p.priority??1)+1)%3;avisarApp();mostrarCard(p,'agenda');};
     $('fichaLocalizador').onclick=()=>document.dispatchEvent(new CustomEvent('levrota:localizar'));
     $('fichaAlterarEndereco').onclick=()=>document.dispatchEvent(new CustomEvent(
       'levrota:alterar-endereco',{detail:{id:p.id}}));
@@ -1091,6 +1123,12 @@
     $('btnMapaZoomMais').onclick=()=>animarZoom(1);
     $('btnMapaZoomMenos').onclick=()=>animarZoom(-1);
     $('btnMapaEnquadrar').onclick=()=>enquadrar(true);
+    const btnCamadas=$('btnMapaCamadas');
+    if(btnCamadas)btnCamadas.onclick=()=>{
+      if(!estado)return;
+      estado.cfg=estado.cfg||{};
+      estado.cfg.mapaSatelite=!estado.cfg.mapaSatelite;
+      avisarApp();desenhar();};
     $('btnMapaTelaCheia').onclick=abrirTelaCheia;
     $('btnMapaVoltar').onclick=fecharTelaCheia;
     $('btnMapaInfo').onclick=()=>{const ajuda=$('mapaAjuda');ajuda.classList.toggle('oculto');$('btnMapaInfo').setAttribute('aria-expanded',String(!ajuda.classList.contains('oculto')));};

@@ -3,8 +3,8 @@ const $=id=>document.getElementById(id);
 const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
-function padrao(){return{data:hoje(),partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
- cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,gpsPadrao:'maps',gpsPadraoEscolhido:false,avancoParada:'automatico',evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'claro'};}
+function padrao(){return{data:hoje(),nomeRota:'',partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
+ cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,gpsPadrao:'maps',gpsPadraoEscolhido:false,avancoParada:'automatico',unidadeDistancia:'km',mapaSatelite:false,evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'sistema'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
  // Rota aberta (28/12): inicio e fim em pontos distintos, sem voltar
@@ -16,6 +16,12 @@ function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))r
  if(!(e.cfg&&e.cfg.gpsPadraoEscolhido))m.cfg.gpsPadrao='maps';
  else m.cfg.gpsPadrao=e.cfg.gpsPadrao==='waze'?'waze':'maps';
  m.cfg.avancoParada=(e.cfg&&e.cfg.avancoParada==='manual')?'manual':'automatico';
+ m.cfg.unidadeDistancia=(e.cfg&&e.cfg.unidadeDistancia==='milhas')?'milhas':'km';
+ m.cfg.mapaSatelite=!!(e.cfg&&e.cfg.mapaSatelite);
+ m.nomeRota=typeof e.nomeRota==='string'?e.nomeRota:'';
+ // Tema (video, Ajustes): Sistema acompanha o aparelho; claro/escuro
+ // escolhidos antes continuam valendo, sem virar sozinho.
+ m.tema=['sistema','claro','escuro'].includes(e.tema)?e.tema:'sistema';
  delete m.cfg.navegador;
  if(typeof RotaCore!=='undefined'&&RotaCore.agruparParadas)m.paradas=RotaCore.agruparParadas(m.paradas);
  // Foto de comprovante saiu do app (28/12): nao exibe nem guarda de novo.
@@ -291,13 +297,20 @@ function definirPartida(label,lat,lng){
     }}
   render();}
 
+function fmtDist(km){return RotaCore.fmtKm(km,estado.cfg.unidadeDistancia);}
 function resumo(){
   return RotaCore.summarize(temPonto(estado.partida)?estado.partida:null,estado.paradas,
     {roadFactor:estado.cfg.fator,speedKmh:estado.cfg.velocidade,stopMinutes:estado.cfg.paradaMin,returnToStart:false});
 }
+function temaEscuroAtivo(){
+  return estado.tema==='escuro'
+   ||(estado.tema==='sistema'&&typeof matchMedia!=='undefined'
+      &&matchMedia('(prefers-color-scheme: dark)').matches);}
 function render(){
-  document.body.classList.toggle('escuro',estado.tema==='escuro');
-  $('btnTema').innerHTML=estado.tema==='escuro'?'☀️ <span>Tema claro</span>':'🌙 <span>Tema escuro</span>';
+  document.body.classList.toggle('escuro',temaEscuroAtivo());
+  $('btnTema').innerHTML=estado.tema==='sistema'?'🌗 <span><strong>Tema</strong><small>Sistema (acompanha o aparelho)</small></span>'
+   :estado.tema==='escuro'?'🌙 <span><strong>Tema</strong><small>Escuro</small></span>'
+   :'☀️ <span><strong>Tema</strong><small>Claro</small></span>';
   $('dataHoje').textContent='Entregas de '+estado.data+(estado.data!==hoje()?' · hoje é '+hoje():'');
   const usuario=usuarioAtual();
   const nomeTopo=nomeExibicao(usuario.nome,usuario.email,perfilFirebase&&perfilFirebase.nome);
@@ -319,10 +332,10 @@ function render(){
   document.body.classList.toggle('sem-rota',!temRota);
   if(!document.body.dataset.vista)document.body.dataset.vista='inicio';
   const tempoTotalMin=r.totalKm/(estado.cfg.velocidade||28)*60
-    +r.totalStops*(estado.cfg.paradaMin||0)
+    +estado.paradas.reduce((a,x)=>a+(x.duracaoMin!=null?x.duracaoMin:(estado.cfg.paradaMin||0)),0)
     +((estado.cfg.pausaMin&&estado.cfg.pausaApos&&r.totalStops>estado.cfg.pausaApos)?estado.cfg.pausaMin:0);
   $('cardsResumo').innerHTML=[
-    ['🛣️ Percurso total',RotaCore.fmtKm(r.totalKm),'faltam '+RotaCore.fmtKm(r.remainingKm)],
+    ['🛣️ Percurso total',fmtDist(r.totalKm),'faltam '+fmtDist(r.remainingKm)],
     ['📦 Quantidade total',r.totalStops+' paradas',r.packages+' pacotes'],
     ['⏳ Quantos faltam',r.pending+' paradas',r.packagesPending+' pacotes','pendentes'],
     ['⏱️ Tempo estimado total',RotaCore.fmtMin(tempoTotalMin),
@@ -337,7 +350,7 @@ function render(){
   // quantas faltam, chegada estimada e km que falta, numa linha só.
   $('inicioResumoRapido').innerHTML=r.totalStops
     ?(r.pending
-      ?`<span>⏳ Faltam <strong>${r.pending} paradas</strong> (${r.packagesPending} pacotes)</span><span>🏁 Chegada <strong>${r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</strong></span><span>🛣️ Faltam <strong>${RotaCore.fmtKm(r.remainingKm)}</strong></span>`
+      ?`<span>⏳ Faltam <strong>${r.pending} paradas</strong> (${r.packagesPending} pacotes)</span><span>🏁 Chegada <strong>${r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</strong></span><span>🛣️ Faltam <strong>${fmtDist(r.remainingKm)}</strong></span>`
       :`<span>🎉 <strong>Rota concluída</strong> — ${r.done}/${r.totalStops} paradas tratadas</span>`)
     :'<span>📋 Importe a lista do dia ou insira as paradas manualmente.</span>';
   $('contadorParadas').textContent=estado.paradas.length?`— ${estado.paradas.length} no dia`+(semPonto?` · ${semPonto} sem ponto no mapa`:''):'';
@@ -348,6 +361,8 @@ function render(){
   $('cfgVelocidade').value=estado.cfg.velocidade;$('cfgParada').value=estado.cfg.paradaMin;
   $('cfgFator').value=estado.cfg.fator;$('cfgCidade').value=estado.cfg.cidade||'';
   $('cfgGpsPadrao').value=gpsPadrao();$('cfgAvancoParada').value=estado.cfg.avancoParada==='manual'?'manual':'automatico';$('cfgEvitarPedagio').checked=!!estado.cfg.evitarPedagio;$('cfgEvitarBalsa').checked=!!estado.cfg.evitarBalsa;$('cfgVibrar').checked=estado.cfg.vibrar!==false;$('cfgTelaLigada').checked=!!estado.cfg.telaLigada;
+  if($('cfgTema'))$('cfgTema').value=estado.tema;
+  if($('cfgUnidadeDistancia'))$('cfgUnidadeDistancia').value=estado.cfg.unidadeDistancia==='milhas'?'milhas':'km';
   $('cfgPausa').value=estado.cfg.pausaMin||0;$('cfgPausaApos').value=estado.cfg.pausaApos||0;$('cfgCombustivel').value=estado.cfg.combustivel||'';$('cfgConsumo').value=estado.cfg.consumo||10;
   $('inicioEstado').innerHTML=r.totalStops
     ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · <strong>${r.packages} pacotes</strong> · faltam <strong>${r.pending} paradas (${r.packagesPending} pacotes)</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
@@ -440,7 +455,7 @@ function renderProxima(r){
    <div class="proxima-meta">
      <span>📦 ${p.packages||1} pacote${(p.packages||1)>1?'s':''}</span>
      ${p.tipo==='coleta'?'<span>🔙 Coleta</span>':'<span>📦 Entrega</span>'}
-     ${km!=null?`<span>🚗 ${RotaCore.fmtKm(km)}</span>`:''}
+     ${km!=null?`<span>🚗 ${fmtDist(km)}</span>`:''}
      ${eta?`<span>🏁 ${eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>`:''}
      ${p.window?`<span>🕐 ${esc(p.window)}</span>`:''}
      ${rotuloOrdemPacote(p)?`<span>🏷️ ${esc(rotuloOrdemPacote(p))}</span>`:''}
@@ -512,7 +527,7 @@ function renderLista(r){
   estado.paradas.forEach(p=>{if(p.status!=='pendente')return;
     if(anterior&&temPonto(p)){const km=RotaCore.haversineKm(anterior,p)*estado.cfg.fator;relogio+=km/estado.cfg.velocidade*3600000;}
     etaPorId[p.id]=new Date(relogio);pendentesVistas++;
-    relogio+=estado.cfg.paradaMin*60000;
+    relogio+=(p.duracaoMin!=null?p.duracaoMin:estado.cfg.paradaMin)*60000;
     if(estado.cfg.pausaMin&&estado.cfg.pausaApos&&pendentesVistas===estado.cfg.pausaApos)relogio+=estado.cfg.pausaMin*60000;
     if(temPonto(p))anterior=p;});
   const sacoPorId={};
@@ -535,7 +550,7 @@ function renderLista(r){
     const links=linksParada(p);
     li.innerHTML=`<div class="cab"><div class="num" title="Posição na rota">${i+1}</div><div>
       <div class="end">${esc(p.enderecoBase||p.address)}</div>${(p.bairro||p.cidade||p.cep)?'<div class="meta">'+esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))+'</div>':''}
-      <div class="parada-chips">${selo}${p.tipo==='coleta'?'<span class="selo coleta">🔙 Coleta</span>':''}${p.carregado?'<span class="selo ok">✅ Carregado</span>':''}${p.name?'<span class="parada-chip">👤 '+esc(p.name)+'</span>':''}${etaPorId[p.id]?'<span class="parada-chip">🏁 '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span>':''}${alertaJanela(p,etaPorId[p.id])}${p.window?'<span class="parada-chip">🕐 '+esc(p.window)+'</span>':''}${leg!=null?'<span class="parada-chip">🚗 '+RotaCore.fmtKm(leg)+' '+legRotulo+'</span>':''}${p.paradaOriginal?'<span class="parada-chip">📍 Stop '+esc(p.paradaOriginal)+'</span>':''}${(p.priority??1)!==1?'<span class="parada-chip">'+prio+'</span>':''}</div>
+      <div class="parada-chips">${selo}${p.tipo==='coleta'?'<span class="selo coleta">🔙 Coleta</span>':''}${p.carregado?'<span class="selo ok">✅ Carregado</span>':''}${p.name?'<span class="parada-chip">👤 '+esc(p.name)+'</span>':''}${etaPorId[p.id]?'<span class="parada-chip">🏁 '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span>':''}${alertaJanela(p,etaPorId[p.id])}${p.window?'<span class="parada-chip">🕐 '+esc(p.window)+'</span>':''}${leg!=null?'<span class="parada-chip">🚗 '+fmtDist(leg)+' '+legRotulo+'</span>':''}${p.paradaOriginal?'<span class="parada-chip">📍 Stop '+esc(p.paradaOriginal)+'</span>':''}${(p.priority??1)!==1?'<span class="parada-chip">'+prio+'</span>':''}</div>
       ${!temPonto(p)?'<p class="parada-aviso">⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.</p>':''}
       ${p.note?'<p class="parada-obs">📝 '+esc(p.note)+'</p>':''}${p.doneAt?'<p class="parada-obs">🕐 '+esc(p.doneAt)+(textoDuracaoReal(p)?' · '+textoDuracaoReal(p):'')+'</p>':''}${p.recebedor?'<p class="parada-obs">✍️ Recebido por: '+esc(p.recebedor)+'</p>':''}${p.motivoFalha?'<p class="parada-obs">⚠️ Motivo: '+esc(p.motivoFalha)+'</p>':''}</div></div>
       ${cardsPacotes({...p,_sacoNumero:sacoPorId[p.id]},i+1)}
@@ -560,10 +575,35 @@ function renderLista(r){
       </div>`;
     ol.appendChild(li);
   });
+  // Cabecalho do planejamento (video): nome da rota ou dia da semana,
+  // paradas e distancia, Editar planejamento e a Partida na linha do
+  // tempo, tocavel para trocar — sem cacar no menu.
+  const tituloPlan=$('planejamentoTitulo');
+  if(tituloPlan){
+    const m=String(estado.data||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const diaSemana=m?new Date(+m[3],+m[2]-1,+m[1])
+      .toLocaleDateString('pt-BR',{weekday:'long'}):'';
+    tituloPlan.textContent=estado.nomeRota
+      ||(diaSemana?diaSemana[0].toUpperCase()+diaSemana.slice(1):'Rota do dia');
+    $('planejamentoResumo').textContent=estado.paradas.length
+      ?estado.paradas.length+' parada(s) · '+fmtDist(r.totalKm):'';
+    const linhaPartida=$('partidaLinhaTempo');
+    if(linhaPartida)linhaPartida.innerHTML='📍 <span><strong>Partida</strong><small>'
+      +esc(estado.partida.label||'Sem partida definida — toque para definir')
+      +'</small></span><strong>›</strong>';
+  }
+  // Pesquisar e adicionar (video): nao achou na rota, o texto digitado
+  // vira parada nova em um toque, localizada com conferencia.
+  const btnAddBusca=$('btnAdicionarBusca');
+  if(btnAddBusca){
+    const textoBusca=$('busca').value.trim();
+    const mostrar=!!textoBusca&&!visiveis;
+    btnAddBusca.classList.toggle('oculto',!mostrar);
+    if(mostrar)btnAddBusca.textContent='➕ Adicionar "'+textoBusca+'" como parada';
+  }
   const resumoLista=$('listaResumo');
   if(resumoLista)resumoLista.textContent=estado.paradas.length
-   ?estado.paradas.length+' parada(s) · '+RotaCore.fmtKm(r.totalKm)+' no percurso · '
-    +r.pending+' pendente(s) · '+r.done+' tratada(s)':'';
+   ?r.pending+' pendente(s) · '+r.done+' tratada(s)':'';
   const btnFinalizar=$('btnFinalizarRota');
   if(btnFinalizar)btnFinalizar.classList.toggle('oculto',!estado.paradas.length);
   $('listaVazia').style.display=visiveis?'none':'block';
@@ -580,14 +620,22 @@ $('btnFinalizarRota').onclick=()=>{
 function htmlHistorico(){
   const dias=Object.entries(estado.historico||{}).reverse().slice(0,30);
   if(!dias.length)return'';
+  // Rotas anteriores agrupadas por mes (video: lista por mes/dia).
+  let mesAtual='';
   return '<h3>📅 Relatórios de rotas anteriores</h3>'+dias.map(([d,h])=>{
+    const mm=String(h.data||d).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    const mes=mm?new Date(+mm[3],+mm[2]-1,1)
+      .toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'';
+    const cabMes=mes&&mes!==mesAtual
+      ?'<p class="ajustes-grupo">'+esc(mes[0].toUpperCase()+mes.slice(1))+'</p>':'';
+    mesAtual=mes||mesAtual;
     const detalhe=(h.paradas&&h.paradas.length)
       ?`<details class="historico-detalhe"><summary>Ver paradas (${h.paradas.length})</summary><ol>${h.paradas.map((x,i)=>
         `<li>${i+1}. ${esc(x.enderecoBase||x.address)} — ${rotuloStatus(x)} · 📦 ${x.packages||1} pacote(s)${x.doneAt?' · '+esc(x.doneAt):''}</li>`).join('')}</ol></details>`:'';
-    return `<div class="historico-rota"><p><strong>${esc(h.data||d)}</strong> — ${h.entregues}/${h.total} entregues`
+    return cabMes+`<div class="historico-rota"><p><strong>${esc(h.data||d)}${h.nome?' · '+esc(h.nome):''}</strong> — ${h.entregues}/${h.total} entregues`
       +(h.naoEntregues?` · ${h.naoEntregues} não entregues`:'')
       +(h.devolvidos?` · 🏭 ${h.devolvidos} devolvidos ao galpão`:'')
-      +` · ${RotaCore.fmtKm(h.km)} · GPS ${RotaCore.fmtKm(h.gpsKm||0)}</p>${detalhe}</div>`;}).join('');
+      +` · ${fmtDist(h.km)} · GPS ${fmtDist(h.gpsKm||0)}</p>${detalhe}</div>`;}).join('');
 }
 function renderHistorico(){const el=$('historico');if(el)el.innerHTML=htmlHistorico();}
 // Arquiva a rota atual nos relatórios (histórico detalhado) e libera a
@@ -598,14 +646,14 @@ function arquivarRotaAtual(motivo){
   const chave=estado.historico[estado.data]
     ?estado.data+' '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
     :estado.data;
-  estado.historico[chave]={data:estado.data,total:r.totalStops,
+  estado.historico[chave]={data:estado.data,nome:estado.nomeRota||'',total:r.totalStops,
     entregues:estado.paradas.filter(x=>x.status==='entregue').length,
     naoEntregues:estado.paradas.filter(x=>x.status==='falhou').length,
     devolvidos:estado.paradas.filter(x=>x.status==='devolvido').length,
     pacotes:r.packages,km:r.totalKm,gpsKm:estado.percorridoGpsKm||0,
     motivo:motivo||'encerrada',encerradaEm:new Date().toISOString(),
     paradas:estado.paradas.map(x=>({...x}))};
-  estado.data=hoje();estado.paradas=[];estado.percorridoGpsKm=0;estado.otimizadaEm=null;
+  estado.data=hoje();estado.paradas=[];estado.nomeRota='';estado.percorridoGpsKm=0;estado.otimizadaEm=null;
   if(estado.partidaPadrao)estado.partida={...estado.partidaPadrao};
   estado.viradaPerguntadaEm=null;
   render();abrirVista('inicio');
@@ -657,7 +705,7 @@ $('btnDevolverGalpao').onclick=()=>{
 function alertaJanela(p,eta){if(!eta||!p.window)return'';const m=String(p.window).match(/(\d{1,2})[:h](\d{2})?/);if(!m)return'';
   const limite=new Date(eta);limite.setHours(+m[1],+(m[2]||0),0,0);
   return eta>limite?' <span class="selo erro">⚠️ Atraso estimado</span>':'';}
-function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',codes:[],pedidos:[],paradaOriginal:'',ordemPacote:null,sequencias:[],rotaId:'',enderecoBase:'',bairro:'',cidade:'',cep:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:''},d);}
+function novaParada(d){return Object.assign({id:uid(),name:'',address:'',phone:'',packages:1,priority:1,window:'',note:'',code:'',codes:[],pedidos:[],paradaOriginal:'',ordemPacote:null,sequencias:[],rotaId:'',enderecoBase:'',bairro:'',cidade:'',cep:'',lat:null,lng:null,status:'pendente',doneAt:'',tipo:'entrega',carregado:false,recebedor:'',motivoFalha:'',duracaoMin:null},d);}
 async function adicionarParadas(lista,origem,resumoImportacao){
   const codigosExistentes=new Set(estado.paradas.flatMap(codigosParada).map(c=>c.toLowerCase()));
   const pacotesRepetidos=lista.reduce((a,p)=>a+codigosParada(p).filter(c=>codigosExistentes.has(c.toLowerCase())).length,0);
@@ -807,7 +855,7 @@ $('btnRastrear').onclick=()=>{
     if(ultimoPonto){const d=RotaCore.haversineKm(ultimoPonto,p);
       if(d>0.02&&d<2)estado.percorridoGpsKm=(estado.percorridoGpsKm||0)+d;}
     ultimoPonto=p;if(window.MapaRota)MapaRota.posicao(p);
-    $('percursoInfo').textContent='🛰️ Percorrendo… '+RotaCore.fmtKm(estado.percorridoGpsKm||0)+' pelo GPS';
+    $('percursoInfo').textContent='🛰️ Percorrendo… '+fmtDist(estado.percorridoGpsKm||0)+' pelo GPS';
     render();
   },()=>toast('GPS interrompido — permita a localização.'),{enableHighAccuracy:true,maximumAge:5000});
   $('btnRastrear').textContent='⏸️ Pausar percurso';
@@ -872,11 +920,11 @@ function textoOtimizacao(stats){
   const voltas=`voltas à mesma rua: ${stats.antes.revisitasRua} → ${stats.depois.revisitasRua}`;
   if(economiaKm>0.01){
     const economiaMin=economiaKm/(estado.cfg.velocidade||28)*60;
-    return `✨ Rota otimizada: ${RotaCore.fmtKm(stats.antes.km)} → ${RotaCore.fmtKm(stats.depois.km)} · economia de ${RotaCore.fmtKm(economiaKm)} (~${RotaCore.fmtMin(economiaMin)} a menos) · ${voltas}.`;
+    return `✨ Rota otimizada: ${fmtDist(stats.antes.km)} → ${fmtDist(stats.depois.km)} · economia de ${fmtDist(economiaKm)} (~${RotaCore.fmtMin(economiaMin)} a menos) · ${voltas}.`;
   }
   if(stats.depois.revisitasRua<stats.antes.revisitasRua)
-    return `✨ Rota reorganizada para não voltar à mesma rua: ${voltas} · ${RotaCore.fmtKm(stats.depois.km)} nas pendentes.`;
-  return `✨ A ordem atual já é a melhor encontrada: ${RotaCore.fmtKm(stats.depois.km)} nas pendentes · ${voltas}.`;
+    return `✨ Rota reorganizada para não voltar à mesma rua: ${voltas} · ${fmtDist(stats.depois.km)} nas pendentes.`;
+  return `✨ A ordem atual já é a melhor encontrada: ${fmtDist(stats.depois.km)} nas pendentes · ${voltas}.`;
 }
 $('btnOtimizar').onclick=()=>{
   const pendentes=estado.paradas.filter(p=>p.status==='pendente');
@@ -908,10 +956,10 @@ $('btnCompartilhar').onclick=()=>{
   const r=resumo();
   const linhas=[`🧭 *LevRota — ${estado.data}*`,
     `📦 Paradas: ${r.done}/${r.totalStops} · faltam ${r.pending}`,
-    `🛣️ Km total (est.): ${RotaCore.fmtKm(r.totalKm)} · percorreu ${RotaCore.fmtKm(r.doneKm)} · falta ${RotaCore.fmtKm(r.remainingKm)}`,
+    `🛣️ Distância total (est.): ${fmtDist(r.totalKm)} · percorreu ${fmtDist(r.doneKm)} · falta ${fmtDist(r.remainingKm)}`,
     `⏱️ Tempo que falta: ${RotaCore.fmtMin(r.remainMin)} · chegada est. ${r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`,'',
     ...(estado.paradas.some(p=>p.duracaoMinReal!=null)?[`⏱️ Duração média entre entregas: ${String(Math.round(estado.paradas.filter(p=>p.duracaoMinReal!=null).reduce((s,p)=>s+p.duracaoMinReal,0)/estado.paradas.filter(p=>p.duracaoMinReal!=null).length*10)/10).replace('.',',')} min`]:[]),
-    `🧾 Relatório: ${r.done}/${r.totalStops} paradas · km do percurso ${RotaCore.fmtKm(r.totalKm)}`+
+    `🧾 Relatório: ${r.done}/${r.totalStops} paradas · distância do percurso ${fmtDist(r.totalKm)}`+
     (estado.paradas.some(p=>p.duracaoMinReal!=null)
       ?` · duração total ${fmtMin1(estado.paradas.filter(p=>p.duracaoMinReal!=null).reduce((s,p)=>s+p.duracaoMinReal,0))} · média ${fmtMin1(estado.paradas.filter(p=>p.duracaoMinReal!=null).reduce((s,p)=>s+p.duracaoMinReal,0)/estado.paradas.filter(p=>p.duracaoMinReal!=null).length)} por entrega`:''),
     ...estado.paradas.map((p,i)=>`${p.status==='entregue'?'✅':p.status==='falhou'?'✕':p.status==='devolvido'?'🏭':'⏳'} ${i+1}. ${p.address}${rotuloOrdemPacote(p)?' · 📦 '+rotuloOrdemPacote(p):''}${p.duracaoMinReal!=null?' · ⏱️ '+fmtMin1(p.duracaoMinReal):''}`)];
@@ -956,7 +1004,14 @@ $('listaParadas').onclick=e=>{
     render();toast('↩ Desfeito — parada restaurada.');}});
 };
 $('filtro').onchange=render;$('busca').oninput=render;
-$('btnTema').onclick=()=>{estado.tema=estado.tema==='escuro'?'claro':'escuro';render();};
+$('btnTema').onclick=()=>{
+  estado.tema=estado.tema==='sistema'?'claro':estado.tema==='claro'?'escuro':'sistema';
+  render();
+  toast('🌗 Tema: '+(estado.tema==='sistema'?'sistema (acompanha o aparelho)':estado.tema)+'.');};
+if(typeof matchMedia!=='undefined'){
+  const mqTema=matchMedia('(prefers-color-scheme: dark)');
+  if(mqTema.addEventListener)mqTema.addEventListener('change',()=>{
+    if(estado.tema==='sistema')render();});}
 
 $('btnEtiqueta').onclick=async()=>{
   if(!('BarcodeDetector' in window)||!navigator.mediaDevices){
@@ -1001,11 +1056,23 @@ $('cfgAvancoParada').onchange=e=>{
    ?'⏭️ Avanço manual: ao marcar, a ficha fica na parada.'
    :'⏭️ Avanço automático: ao marcar, a ficha vai para a próxima pendente.');
 };
+$('cfgTema').onchange=e=>{
+  estado.tema=['sistema','claro','escuro'].includes(e.target.value)?e.target.value:'sistema';
+  render();toast('🌗 Tema: '+(estado.tema==='sistema'?'sistema (acompanha o aparelho)':estado.tema)+'.');};
+$('cfgUnidadeDistancia').onchange=e=>{
+  estado.cfg.unidadeDistancia=e.target.value==='milhas'?'milhas':'km';
+  render();toast('📏 Unidade de distância: '+(estado.cfg.unidadeDistancia==='milhas'?'milhas':'quilômetros')+'.');};
+$('btnSairAjustes').onclick=()=>$('btnBloquearAgora').click();
+$('btnExcluirContaSolicitar').onclick=()=>{
+  if(!confirm('Solicitar a exclusão da sua conta e dos seus dados? O administrador confirma com você antes de excluir.'))return;
+  const quem=perfilFirebase?((perfilFirebase.nome||'')+' ('+(perfilFirebase.email||'')+')'):(usuarioAtual().nome||'');
+  const texto='Olá! Quero solicitar a exclusão da minha conta do LevRota e dos meus dados.'+(quem?' Sou '+quem+'.':'');
+  window.open('https://wa.me/5567992544080?text='+encodeURIComponent(texto),'_blank','noopener');};
 $('btnSalvarCfg').onclick=()=>{
   estado.cfg={velocidade:Math.min(90,Math.max(5,+$('cfgVelocidade').value||28)),
     paradaMin:Math.min(60,Math.max(0,+$('cfgParada').value||0)),
     fator:Math.min(1.6,Math.max(1,+$('cfgFator').value||1.3)),
-    voltar:false,cidade:$('cfgCidade').value.trim(),pausaMin:+$('cfgPausa').value||0,pausaApos:+$('cfgPausaApos').value||0,combustivel:+$('cfgCombustivel').value||0,consumo:+$('cfgConsumo').value||10,gpsPadrao:$('cfgGpsPadrao').value==='waze'?'waze':'maps',gpsPadraoEscolhido:true,avancoParada:$('cfgAvancoParada').value==='manual'?'manual':'automatico',evitarPedagio:$('cfgEvitarPedagio').checked,evitarBalsa:$('cfgEvitarBalsa').checked,vibrar:$('cfgVibrar').checked,telaLigada:$('cfgTelaLigada').checked};
+    voltar:false,cidade:$('cfgCidade').value.trim(),pausaMin:+$('cfgPausa').value||0,pausaApos:+$('cfgPausaApos').value||0,combustivel:+$('cfgCombustivel').value||0,consumo:+$('cfgConsumo').value||10,gpsPadrao:$('cfgGpsPadrao').value==='waze'?'waze':'maps',gpsPadraoEscolhido:true,avancoParada:$('cfgAvancoParada').value==='manual'?'manual':'automatico',unidadeDistancia:$('cfgUnidadeDistancia').value==='milhas'?'milhas':'km',mapaSatelite:!!estado.cfg.mapaSatelite,evitarPedagio:$('cfgEvitarPedagio').checked,evitarBalsa:$('cfgEvitarBalsa').checked,vibrar:$('cfgVibrar').checked,telaLigada:$('cfgTelaLigada').checked};
   aplicarTelaLigada();
   render();toast('⚙️ Ajustes salvos — km e tempo recalculados.');
 };
@@ -1044,24 +1111,32 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-reanalise-videos')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-reanalise-videos');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-videos-restantes')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-videos-restantes');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-reanalise-videos',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-videos-restantes',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
 
 // --- Diferenciais pesquisados (Spoke/Circuit, Optiroute, Routific) ---
-$('btnVoz').onclick=()=>{
+function ouvirEndereco(campoId,depois){
   const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!Rec){toast('Voz não disponível neste navegador — digite o endereço.');return;}
   const rec=new Rec();rec.lang='pt-BR';toast('🎤 Fale o endereço…');
-  rec.onresult=e=>{const texto=e.results[0][0].transcript;$('fEndereco').value=texto;toast('🎤 Ouvi: '+texto);};
+  rec.onresult=e=>{const texto=e.results[0][0].transcript;$(campoId).value=texto;
+    toast('🎤 Ouvi: '+texto);if(depois)depois();};
   rec.onerror=()=>toast('Não consegui ouvir — tente de novo ou digite.');
-  rec.start();
-};
+  rec.start();}
+$('btnVoz').onclick=()=>ouvirEndereco('fEndereco');
+$('btnBuscaVoz').onclick=()=>ouvirEndereco('busca',render);
+$('btnAdicionarBusca').onclick=()=>{
+  const texto=$('busca').value.trim();if(!texto)return;
+  $('busca').value='';$('filtro').value='todas';
+  adicionarParadas([{address:texto}],'manual');};
+$('btnEditarPlanejamento').onclick=()=>abrirVista('adicionar','📋 Montar a rota');
+$('partidaLinhaTempo').onclick=()=>abrirVista('partida','📍 Ponto de partida');
 $('btnModelo').onclick=()=>baixar('levrota-modelo.csv',
   '\ufeffNome;Endereco;Telefone;Pacotes\nMaria Silva;Rua das Flores 123 Centro;67999998888;2\n','text/csv');
 $('btnLocalizarPacote').onclick=()=>{
@@ -1087,7 +1162,7 @@ function renderRotasSalvas(){
   }).join(' ');
 }
 $('btnSalvarRota').onclick=()=>{
-  const nome=(prompt('Nome da rota (ex.: Shopee segunda, Farmácia):')||'').trim();if(!nome)return;
+  const nome=(prompt('Nome da rota (ex.: Shopee segunda, Farmácia):',estado.nomeRota||'')||'').trim();if(!nome)return;
   estado.rotasSalvas[nome]=JSON.parse(JSON.stringify({partida:estado.partida,paradas:estado.paradas}));
   render();renderRotasSalvas();toast('🗂️ Rota "'+nome+'" salva com '+estado.paradas.length+' paradas.');
 };
@@ -1123,7 +1198,8 @@ $('rotasSalvas').onclick=async e=>{
   const btn=e.target.closest('[data-rota]');if(!btn)return;
   const rota=estado.rotasSalvas[btn.dataset.rota];if(!rota)return;
   if(!confirm('Carregar a rota "'+btn.dataset.rota+'" no lugar da lista atual?'))return;
-  estado.partida=rota.partida;estado.paradas=rota.paradas.map(p=>novaParada({...p,status:'pendente',doneAt:'',carregado:false}));
+  estado.partida=rota.partida;estado.nomeRota=btn.dataset.rota;
+  estado.paradas=rota.paradas.map(p=>novaParada({...p,status:'pendente',doneAt:'',carregado:false}));
   estado.data=hoje();render();toast('🗂️ Rota carregada — paradas reabertas para hoje.');
 };
 // Importação Excel (.xlsx) e ODS sem biblioteca: lê o zip e extrai as células
@@ -1318,7 +1394,7 @@ function relatorioDia(r,duracoes){
   <div class="relatorio-resumo">
    <span>📅 Dia <strong>${esc(estado.data)}</strong></span>
    <span>📦 Paradas <strong>${r.done}/${r.totalStops}</strong> (${r.pending} faltam)</span>
-   <span>🛣️ Km do percurso <strong>${RotaCore.fmtKm(r.totalKm)}</strong> (percorreu ${RotaCore.fmtKm(r.doneKm)} · falta ${RotaCore.fmtKm(r.remainingKm)}${estado.percorridoGpsKm?' · GPS '+RotaCore.fmtKm(estado.percorridoGpsKm):''})</span>
+   <span>🛣️ Distância do percurso <strong>${fmtDist(r.totalKm)}</strong> (percorreu ${fmtDist(r.doneKm)} · falta ${fmtDist(r.remainingKm)}${estado.percorridoGpsKm?' · GPS '+fmtDist(estado.percorridoGpsKm):''})</span>
    <span>⏱️ Duração total <strong>${duracoes.length?fmtMin1(duracaoTotal):'—'}</strong></span>
    <span>📊 Média de tempo <strong>${media!=null?fmtMin1(media)+' por entrega':'—'}</strong></span>
    ${entreguesEm.length>1?`<span>🕐 Da 1ª à última entrega <strong>${fmtMin1((Math.max(...entreguesEm)-Math.min(...entreguesEm))/60000)}</strong></span>`:''}
@@ -1343,10 +1419,10 @@ function renderDashboard(r){
  caixa.innerHTML=[
   ['📦 Paradas',r.done+' / '+r.totalStops],['⏳ Faltam',r.pending,'pendentes'],
   ['✅ Entregues',entregues,'entregues'],['✕ Não entregues',falhou,'nao-entregues'],['🏭 Devolvidos Galpão',devolvidos],
-  ['🛣️ Km total (est.)',RotaCore.fmtKm(r.totalKm)],
-  ['✅ Já percorreu (est.)',RotaCore.fmtKm(r.doneKm)],
-  ['🎯 Km que falta',RotaCore.fmtKm(r.remainingKm)],
-  ['🛰️ Km pelo GPS',RotaCore.fmtKm(estado.percorridoGpsKm||0)],
+  ['🛣️ Distância total (est.)',fmtDist(r.totalKm)],
+  ['✅ Já percorreu (est.)',fmtDist(r.doneKm)],
+  ['🎯 Distância que falta',fmtDist(r.remainingKm)],
+  ['🛰️ Distância pelo GPS',fmtDist(estado.percorridoGpsKm||0)],
   ['⏱️ Tempo que falta',RotaCore.fmtMin(r.remainMin)],
   ['🏁 Chegada estimada',r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'],
   ['📦 Pacotes',r.packagesDone+' / '+r.packages],
@@ -1484,11 +1560,27 @@ $('btnInicioAdicionar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota'
 $('btnInicioAjustes').onclick=()=>{$('ajustesDetalhes').open=true;abrirVista('ajustes','⚙️ Configurações');};
 $('btnMenuGpsPadrao').onclick=()=>{$('ajustesDetalhes').open=true;abrirVista('ajustes','🧭 GPS padrão');
  setTimeout(()=>{$('cfgGpsPadrao').scrollIntoView({behavior:'smooth',block:'center'});$('cfgGpsPadrao').focus();},120);};
+// Nova rota (video): nome opcional e tempo nas paradas, numa folha
+// propria — sem nome, o planejamento mostra o dia da semana.
 $('btnNovaRota').onclick=()=>{
  fecharMenu();
- if(!estado.paradas.length){abrirVista('inicio');return;}
- if(!confirm('Começar uma nova rota? A rota atual vai para os relatórios e a página inicial fica livre para uma nova importação.'))return;
- arquivarRotaAtual('encerrada');
+ $('novaRotaNome').value='';
+ $('novaRotaTempo').value=estado.cfg.paradaMin??2;
+ $('novaRotaAviso').textContent=estado.paradas.length
+  ?'A rota atual ('+estado.paradas.length+' parada(s)) vai para os relatórios e a página inicial fica livre para a nova rota.'
+  :'Nome opcional. Se ficar vazio, o planejamento mostra o dia da semana.';
+ $('novaRotaDialogo').classList.remove('oculto');
+ setTimeout(()=>$('novaRotaNome').focus(),60);
+};
+$('btnCancelarNovaRota').onclick=()=>$('novaRotaDialogo').classList.add('oculto');
+$('btnConfirmarNovaRota').onclick=()=>{
+ const nome=$('novaRotaNome').value.trim();
+ const tempo=Math.max(0,Math.min(60,parseInt($('novaRotaTempo').value,10)||0));
+ $('novaRotaDialogo').classList.add('oculto');
+ if(estado.paradas.length)arquivarRotaAtual('encerrada');
+ estado.nomeRota=nome;estado.cfg.paradaMin=tempo;estado.data=hoje();
+ render();abrirVista('inicio');
+ toast('🆕 Nova rota'+(nome?' "'+nome+'"':'')+' pronta — importe a lista ou insira as paradas. Tempo nas paradas: '+tempo+' min.');
 };
 function papelTexto(papel){return papel==='admin'?'🛠️ Administrador':'🚚 Motorista';}
 function renderUsuarios(){
