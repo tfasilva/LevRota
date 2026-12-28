@@ -67,7 +67,7 @@ teste('proxima parada na frente: navegar e confirmar em um toque',()=>{
 
 teste('paginas do menu agrupadas, com descricao e contadores ao vivo',()=>{
  for(const trecho of ['menu-grupo','Rota do dia','Relatórios','Conta e ajustes',
-   'Próxima parada e ações rápidas','Liberar ou bloquear acessos','data-badge="pendentes"'])
+   'Próxima parada e ações rápidas','Mensalidade R$ 29,90, liberar e bloquear','data-badge="pendentes"'])
   assert(html.includes(trecho),trecho);
  assert(app.includes("badge('pendentes'")&&app.includes("badge('partida'"));
  assert(css.includes('.menu-badge{')&&css.includes('.menu-grupo{'));

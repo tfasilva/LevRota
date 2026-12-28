@@ -96,4 +96,40 @@ teste('limite de logins simultaneos: padrao 1, administrador muda', () => {
   assert(acesso.includes('snap.data().sessaoId === sessaoId) tx.delete(ref)'));
 });
 
+teste('mensalidade R$ 29,90: liberar/renovar, vencida nao entra, admin isento', () => {
+  for (const trecho of ['PRECO_MENSALIDADE = 29.90', "PRECO_TEXTO = 'R$ 29,90'",
+    'assinaturaInfo', 'acessoLiberado', 'renovarAssinatura', 'definirVencimento',
+    'assinaturaAte', 'assinaturaValor', 'assinaturaAtualizadaEm'])
+    assert(acesso.includes(trecho), trecho);
+  // Logica pura conferida executando as funcoes extraidas do fonte.
+  const ini = acesso.indexOf('const PRECO_MENSALIDADE');
+  const fim = acesso.indexOf('window.LevRotaFirebase');
+  const fabrica = new Function(acesso.slice(ini, fim) +
+    '; return {assinaturaInfo, PRECO_MENSALIDADE};');
+  const { assinaturaInfo, PRECO_MENSALIDADE } = fabrica();
+  assert.strictEqual(PRECO_MENSALIDADE, 29.90);
+  const agora = Date.UTC(2026, 11, 28);
+  assert.strictEqual(assinaturaInfo({liberado:false}, agora).situacao, 'aguardando');
+  assert.strictEqual(assinaturaInfo({liberado:true, papel:'administrador'}, agora).situacao, 'isento');
+  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista'}, agora).situacao, 'sem-vencimento');
+  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista',
+    assinaturaAte:new Date(agora+10*86400000)}, agora).situacao, 'ativa');
+  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista',
+    assinaturaAte:new Date(agora-86400000)}, agora).situacao, 'vencida');
+  // Timestamp do Firestore (toDate) tambem vale.
+  assert.strictEqual(assinaturaInfo({liberado:true, papel:'motorista',
+    assinaturaAte:{toDate:()=>new Date(agora+86400000)}}, agora).situacao, 'ativa');
+  for (const trecho of ['Mensalidade de R$ 29,90', '💳 Liberar +30 dias',
+    '💳 Renovar +30 dias', '📅 Vencimento', '💳 Mensalidade vencida',
+    'Receita mensal', 'data-filtro-usuario="vencidas"', 'textoAssinatura',
+    'LevRotaFirebase.acessoLiberado(perfil)', 'renovarAssinatura(u.uid,u,30)'])
+    assert((html+app).includes(trecho), trecho);
+  assert(!/sem mensalidade/i.test(html+app), 'nenhum "sem mensalidade" na tela');
+  assert(regras.includes("'assinaturaAte' in request.resource.data"));
+  assert(regras.includes('request.resource.data.assinaturaAte is timestamp'));
+  assert(regras.includes('request.resource.data.assinaturaValor >= 0'));
+  // O proprio usuario so muda o nome: nao se renova sozinho.
+  assert(regras.includes("affectedKeys().hasOnly(['nome'])"));
+});
+
 console.log(`firebase: ${passando}/${total} passando`);

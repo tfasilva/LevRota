@@ -4,6 +4,9 @@ rules_version = '2';
 // Cadastro nasce motorista aguardando liberação; ninguém se libera nem vira
 // administrador sozinho. Só administrador liberado lista e altera
 // papel/liberação. Senha nunca fica no Firestore (é do Authentication).
+// Mensalidade R$ 29,90: usuarios/{uid}.assinaturaAte (vencimento),
+// assinaturaValor e assinaturaAtualizadaEm — só o administrador grava
+// (liberar/renovar); o próprio usuário não se renova (só muda o nome).
 // Limite de logins simultâneos: usuarios/{uid}.limiteSessoes (padrão 1,
 // só o administrador muda, ex.: pessoa comprou mais acessos) e um
 // documento por aparelho em sessoes/{uid}__{sessaoId}; passar do limite
@@ -45,6 +48,15 @@ service cloud.firestore {
             || (request.resource.data.limiteSessoes is int
               && request.resource.data.limiteSessoes >= 1
               && request.resource.data.limiteSessoes <= 20))
+          && (!('assinaturaAte' in request.resource.data)
+            || request.resource.data.assinaturaAte == null
+            || request.resource.data.assinaturaAte is timestamp)
+          && (!('assinaturaValor' in request.resource.data)
+            || (request.resource.data.assinaturaValor is number
+              && request.resource.data.assinaturaValor >= 0
+              && request.resource.data.assinaturaValor <= 1000))
+          && (!('assinaturaAtualizadaEm' in request.resource.data)
+            || request.resource.data.assinaturaAtualizadaEm is timestamp)
         || (logado()
           && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome'])

@@ -2,6 +2,11 @@
 // SDK modular oficial via CDN, sem build — o LevRota segue no GitHub Pages.
 // Cadastro nasce aguardando liberação; só administrador liberado libera,
 // bloqueia e troca papel (regras em firestore.rules).
+// Mensalidade de R$ 29,90: usuarios/{uid}.assinaturaAte guarda o
+// vencimento; o administrador libera/renova (+30 dias) ao receber o
+// pagamento (Pix manual, sem gateway). Vencida, o motorista não entra;
+// administrador é isento. Perfil antigo liberado sem vencimento continua
+// entrando até o administrador definir/renovar (não trava quem já usava).
 // Limite de logins simultâneos por usuário (usuarios/{uid}.limiteSessoes,
 // padrão 1; o administrador aumenta se a pessoa comprar mais acessos).
 // Cada aparelho logado tem um documento em sessoes/{uid}__{sessaoId};
@@ -54,7 +59,7 @@
       'auth/app-not-authorized': 'App não autorizado no Firebase — confira o app Web registrado no projeto.',
       'auth/missing-password': 'Digite sua senha.',
       'auth/missing-email': 'Digite seu e-mail.',
-      'permission-denied': 'Firestore recusou: confira se as regras atuais de firestore.rules (com o limite de logins) foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
+      'permission-denied': 'Firestore recusou: confira se as regras atuais de firestore.rules (limite de logins e mensalidade) foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
       'unavailable': 'Firestore indisponível agora — tente de novo conectado.'
     };
     if (mapa[codigo]) return mapa[codigo];
@@ -101,8 +106,57 @@
     } catch (_) {}
   }
 
+  const PRECO_MENSALIDADE = 29.90;
+  const PRECO_TEXTO = 'R$ 29,90';
+  function dataAssinatura(perfil) {
+    const v = perfil && perfil.assinaturaAte;
+    if (!v) return null;
+    const d = v.toDate ? v.toDate() : new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function assinaturaInfo(perfil, agora) {
+    const agoraMs = agora == null ? Date.now() : agora;
+    if (!perfil || !perfil.liberado) return { situacao: 'aguardando', ate: null, diasRestantes: null };
+    if (perfil.papel === 'administrador') return { situacao: 'isento', ate: null, diasRestantes: null };
+    const ate = dataAssinatura(perfil);
+    if (!ate) return { situacao: 'sem-vencimento', ate: null, diasRestantes: null };
+    const dias = Math.ceil((ate.getTime() - agoraMs) / 86400000);
+    return { situacao: ate.getTime() > agoraMs ? 'ativa' : 'vencida', ate, diasRestantes: dias };
+  }
+
   window.LevRotaFirebase = {
     configurado,
+    precoMensalidade: PRECO_MENSALIDADE,
+    precoTexto: PRECO_TEXTO,
+    assinaturaInfo,
+    acessoLiberado(perfil) {
+      return !!perfil && !!perfil.liberado && assinaturaInfo(perfil).situacao !== 'vencida';
+    },
+    async renovarAssinatura(uid, perfilAtual, dias) {
+      const { db, fsMod } = await carregar();
+      const info = assinaturaInfo(perfilAtual);
+      // Renovar antes de vencer soma a partir do vencimento atual;
+      // vencida ou sem vencimento soma a partir de hoje.
+      const base = info.situacao === 'ativa' && info.ate ? info.ate.getTime() : Date.now();
+      const ate = new Date(base + (dias || 30) * 86400000);
+      await fsMod.updateDoc(fsMod.doc(db, 'usuarios', uid), {
+        liberado: true,
+        assinaturaAte: ate,
+        assinaturaValor: PRECO_MENSALIDADE,
+        assinaturaAtualizadaEm: fsMod.serverTimestamp()
+      });
+      return ate;
+    },
+    async definirVencimento(uid, data) {
+      const { db, fsMod } = await carregar();
+      await fsMod.updateDoc(fsMod.doc(db, 'usuarios', uid), {
+        liberado: true,
+        assinaturaAte: data,
+        assinaturaValor: PRECO_MENSALIDADE,
+        assinaturaAtualizadaEm: fsMod.serverTimestamp()
+      });
+      return data;
+    },
     mensagemErro,
     projeto: cfg.projectId || '',
     async entrar(email, senha) {
