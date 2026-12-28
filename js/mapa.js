@@ -44,11 +44,14 @@
 
   let estado=null, centro=null, zoom=14, jaEnquadrou=false;
   let filtroMapa='todas', selecionadaId=null, posicaoGps=null;
+  // Sem movimentação do usuário, o mapa fica enquadrado na rota geral.
+  // Arrastou/pinçou/zoom: destrava e preserva a vista dele (não volta sozinho).
+  let movimentouMapa=false;
   // Fluidez: arrastar/pinçar só move as camadas por transform (GPU), sem
   // redesenhar blocos/pins a cada movimento; o redesenho é um só, ao soltar.
   let deslocamento={x:0,y:0}, escalaPinca=1, centroPinca=null, quadroPendente=false;
   const tilesCache=new Map();
-  const ponteiros=new Map(); let arrastou=false, pincaAnterior=null;
+  const ponteiros=new Map(); let arrastou=false, pincaAnterior=null, pincaAtiva=false;
 
   function pontosRota(){
     const pts=[];
@@ -68,8 +71,11 @@
     const cx=(Math.min(...ps.map(p=>p.x))+Math.max(...ps.map(p=>p.x)))/2;
     const cy=(Math.min(...ps.map(p=>p.y))+Math.max(...ps.map(p=>p.y)))/2;
     centro=desprojetar(cx,cy,zoom);
-    jaEnquadrou=true;
+    jaEnquadrou=true;movimentouMapa=false;
     desenhar();
+  }
+  function enquadrarSeSemMovimento(){
+    if(!movimentouMapa)enquadrar();else desenhar();
   }
   function paraTela(lat,lng){
     const caixa=$('mapaCaixa'),r=caixa.getBoundingClientRect();
@@ -311,19 +317,22 @@
     zoom=novoZoom;
     const pNovo=projetar(geo.lat,geo.lng,zoom);
     centro=desprojetar(pNovo.x-ax+r.width/2,pNovo.y-ay+r.height/2,zoom);
+    movimentouMapa=true;
     desenhar();
   }
   function moverPor(dx,dy){
     const caixa=$('mapaCaixa'),r=caixa.getBoundingClientRect();
     const c=projetar(centro.lat,centro.lng,zoom);
     centro=desprojetar(c.x-dx,c.y-dy,zoom);
+    if(dx||dy)movimentouMapa=true;
     desenhar();
   }
   function abrirTelaCheia(){
     $('mapaPainel').classList.add('tela-cheia');
     document.body.classList.add('mapa-aberto');
-    // Já abre enquadrado na rota inteira, toda vez (depois ele arrasta à vontade).
-    requestAnimationFrame(()=>requestAnimationFrame(enquadrar));
+    // Sem movimentação, abre enquadrado na rota geral; se ele já mexeu,
+    // a vista fica destravada do jeito que ele deixou.
+    requestAnimationFrame(()=>requestAnimationFrame(enquadrarSeSemMovimento));
   }
   function aplicarTransformacao(){
     const t=escalaPinca!==1&&centroPinca
@@ -338,14 +347,15 @@
   function fecharTelaCheia(){
     $('mapaPainel').classList.remove('tela-cheia');
     document.body.classList.remove('mapa-aberto');
-    requestAnimationFrame(desenhar);
+    requestAnimationFrame(enquadrarSeSemMovimento);
   }
   function iniciar(){
     const caixa=$('mapaCaixa');if(!caixa)return;
     caixa.addEventListener('pointerdown',e=>{
       caixa.setPointerCapture(e.pointerId);
       ponteiros.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      if(ponteiros.size===1){arrastou=false;deslocamento={x:0,y:0};}
+      if(ponteiros.size===1){arrastou=false;deslocamento={x:0,y:0};pincaAtiva=false;}
+      if(ponteiros.size===2)pincaAtiva=true;
       pincaAnterior=null;
     });
     caixa.addEventListener('pointermove',e=>{
@@ -371,16 +381,29 @@
       }
     });
     const soltar=e=>{
-      const eraPinca=ponteiros.size===2;
+      const eraPinca=pincaAtiva;
       ponteiros.delete(e.pointerId);
+      // Causa do zoom que voltava: ao soltar o 1º dedo da pinça ainda resta
+      // um ponteiro e o código retornava sem confirmar; ao soltar o 2º, a
+      // escala era descartada e o mapa voltava ao tamanho anterior (travado).
+      // Agora confirma a pinça já no 1º dedo que sai, uma única vez.
+      if(eraPinca){
+        const dx=deslocamento.x,dy=deslocamento.y,escala=escalaPinca,ancora=centroPinca;
+        limparTransformacao();pincaAnterior=null;pincaAtiva=false;
+        if(centro&&Math.abs(escala-1)>0.02){
+          if(dx||dy)moverPor(dx,dy);
+          aplicarZoom(zoom+Math.log2(escala),ancora);
+        }else if(dx||dy)moverPor(dx,dy);
+        // O dedo que ficou vira âncora nova, sem pulo nem reaplicar o zoom.
+        const restante=[...ponteiros.entries()][0];
+        if(restante)ponteiros.set(restante[0],{...restante[1]});
+        setTimeout(()=>{arrastou=false;},60);
+        return;
+      }
       if(ponteiros.size)return;
-      // Soltou: confirma o movimento uma vez e redesenha já no lugar certo.
-      const dx=deslocamento.x,dy=deslocamento.y,escala=escalaPinca,ancora=centroPinca;
+      const dx=deslocamento.x,dy=deslocamento.y;
       limparTransformacao();pincaAnterior=null;
-      if(eraPinca&&Math.abs(escala-1)>0.02&&centro){
-        if(dx||dy)moverPor(dx,dy);
-        aplicarZoom(zoom+Math.log2(escala),ancora);
-      }else if(dx||dy)moverPor(dx,dy);
+      if(dx||dy)moverPor(dx,dy);
       setTimeout(()=>{arrastou=false;},60);
     };
     caixa.addEventListener('pointerup',soltar);
@@ -414,7 +437,7 @@
       if(!navigator.geolocation){alert('GPS não disponível neste navegador.');return;}
       navigator.geolocation.getCurrentPosition(pos=>{
         posicaoGps={lat:pos.coords.latitude,lng:pos.coords.longitude};
-        centro={...posicaoGps};if(zoom<15)zoom=15;desenhar();
+        centro={...posicaoGps};if(zoom<15)zoom=15;movimentouMapa=true;desenhar();
       },()=>alert('Não consegui o GPS — permita a localização no navegador.'),
       {enableHighAccuracy:true,timeout:15000});
     };
@@ -422,7 +445,7 @@
       if(e.key==='Escape'&&$('mapaPainel').classList.contains('tela-cheia'))fecharTelaCheia();
     });
     let redim=null;
-    window.addEventListener('resize',()=>{clearTimeout(redim);redim=setTimeout(desenhar,120);});
+    window.addEventListener('resize',()=>{clearTimeout(redim);redim=setTimeout(enquadrarSeSemMovimento,120);});
   }
   global.MapaRota={
     iniciar,
@@ -431,11 +454,11 @@
       const caixa=$('mapaCaixa'),r=caixa?caixa.getBoundingClientRect():null;
       const visivel=r&&r.width>=50&&r.height>=50;
       if(!visivel){atualizarLegenda();return;}
-      if(!centro&&pontosRota().length){enquadrar();return;}
+      if(pontosRota().length&&(!centro||!movimentouMapa)){enquadrar();return;}
       if(centro)desenhar();else atualizarLegenda();
     },
     posicao(p){posicaoGps=p;if(centro)desenhar();},
-    enquadrar,abrirTelaCheia,fecharTelaCheia,
+    enquadrar,enquadrarSeSemMovimento,abrirTelaCheia,fecharTelaCheia,
     selecionar(id){const p=estado?estado.paradas.find(x=>x.id===id):null;if(p)mostrarCard(p);}
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);

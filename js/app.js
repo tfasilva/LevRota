@@ -877,7 +877,7 @@ function abrirVista(nome,titulo){
  $('vistaBarra').classList.toggle('oculto',!detalhe);
  if(detalhe)$('vistaTitulo').textContent=titulo||'';
  window.scrollTo({top:0,behavior:'smooth'});
- if(!detalhe&&window.MapaRota)requestAnimationFrame(()=>MapaRota.enquadrar());
+ if(!detalhe&&window.MapaRota)requestAnimationFrame(()=>MapaRota.enquadrarSeSemMovimento?MapaRota.enquadrarSeSemMovimento():MapaRota.enquadrar());
 }
 $('btnMenu').onclick=abrirMenu;
 $('btnFecharMenu').onclick=fecharMenu;
