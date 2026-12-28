@@ -633,7 +633,11 @@ body.escuro .mapa-chip[data-filtro-mapa="falhou"]{background:#3d1a1a;color:#ff9d
 body.escuro .mapa-tile{filter:none}
 body.escuro .mapa-caixa{background:#e8eaed}
 .mapa-caixa{background:#e8eaed}
-.mapa-camada{contain:layout style}
+/* Blocos, linha e pins numa camada so (#mapaMundo): o gesto move o mundo
+   inteiro, entao nao existe transform separado para dessincronizar
+   (print 28/12 17:35, pins num canto e linha em outro). Origem 0 0:
+   a pinca escala em torno do meio dos dedos, nao do centro da caixa. */
+#mapaMundo{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
 .mapa-pin{left:0;top:0}
 .mapa-pin.proxima{box-shadow:0 0 0 6px rgba(26,115,232,.30),0 2px 8px rgba(0,0,0,.35)}
 .mapa-controles button{background:#fff;color:#3c4043;border-color:rgba(0,0,0,.08);

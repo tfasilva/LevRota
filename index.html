@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-mapa-linha-pins">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-mapa-uma-camada">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -310,9 +310,11 @@
   <p id="mapaAjuda" class="muted oculto">Arraste para mover, pinça ou dois toques para aproximar. Toque num pin para ver o card da parada: número = ordem da rota, ✓ cinza = entregue, ✕ vermelha = não entregue, 🏠 = partida. A linha liga as paradas na ordem — confira se alguma ficou fora do caminho antes de sair.</p>
   <div id="mapaLegenda" class="mapa-legenda"></div>
   <div id="mapaCaixa" class="mapa-caixa">
-    <div id="mapaTiles" class="mapa-camada"></div>
-    <svg id="mapaLinha" class="mapa-camada" aria-hidden="true"></svg>
-    <div id="mapaPins" class="mapa-camada"></div>
+    <div id="mapaMundo">
+      <div id="mapaTiles" class="mapa-camada"></div>
+      <svg id="mapaLinha" class="mapa-camada" aria-hidden="true"></svg>
+      <div id="mapaPins" class="mapa-camada"></div>
+    </div>
     <p id="mapaVazio" class="mapa-vazio">Nenhuma parada com ponto ainda.<br>Adicione paradas e toque em “Localizar endereços sem ponto” para ver tudo no mapa.</p>
     <div class="mapa-controles">
       <button id="btnMapaZoomMais" aria-label="Aproximar">＋</button>
@@ -388,10 +390,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-mapa-linha-pins"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-mapa-linha-pins"></script>
-<script src="js/rota-core.js?v=20261228-levrota-mapa-linha-pins"></script>
-<script src="js/mapa.js?v=20261228-levrota-mapa-linha-pins"></script>
-<script src="js/app.js?v=20261228-levrota-mapa-linha-pins"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-mapa-uma-camada"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-mapa-uma-camada"></script>
+<script src="js/rota-core.js?v=20261228-levrota-mapa-uma-camada"></script>
+<script src="js/mapa.js?v=20261228-levrota-mapa-uma-camada"></script>
+<script src="js/app.js?v=20261228-levrota-mapa-uma-camada"></script>
 </body>
 </html>

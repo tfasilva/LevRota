@@ -890,11 +890,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-mapa-linha-pins')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-mapa-linha-pins');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-mapa-uma-camada')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-mapa-uma-camada');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-linha-pins',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-uma-camada',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
