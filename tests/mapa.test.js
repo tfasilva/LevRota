@@ -161,5 +161,29 @@ t('localizacao certa e mapa sem dessincronizar (print 28/12 17:13)',()=>{
  assert.ok(app.includes('geocodificar(p.address,p)'),'contexto da parada na conferencia');
 });
 
+t('camera animada casa com o mapa: zoom/enquadrar nao joga o centro p/ oceano',()=>{
+ const c={lat:-20.44,lng:-54.64};
+ // Regressao do print 17:22 (mapa azul, itens fora): formula antiga
+ // escalava so a diferenca e o centro ia p/ lat -87 / lng 822.
+ for(const [z0,za] of [[14,13],[14,15],[16,13],[13,16]]){
+  const fim=M.interpolarCamera(z0,c,za,c,1);
+  assert.ok(Math.abs(fim.centro.lat-c.lat)<1e-6&&Math.abs(fim.centro.lng-c.lng)<1e-6,
+    z0+'->'+za+' fim '+JSON.stringify(fim.centro));
+  const meio=M.interpolarCamera(z0,c,za,{lat:-20.45,lng:-54.65},0.5);
+  assert.ok(M.centroValido(meio.centro)&&Math.abs(meio.centro.lat+20.445)<0.01
+    &&Math.abs(meio.centro.lng+54.645)<0.01,'meio '+JSON.stringify(meio.centro));}
+ assert.ok(!M.centroValido({lat:-87.6,lng:70.7})&&!M.centroValido({lat:0,lng:822})
+   &&!M.centroValido(null)&&M.centroValido(c),'guarda de centro');
+ const volta=M.desprojetar(99999999,-99999999,13);
+ assert.ok(M.centroValido(volta),'desprojetar sempre valido: '+JSON.stringify(volta));
+ const fs=require('fs'),path=require('path');
+ const js=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
+ assert.ok(js.includes('interpolarCamera(z0,centro0,zoomAlvo,centroAlvo,t)'),'animacao usa a funcao certa');
+ assert.ok(!js.includes('(c1noZ0.x-c0.x)*e*Math.pow'),'sem formula que escalava so a diferenca');
+ assert.ok(js.includes('if(!centroValido(centro)){centro=null'),'centro invalido reenquadra, nao desenha branco');
+ assert.ok(js.includes("window.addEventListener('pointerup',soltar)"),'soltar fora nao deixa transform preso');
+ assert.ok(js.includes('img.onerror'),'bloco com erro tenta de novo');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);

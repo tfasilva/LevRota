@@ -855,11 +855,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-localizacao-certa')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-localizacao-certa');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-mapa-camera-certa')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-mapa-camera-certa');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-localizacao-certa',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-camera-certa',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
