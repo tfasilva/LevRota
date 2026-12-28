@@ -324,37 +324,6 @@ function registrarEntrega(p){
 function textoDuracaoReal(p){
   return p.duracaoMinReal!=null?'⏱️ '+String(p.duracaoMinReal).replace('.',',')+' min desde a entrega anterior':'';
 }
-// Compartilhar o destino (link do Google Maps) com o navegador do carro
-// ou outro aplicativo, pela folha de compartilhamento do celular.
-async function compartilharDestino(p){
-  const url=linksParada(p).maps;
-  const dados={title:'LevRota — próxima parada',text:'🧭 '+(p.enderecoBase||p.address),url};
-  try{
-    if(navigator.share){await navigator.share(dados);return;}
-    throw new Error('sem-compartilhar');
-  }catch(e){
-    if(e&&e.name==='AbortError')return;
-    try{await navigator.clipboard.writeText(url);toast('🚗 Link do Maps copiado — cole no navegador do carro.');}
-    catch(_){window.open(url,'_blank');}
-  }
-}
-async function compartilharRota(){
-  const pend=estado.paradas.filter(p=>p.status==='pendente');
-  if(!pend.length){toast('Nenhuma parada pendente para compartilhar.');return;}
-  const ponto=p=>encodeURIComponent(RotaCore.enderecoBusca(p,estado.cfg.cidade));
-  const destino=ponto(pend[pend.length-1]);
-  const meio=pend.slice(0,-1).slice(0,9).map(ponto).join('|');
-  const origem=temPonto(estado.partida)?'&origin='+estado.partida.lat+','+estado.partida.lng:'';
-  const url=`https://www.google.com/maps/dir/?api=1${origem}&destination=${destino}${meio?'&waypoints='+meio:''}&travelmode=driving${evitarMaps()}`;
-  try{
-    if(navigator.share){await navigator.share({title:'LevRota — rota do dia',text:'🧭 Rota com '+pend.length+' parada(s) pendente(s)',url});return;}
-    throw new Error('sem-compartilhar');
-  }catch(e){
-    if(e&&e.name==='AbortError')return;
-    try{await navigator.clipboard.writeText(url);toast('🚗 Link da rota copiado — cole no navegador do carro.');}
-    catch(_){window.open(url,'_blank');}
-  }
-}
 function renderProxima(r){
   const caixa=$('proximaParada');if(!caixa)return;
   const i=estado.paradas.findIndex(p=>p.status==='pendente');
@@ -388,7 +357,6 @@ function renderProxima(r){
    <div class="proxima-acoes">${navegar}
      <button class="btn feito proxima-ok" data-proxima="entregue" data-id="${p.id}">✅ Entreguei</button>
      <button class="btn" data-proxima="mapa" data-id="${p.id}">🗺️ Mapa</button>
-     <button class="btn" data-proxima="compartilhar" data-id="${p.id}">🚗 Enviar p/ carro</button>
      <button class="btn" data-proxima="falhou" data-id="${p.id}">✕ Não deu</button>
    </div>`;
 }
@@ -397,7 +365,6 @@ $('proximaParada').addEventListener('click',e=>{
   if(btn.dataset.proxima==='relatorio'){abrirVista('dashboard','📊 Dashboard e relatórios');return;}
   if(btn.dataset.proxima==='concluir'){arquivarRotaAtual('concluida');return;}
   const p=estado.paradas.find(x=>x.id===btn.dataset.id);if(!p)return;
-  if(btn.dataset.proxima==='compartilhar'){compartilharDestino(p);return;}
   if(btn.dataset.proxima==='mapa'){
     if(window.MapaRota){MapaRota.abrirTelaCheia();MapaRota.selecionar(p.id);}
     return;
@@ -773,7 +740,6 @@ $('btnOtimizar').onclick=()=>{
   },30);
 };
 $('btnGeocodificar').onclick=()=>localizarSemPonto();
-$('btnCompartilharRota').onclick=compartilharRota;
 $('btnMapsTudo').onclick=()=>{
   const pend=estado.paradas.filter(p=>p.status==='pendente');
   if(!pend.length){toast('Nenhuma parada pendente.');return;}
@@ -902,11 +868,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-mapa-sem-preto')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-mapa-sem-preto');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-sem-carro')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-sem-carro');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-mapa-sem-preto',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-sem-carro',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();

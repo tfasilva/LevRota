@@ -353,6 +353,7 @@ body.escuro .proxima-texto small{color:#55d6a4}
 .proxima-acoes{display:flex;gap:8px;background:var(--card);border:1px solid var(--borda);border-top:none;
  border-radius:0 0 18px 18px;padding:12px 14px 14px;box-shadow:var(--sombra)}
 .proxima-acoes .btn{min-height:58px;font-size:1rem;text-decoration:none;display:grid;place-items:center}
+.proxima-acoes .btn{flex:1}
 .proxima-nav,.proxima-ok{flex:1.4}
 .proxima-feita{background:var(--card);border:1px dashed var(--borda);border-radius:18px;padding:16px;
  display:grid;gap:3px;text-align:center;color:var(--muted)}
@@ -398,7 +399,7 @@ body.escuro .ficha-linha strong{color:#55d6a4}
 .ficha-rodape{display:flex;gap:10px;margin-top:16px;position:sticky;bottom:0;background:var(--card);padding-top:8px}
 .ficha-rodape .btn{flex:1;min-height:60px;font-size:1.02rem}
 .ficha-confirmar{flex:1.5!important}
-@media(max-width:640px){.proxima-acoes{flex-wrap:wrap}.proxima-nav,.proxima-ok{flex:1 1 42%}
+@media(max-width:640px){.proxima-acoes{flex-wrap:wrap}.proxima-acoes .btn{flex:1 1 42%}
  .ficha-end{font-size:1.3rem}.ficha-linha{padding:13px 2px}}
 @media print{.proxima{display:none}}
 .menu-grupo{margin:14px 6px 2px;color:var(--muted);font-size:.78rem;font-weight:900;
@@ -566,14 +567,15 @@ body.tem-rota .so-sem-rota{display:none!important}
 .mapa-card .ficha-linha>span:first-child{min-width:0}
 .mapa-card .ficha-linha strong{overflow-wrap:anywhere}
 .mapa-card .ficha-nav{align-items:flex-start;flex-wrap:wrap}
-.mapa-card .ficha-nav-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+.mapa-card .ficha-nav-btns{display:grid;grid-template-columns:1.3fr 1fr 1fr;
  flex:1 1 100%;gap:8px}
 .mapa-card .ficha-nav-btns .btn{width:100%;min-height:52px;padding-inline:8px}
 .mapa-card .ficha-rodape{margin-top:18px;padding:10px 0 calc(2px + env(safe-area-inset-bottom))}
 @media(max-width:640px){
  .mapa-card{max-height:88dvh;padding-inline:16px}
  .mapa-card .ficha-end{font-size:1.38rem}
- .mapa-card .ficha-nav-btns{grid-template-columns:1fr 1fr}
+ .mapa-card .ficha-nav-btns{grid-template-columns:1.3fr 1fr 1fr;gap:6px}
+ .mapa-card .ficha-nav-btns .btn{padding-inline:4px;font-size:.95rem}
  .mapa-card .ficha-segmento button{padding-inline:13px}
 }
 

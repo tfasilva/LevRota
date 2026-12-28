@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-mapa-sem-preto">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-sem-carro">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -299,8 +299,7 @@
 <section class="painel acoes-rota vista-detalhe oculto" id="painelAcoes" data-vista-nome="acoes" aria-label="Ações da rota">
   <h2>🧭 Ações da rota</h2>
   <button id="btnGeocodificar" class="btn grande">🗺️ Localizar endereços sem ponto</button>
-  <button id="btnMapsTudo" class="btn grande">🧭 Abrir rota no Maps</button>
-  <button id="btnCompartilharRota" class="btn grande">🚗 Compartilhar rota com o carro</button>
+  <button id="btnMapsTudo" class="btn primario grande">🧭 Abrir rota no Maps</button>
   <button id="btnCompartilhar" class="btn grande">💬 Resumo no WhatsApp</button>
   <p class="aviso-estimativa">Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️ Configurações, no menu ☰). O GPS quem faz é o Waze/Maps, aberto em cada parada.</p>
 </section>
@@ -390,10 +389,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-mapa-sem-preto"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-mapa-sem-preto"></script>
-<script src="js/rota-core.js?v=20261228-levrota-mapa-sem-preto"></script>
-<script src="js/mapa.js?v=20261228-levrota-mapa-sem-preto"></script>
-<script src="js/app.js?v=20261228-levrota-mapa-sem-preto"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-sem-carro"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-sem-carro"></script>
+<script src="js/rota-core.js?v=20261228-levrota-sem-carro"></script>
+<script src="js/mapa.js?v=20261228-levrota-sem-carro"></script>
+<script src="js/app.js?v=20261228-levrota-sem-carro"></script>
 </body>
 </html>

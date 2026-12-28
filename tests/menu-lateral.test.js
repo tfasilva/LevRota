@@ -87,12 +87,16 @@ teste('duracao real da entrega anterior ate a atual, no relatorio',()=>{
  assert(mapa.includes('duracaoMinReal')&&mapa.includes('pré-selecionado da lista'));
 });
 
-teste('navegar joga no Google Maps e compartilha com o carro',()=>{
- for(const trecho of ['Navegar no Maps','Enviar p/ carro','async function compartilharDestino',
-   'async function compartilharRota','navigator.share','btnCompartilharRota',"navegador:'maps'"])
+teste('navegar joga no Google Maps, sem botao de carro duplicado',()=>{
+ for(const trecho of ['Navegar no Maps',"navegador:'maps'",'btnMapsTudo'])
   assert((html+app).includes(trecho),trecho);
+ // Carro e o mesmo direcionamento do Maps: nenhum botao/funcao de carro sobra.
+ for(const trecho of ['Enviar p/ carro','Compartilhar rota com o carro','btnCompartilharRota',
+   'compartilharDestino','compartilharRota','fichaCompartilhar','🚗 Carro'])
+  assert(!(html+app).includes(trecho),trecho);
  const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
- assert(mapa.includes('fichaCompartilhar')&&mapa.includes('🧭 Maps'));
+ assert(mapa.includes('🧭 Maps')&&!mapa.includes('fichaCompartilhar'));
+ assert(css.includes('.proxima-acoes .btn{flex:1 1 42%}'),'proxima parada 2x2 parelho');
 });
 
 teste('relatorio do dia completo: dia, paradas, km, duracao total, media e cada parada',()=>{

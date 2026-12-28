@@ -45,10 +45,9 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   ficou fora do caminho antes de sair. Precisa de internet para desenhar as ruas;
   os pins e a lista funcionam offline.
 - **Navegação**: o ícone **🧭 Navegar** joga direto no **Google Maps**
-  (fluido, um toque), com Waze como alternativa na ficha/lista; **🚗 Enviar
-  p/ carro** e **Compartilhar rota com o carro** mandam o link do Maps pela
-  folha de compartilhamento do celular para o navegador do carro (sem
-  compartilhar, copia o link). Cada parada também abre no Waze ou Google Maps; botão abre a rota no Maps
+  (fluido, um toque), com Waze como alternativa na ficha/lista — sem botão
+  de carro separado, porque é o mesmo direcionamento do Maps. Cada parada
+  também abre no Waze ou Google Maps; botão abre a rota no Maps
   (o Maps aceita 10 paradas por vez — abra de novo para as próximas).
 - **Importação do arquivo de rota (Excel/CSV/ODS)**: reconhece as colunas
   `AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City,

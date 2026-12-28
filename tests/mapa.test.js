@@ -71,8 +71,8 @@ t('ficha do item ampla na tela, sem informacao espremida no mapa',()=>{
   assert.ok(css.includes('.mapa-card{position:fixed;'),'folha na tela inteira');
   assert.ok(css.includes('max-height:min(86dvh,760px)'),'altura ampla');
   assert.ok(css.includes('.mapa-card .ficha-chip{white-space:normal'),'chip nao corta');
-  assert.ok(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'),'navegar sem espremer');
-  assert.ok(css.includes('@media(max-width:640px)')&&css.includes('.mapa-card .ficha-nav-btns{grid-template-columns:1fr 1fr}'),'celular em 2 colunas');});
+  assert.ok(css.includes('grid-template-columns:1.3fr 1fr 1fr'),'navegar Maps/Waze/Lista numa linha');
+  assert.ok(css.includes('@media(max-width:640px)')&&css.includes('.mapa-card .ficha-nav-btns{grid-template-columns:1.3fr 1fr 1fr;gap:6px}'),'celular numa linha so');});
 t('tocar no item do mapa abre a informacao dele, sem clique roubado',()=>{
  const fs=require('fs'),path=require('path');
  const mapa=fs.readFileSync(path.join(__dirname,'../js/mapa.js'),'utf8');
