@@ -692,6 +692,14 @@
           </span></div>
         <button class="ficha-linha" id="fichaLocalizador"><span>🔦 Localizador de pacote</span><strong>›</strong></button>
         <button class="ficha-linha" id="fichaRefinar"><span>⏭️ Ser a próxima</span><strong>›</strong></button>
+        <button class="ficha-linha" id="fichaAlterarEndereco"><span>✏️ Alterar endereço</span><strong>›</strong></button>
+        <div class="ficha-linha"><span>↕️ Mover na rota</span>
+          <span class="ficha-pacotes">
+            <button id="fichaSubir" aria-label="Subir parada" ${i===0?'disabled':''}>⬆️</button>
+            <button id="fichaDescer" aria-label="Descer parada" ${i===estado.paradas.length-1?'disabled':''}>⬇️</button>
+          </span></div>
+        <a class="ficha-linha" target="_blank" rel="noopener" href="https://www.google.com/search?q=${destino}"><span>🔎 Pesquisar no Google</span><strong>›</strong></a>
+        <button class="ficha-linha ficha-excluir" id="fichaExcluir"><span>🗑️ Excluir parada</span><strong>›</strong></button>
         <div class="ficha-linha ficha-nav"><span>🧭 Navegar</span>
           <span class="ficha-nav-btns">
             ${cfg.gpsPadrao==='waze'
@@ -736,6 +744,19 @@
       estado.cfg.paradaMin=n;atualizar();
     };
     $('fichaLocalizador').onclick=()=>document.dispatchEvent(new CustomEvent('levrota:localizar'));
+    $('fichaAlterarEndereco').onclick=()=>document.dispatchEvent(new CustomEvent(
+      'levrota:alterar-endereco',{detail:{id:p.id}}));
+    const moverFicha=delta=>{
+      const de=estado.paradas.findIndex(x=>x.id===p.id),para=de+delta;
+      if(de<0||para<0||para>=estado.paradas.length)return;
+      [estado.paradas[de],estado.paradas[para]]=[estado.paradas[para],estado.paradas[de]];
+      estado.otimizadaEm=null;atualizar();};
+    $('fichaSubir').onclick=()=>moverFicha(-1);
+    $('fichaDescer').onclick=()=>moverFicha(1);
+    $('fichaExcluir').onclick=()=>{
+      if(!confirm('Excluir esta parada da rota? Dá para desfazer na notificação.'))return;
+      mostrarCard(null);
+      document.dispatchEvent(new CustomEvent('levrota:excluir-parada',{detail:{id:p.id}}));};
     $('fichaRefinar').onclick=()=>{
       const de=estado.paradas.findIndex(x=>x.id===p.id);
       estado.paradas.splice(de,1);
@@ -756,8 +777,13 @@
     // para a proxima pendente (como no video) e a notificacao aparece.
     const concluirFicha=(anterior)=>{
       avisarApp();
-      const proxima=estado.paradas.find(x=>x.status==='pendente');
-      if(proxima)mostrarCard(proxima);else mostrarCard(null);
+      // Avanco de parada (video, Ajustes): automatico vai para a
+      // proxima pendente; manual fica na ficha marcada, ele decide.
+      if(cfg.avancoParada==='manual')mostrarCard(p);
+      else{
+        const proxima=estado.paradas.find(x=>x.status==='pendente');
+        if(proxima)mostrarCard(proxima);else mostrarCard(null);
+      }
       notificar(anterior);
     };
     const confirmar=$('fichaConfirmar');

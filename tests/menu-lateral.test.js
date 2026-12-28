@@ -296,3 +296,14 @@ teste('botao otimizar liberado enquanto houver otimizacao, bloqueia sem mais (19
  assert(!app.includes('finally{botao.disabled=false'),'render decide o bloqueio, nao o finally');
  assert(css.includes('.btn:disabled{'),'bloqueado visivel, nao so travado');
 });
+
+teste('reanalise videos: lista com resumo/finalizar e rotas salvas com acoes (19:17)',()=>{
+ for(const t of ['id="listaResumo"','id="btnFinalizarRota"','✔️ Finalizar rota'])
+  assert(html.includes(t),t);
+ for(const t of ["$('btnFinalizarRota').onclick","arquivarRotaAtual('finalizada')",
+   'data-rota-acao="renomear"','data-rota-acao="duplicar"',
+   'data-rota-acao="compartilhar"','data-rota-acao="excluir"','navigator.share'])
+  assert(app.includes(t),t);
+ for(const t of ['.lista-resumo{','#listaParadas .parada::before{','.rota-salva{'])
+  assert(css.includes(t),t);
+});
