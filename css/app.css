@@ -893,3 +893,29 @@ body.escuro .proxima{box-shadow:0 6px 22px rgba(0,0,0,.35)}
 /* Rota concluida/sem rota: o aviso interno ja e o card, sem moldura dupla */
 .proxima:has(>.proxima-feita){background:transparent;border:0;border-radius:0;
  overflow:visible;box-shadow:none}
+
+/* Print 29/12 08:08: sacos e otimizar menores, so com icone, ao lado
+   da setinha no cabecalho da rota (antes eram dois botoes grandes com
+   texto ocupando a largura toda abaixo do resumo). A setinha substitui
+   o + no mesmo modelo do card do perfil: para baixo fechada, gira para
+   cima aberta. Os tres com o mesmo tamanho, alinhados, sem cortar o
+   titulo nos dois temas; sem rota, sacos/otimizar somem (so-com-rota)
+   e fica so a setinha. */
+.inicio-cab{align-items:center;gap:8px}
+.inicio-cab-titulo{flex:1;min-width:0}
+.inicio-cab-titulo h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inicio-cab-acoes{display:flex;align-items:center;gap:6px;flex:none}
+.inicio-cab-acoes .inicio-icone-acao,.inicio-cab-acoes .rota-hoje-alternar{
+ width:44px;height:44px;min-height:44px;padding:0;border-radius:13px;
+ display:grid;place-items:center;font-size:1.25rem;line-height:1;flex:none}
+.inicio-cab-acoes .rota-hoje-alternar .icone-seta-baixo{width:22px;height:22px;
+ transition:transform .2s ease}
+.inicio-cab-acoes .rota-hoje-alternar[aria-expanded="true"] .icone-seta-baixo{
+ transform:rotate(180deg)}
+.inicio-cab-acoes .inicio-icone-acao:disabled{opacity:.45}
+@media(max-width:420px){
+ .inicio-cab h2{font-size:1.12rem}
+ .inicio-cab-acoes .inicio-icone-acao,.inicio-cab-acoes .rota-hoje-alternar{
+  width:42px;height:42px;min-height:42px}
+}
+@media print{.inicio-cab-acoes{display:none!important}}

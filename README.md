@@ -119,10 +119,12 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   e adicionar manualmente ficam no menu ☰ (**Editar rota** / **Adicionar
   manualmente** / **Nova rota**). Assim que importa, a rota **já nasce
   otimizada**. As **informações de Rota de hoje nascem fechadas** (estado,
-  progresso e cards de percurso/quantidade/faltam/tempo) e o **+** expande.
-  Na frente ficam só **🧺 Organização dos Sacos** e **✨ Otimizar rota**
+  progresso e cards de percurso/quantidade/faltam/tempo) e a **setinha** (igual à do card do perfil) expande/recolhe.
+  No cabeçalho da rota, ao lado da setinha, ficam só os ícones
+  **🧺 Organização dos Sacos** e **✨ Otimizar rota**
   (enquanto houver otimização o botão fica liberado; quando otimizar não
-  acha mais melhoria, ele bloqueia como **✨ Rota já otimizada** e libera
+  acha mais melhoria, ele bloqueia — **Rota já otimizada** no título do
+  botão — e libera
   sozinho quando algo muda — entregar, adicionar, excluir, reordenar ou
   trocar a partida),
   o card **▶️ Próxima parada**, o **mapa embutido com a rota formada e

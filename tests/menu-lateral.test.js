@@ -37,7 +37,7 @@ teste('mapa embutido na inicial com rota, tela cheia por cima',()=>{
  assert(css.includes('body.tem-rota[data-vista="inicio"] .mapa-painel{display:block}'));
  assert(css.includes('.mapa-painel.tela-cheia{display:flex!important}'));
  assert(app.includes("btn.dataset.acao==='mapa'"));
- assert(html.indexOf('id="cardsResumo"')<html.indexOf('id="btnOrganizacao"'),'cards antes da organizacao');
+ assert(html.indexOf('id="btnOrganizacao"')<html.indexOf('id="cardsResumo"'),'sacos no cabecalho, antes dos cards');
  assert(html.indexOf('id="btnOrganizacao"')<html.indexOf('id="mapaPainel"'),'organizacao antes do mapa');
  assert(html.indexOf('id="mapaPainel"')<html.indexOf('id="painelParadas"'),'mapa antes dos cards dos pacotes');
 });
@@ -198,9 +198,10 @@ teste('inicial limpa: rota de hoje fechada, importar/manual so antes, mapa no ca
    'btnContinuarRotaAnterior','btnDevolverGalpao'])
   assert(html.includes('id="'+id+'"'),id);
  assert(html.includes('id="rotaHojeDetalhes" class="rota-hoje-detalhes" hidden'),'info nasce fechada');
- assert(html.includes('aria-expanded="false"'),'botao + recolhido');
- assert(html.includes('🧺 Organização dos Sacos</button>'),'so o nome no botao');
- assert(html.includes('✨ Otimizar rota</button>'),'otimizar so o nome');
+ assert(html.includes('aria-expanded="false"'),'setinha recolhida');
+ assert(html.includes('aria-label="Organização dos Sacos"><span aria-hidden="true">🧺</span></button>'),'sacos so icone');
+ assert(html.includes('aria-label="Otimizar rota"><span aria-hidden="true">✨</span></button>'),'otimizar so icone');
+ assert(!html.includes('inicio-organizacao'),'sem a faixa grande de botoes com texto');
  assert(!html.includes('btnMostrarMapa'),'sem mapa em tela cheia no topo');
  assert(html.indexOf('btnMapaTelaCheia')>html.indexOf('id="mapaPainel"'),'tela cheia dentro do card do mapa');
  assert(html.includes('inicio-botoes so-sem-rota'),'importar/manual so sem rota');
@@ -308,7 +309,7 @@ teste('tela inicial facilitada: essencial sem abrir o +, proxima abre a ficha',(
 teste('botao otimizar liberado enquanto houver otimizacao, bloqueia sem mais (19:00)',()=>{
  for(const t of ['function assinaturaOtimizacao()','function atualizarBotaoOtimizar()',
    'otimizacaoEsgotadaAssinatura=melhorou?null:assinaturaOtimizacao()',
-   "'✨ Rota já otimizada'",'botao.disabled=!!(semOtimizacao||esgotada)',
+   "'Rota já otimizada'",'botao.disabled=!!(semOtimizacao||esgotada)',
    'atualizarBotaoOtimizar();'])
   assert(app.includes(t),t);
  assert(!app.includes('finally{botao.disabled=false'),'render decide o bloqueio, nao o finally');
@@ -481,5 +482,40 @@ teste('print 29/12 08:03: card da proxima parada sem borda cortada',()=>{
  const larguraCard=360-2*8;
  assert.strictEqual(larguraCard,344);
  assert(larguraCard-6-1>0,'conteudo inteiro dentro da borda unica');
+});
+
+teste('print 29/12 08:08: sacos/otimizar so icone ao lado da setinha',()=>{
+ // Ordem no cabecalho: titulo, saco, otimizar, setinha (no lugar do +).
+ const cab=html.slice(html.indexOf('class="inicio-cab"'),html.indexOf('id="inicioResumoRapido"'));
+ assert(cab.indexOf('tituloRotaHoje')<cab.indexOf('btnOrganizacao')
+  &&cab.indexOf('btnOrganizacao')<cab.indexOf('btnOtimizar')
+  &&cab.indexOf('btnOtimizar')<cab.indexOf('btnAlternarRotaHoje'),'saco e otimizar ao lado da setinha');
+ assert(!cab.includes('>+</button>')&&!cab.includes('Organização dos Sacos</button>')
+  &&!cab.includes('Otimizar rota</button>'),'sem + e sem texto nos botoes');
+ // Setinha igual a do perfil: mesmo SVG, gira para cima aberta; o
+ // clique nao apaga o icone (nada de textContent +/- no toggle).
+ assert(cab.includes('<svg class="icone-seta-baixo" viewBox="0 0 24 24"'),'seta SVG do perfil');
+ const toggle=app.slice(app.indexOf("$('btnAlternarRotaHoje').onclick"),
+  app.indexOf("$('btnInicioImportar').onclick"));
+ assert(!toggle.includes('textContent'),'toggle nao apaga a setinha');
+ assert(toggle.includes("setAttribute('aria-expanded',String(abrir))"),'aria acompanha aberto/fechado');
+ // Otimizar so icone tambem nos estados: bloqueado e otimizando.
+ assert(app.includes("botao.innerHTML='<span aria-hidden=\"true\">✨</span>';"),'icone no estado normal/bloqueado');
+ assert(app.includes("setAttribute('aria-label',esgotada?'Rota já otimizada':'Otimizar rota')"),'estado no aria-label');
+ assert(!app.includes("textContent=esgotada?'✨ Rota já otimizada'"),'sem texto voltando ao botao');
+ // Sem rota os icones somem e fica so a setinha.
+ assert(cab.includes('inicio-icone-acao so-com-rota'),'icones so com rota');
+ // Cascata/geometria a 360px: camada final depois das regras antigas
+ // (.rota-hoje-alternar 52px, .organizacao-btn grande); tres botoes de
+ // 42px + 2 vãos de 6px = 138px; sobra titulo inteiro sem cortar.
+ const camada=css.lastIndexOf('.inicio-cab{align-items:center;gap:8px}');
+ assert(camada>css.indexOf('.rota-hoje-alternar{flex:none;width:52px'),'camada final vence o + antigo');
+ const fim=css.slice(camada);
+ assert(fim.includes('.inicio-cab-acoes .inicio-icone-acao,.inicio-cab-acoes .rota-hoje-alternar{'),'tres botoes na mesma regra');
+ assert(fim.includes('width:44px;height:44px;min-height:44px'),'menores que os grandes de antes');
+ assert(fim.includes('.rota-hoje-alternar[aria-expanded="true"] .icone-seta-baixo{\n transform:rotate(180deg)}'),'seta para cima aberta');
+ const larguraUtil=360-2*8-2*14; // body 8px + padding do card 14px
+ const botoes=3*42+2*6;
+ assert(larguraUtil-botoes-8>=160,'titulo cabe ao lado dos icones a 360px: '+(larguraUtil-botoes-8));
 });
 console.log(`menu-lateral: ${passando}/${total} passando`);

@@ -898,8 +898,10 @@ function atualizarBotaoOtimizar(){
  const esgotada=!semOtimizacao&&estado.otimizacaoEsgotadaAssinatura
   &&estado.otimizacaoEsgotadaAssinatura===assinaturaOtimizacao();
  botao.disabled=!!(semOtimizacao||esgotada);
- botao.textContent=esgotada?'✨ Rota já otimizada':'✨ Otimizar rota';
- botao.title=esgotada?'Não há mais otimização para esta rota — muda algo (entregar, adicionar, reordenar) e o botão libera'
+ // So o icone no botao (29/12 08:08); o estado vai no title/aria-label.
+ botao.innerHTML='<span aria-hidden="true">✨</span>';
+ botao.setAttribute('aria-label',esgotada?'Rota já otimizada':'Otimizar rota');
+ botao.title=esgotada?'Rota já otimizada — não há mais otimização para esta rota; muda algo (entregar, adicionar, reordenar) e o botão libera'
   :semOtimizacao?'Precisa de pelo menos 2 paradas pendentes com ponto para otimizar'
   :'Otimizar a ordem das paradas pendentes';
  botao.setAttribute('aria-disabled',String(botao.disabled));
@@ -949,7 +951,7 @@ $('btnOtimizar').onclick=()=>{
     toast('Nenhuma parada com ponto para otimizar — localize os endereços ou defina a partida (🎯 Meu GPS).');return;}
   if(pendentes.length<2){toast('Precisa de pelo menos 2 paradas pendentes para otimizar.');return;}
   const botao=$('btnOtimizar'),textoBotao=botao.innerHTML;
-  botao.disabled=true;botao.textContent='⏳ Otimizando rota…';
+  botao.disabled=true;botao.innerHTML='<span aria-hidden="true">⏳</span>';botao.title='Otimizando rota…';botao.setAttribute('aria-label','Otimizando rota');
   // Deixa a tela mostrar o aviso antes da conta pesada (100+ paradas).
   setTimeout(()=>{
     try{const stats=otimizarRota();render();
@@ -1135,11 +1137,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-card-proxima-borda')return;
-   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-card-proxima-borda');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-botoes-icone-inicio')return;
+   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-botoes-icone-inicio');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261229-levrota-card-proxima-borda',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261229-levrota-botoes-icone-inicio',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1611,13 +1613,15 @@ $('listaSacos').addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('organizacaoPacotes').classList.contains('oculto'))fecharOrganizacao();});
 
-// Informações da rota de hoje nascem fechadas; + expande, − recolhe.
+// Informações da rota de hoje nascem fechadas; a setinha (igual a do
+// card do perfil) aponta para baixo fechada e para cima aberta.
 $('btnAlternarRotaHoje').onclick=()=>{
  const detalhes=$('rotaHojeDetalhes'),abrir=detalhes.hidden;
  detalhes.hidden=!abrir;
  const btn=$('btnAlternarRotaHoje');
- btn.textContent=abrir?'−':'+';btn.setAttribute('aria-expanded',String(abrir));
- btn.setAttribute('aria-label',(abrir?'Recolher':'Expandir')+' informações da rota de hoje');
+ btn.setAttribute('aria-expanded',String(abrir));
+ const rotulo=(abrir?'Recolher':'Expandir')+' informações da rota de hoje';
+ btn.setAttribute('aria-label',rotulo);btn.title=rotulo;
 };
 $('btnInicioImportar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota');
  setTimeout(()=>$('zonaUpload').scrollIntoView({behavior:'smooth',block:'center'}),80);};
