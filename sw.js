@@ -1,5 +1,5 @@
-const CACHE='levrota-20261229-cards-assunto';
-const ARQUIVOS=['./','index.html','css/app.css?v=20261229-levrota-cards-assunto','js/firebase-config.js?v=20261229-levrota-cards-assunto','js/firebase-acesso.js?v=20261229-levrota-cards-assunto','js/rota-core.js?v=20261229-levrota-cards-assunto','js/mapa.js?v=20261229-levrota-cards-assunto','js/app.js?v=20261229-levrota-cards-assunto','manifest.webmanifest','icon.svg'];
+const CACHE='levrota-20261229-cards-cima-coloridos';
+const ARQUIVOS=['./','index.html','css/app.css?v=20261229-levrota-cards-cima-coloridos','js/firebase-config.js?v=20261229-levrota-cards-cima-coloridos','js/firebase-acesso.js?v=20261229-levrota-cards-cima-coloridos','js/rota-core.js?v=20261229-levrota-cards-cima-coloridos','js/mapa.js?v=20261229-levrota-cards-cima-coloridos','js/app.js?v=20261229-levrota-cards-cima-coloridos','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 // Rede primeiro, sem cache HTTP: versao nova nunca mistura HTML novo com

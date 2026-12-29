@@ -119,7 +119,7 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   e adicionar manualmente ficam no menu ☰ (**Editar rota** / **Adicionar
   manualmente** / **Nova rota**). Assim que importa, a rota **já nasce
   otimizada**. As **informações de Rota de hoje nascem fechadas** (estado,
-  progresso e cards de percurso/quantidade/faltam/tempo) e a **setinha** (igual à do card do perfil) expande/recolhe.
+  progresso e cards de concluídas/tempo restante/já percorridos) e a **setinha** (igual à do card do perfil) expande/recolhe.
   No cabeçalho da rota, ao lado da setinha, ficam só os ícones
   **🧺 Organização dos Sacos** e **✨ Otimizar rota**
   (enquanto houver otimização o botão fica liberado; quando otimizar não
@@ -259,9 +259,10 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 3. Toque no usuário no topo para criar/trocar usuários, se for compartilhar o aparelho.
 4. Defina o ponto de partida (🎯 Meu GPS) e importe as paradas — a rota já nasce otimizada. Toque em **🧺 Organização dos Sacos** para separar os sacos por parada antes de carregar.
 5. Na tela inicial, sem abrir nada, já aparece quantas paradas faltam, a
-   chegada estimada, o km que falta e a barra de progresso; a **setinha** da
-   **Rota de hoje** abre só o complementar (concluídas, percurso total e
-   tempo estimado total), sem repetir o resumo rápido. Tocando no endereço da
+   chegada estimada, o km que falta e a barra de progresso, nos cards
+   coloridos por assunto (paradas, tempo e distância); a **setinha** da
+   **Rota de hoje** abre só o complementar (concluídas, tempo restante e
+   já percorridos), sem repetir o resumo rápido. Tocando no endereço da
    **Próxima parada**, abre a ficha dela no mapa (lado da rua).
 6. Em cada parada, o card é prático e só com ícones, sempre nesta ordem:
    **Mapa** (navega no GPS padrão — Maps, ou Waze se escolhido no menu),
