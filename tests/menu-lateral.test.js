@@ -367,7 +367,7 @@ teste('revisao prints: texto no i, plural, chegada com dia e card enxuto (20:16-
  assert(!telaCheia.includes('r="6.5"'),'tela cheia outro icone');
  // ... ao lado dos tres botoes, nao sozinho numa linha
  assert(css.includes('.parada .acoes{display:grid;grid-template-columns:1fr auto;'),'acoes lado a lado');
- assert(css.includes('.acoes-mais[open]{grid-column:1/-1}'),'aberto ocupa a linha de baixo');
+ assert(css.lastIndexOf('.acoes-mais[open]{grid-column:auto}')>css.indexOf('.acoes-mais[open]{grid-column:1/-1}'),'aberto nao cai sozinho (prints 20:45)');
  assert(css.includes('details.info-i>summary{'),'i estilizado');
  // proprio card sem botao desativado
  assert(!app.includes("${atual?' disabled':''}"),'sem disabled no proprio card');
@@ -385,5 +385,22 @@ teste('print gerenciador 20:39: topo sem retangulo e Como funciona inteiro',()=>
  assert(css.includes('.topo:not(.inicio-topo){backdrop-filter'),'topo profissional fora da inicial');
  const fim=css.lastIndexOf('.inicio .inicio-topo{background:transparent;border-bottom:0;backdrop-filter:none}');
  assert(fim>css.indexOf('.topo:not(.inicio-topo)'),'inicial transparente por ultimo');
+});
+teste('prints 20:45: ... na mesma linha, chips em grade e topo sem grade',()=>{
+ // cascata: a camada final vence as regras antigas de mesma especificidade
+ const ultimo=trecho=>css.lastIndexOf(trecho);
+ assert(ultimo('.acoes-mais{display:contents}')>css.indexOf('.acoes-mais{display:grid}'),'details nao vira bloco proprio');
+ assert(css.includes('.acoes-mais>summary{grid-column:2;grid-row:1;'),'... ao lado dos tres botoes');
+ assert(css.includes('.acoes-mais .acoes-secundarias{grid-column:1/-1;grid-row:2}'),'secundarias na linha toda abaixo');
+ assert(ultimo('.inicio-resumo-rapido{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))')
+   >css.indexOf('.inicio-resumo-rapido{display:flex'),'resumo rapido em 3 colunas iguais');
+ assert(css.includes('.proxima-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))'),'meta da proxima em grade');
+ const inicioFinal=css.slice(ultimo('.inicio{background:'));
+ assert(!inicioFinal.includes('linear-gradient(rgba(255,255,255,.10) 1px'),'topo sem linhas de grade');
+ // linguagem do motorista e Stop junto da distancia
+ assert(!app.includes("'tratada'")&&app.includes("plural(r.done,'concluída')"),'concluidas, nao tratadas');
+ assert(app.includes("' · Stop '+esc(p.paradaOriginal)"),'Stop no chip da distancia');
+ assert(!app.includes("'<span>📦 Entrega</span>'"),'sem chip Entrega duplicado');
+ assert(app.includes('pacote-complemento'),'complemento no card do pacote');
 });
 console.log(`menu-lateral: ${passando}/${total} passando`);

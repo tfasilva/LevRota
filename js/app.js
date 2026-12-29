@@ -151,7 +151,9 @@ function pacotesDaParada(p){
  const expandidos=[];
  pedidos.forEach(ped=>{
   const qtd=Math.max(1,+ped.packages||1);
-  for(let k=0;k<qtd;k++)expandidos.push({code:ped.code||'',sequence:ped.sequence??null});
+  const complemento=RotaCore.complementoEndereco
+   ?RotaCore.complementoEndereco(ped.address||'',ped.bairro||p.bairro,ped.city||p.cidade):'';
+  for(let k=0;k<qtd;k++)expandidos.push({code:ped.code||'',sequence:ped.sequence??null,complemento});
  });
  const total=Math.max(expandidos.length,Math.max(1,+p.packages||1));
  while(expandidos.length<total)expandidos.push({code:'',sequence:null});
@@ -171,6 +173,7 @@ function cardsPacotes(p,posicaoRota){
     <span class="pacote-card-corpo">
       <strong>${pacote.sequence!=null?'Ordem #'+pacote.sequence:'Sem ordem'}${pacote.total>1?' · Pacote '+pacote.indice+' de '+pacote.total:''}</strong>
       <small title="ID / código">${pacote.code?esc(pacote.code):'Sem código na lista'}</small>
+      ${pacote.complemento?'<small class="pacote-complemento">📍 '+esc(pacote.complemento)+'</small>':''}
     </span>
     ${p._sacoNumero?`<span class="selo saco">🧺 Saco ${p._sacoNumero}</span>`:''}
   </article>`).join('')+'</div>';
@@ -366,7 +369,7 @@ function render(){
   $('inicioResumoRapido').innerHTML=r.totalStops
     ?(r.pending
       ?`<span>⏳ Faltam <strong>${r.pending} paradas</strong> (${r.packagesPending} pacotes)</span><span>🏁 Chegada <strong>${fmtChegada(r.eta)}</strong></span><span>🛣️ Faltam <strong>${fmtDist(r.remainingKm)}</strong></span>`
-      :`<span>🎉 <strong>Rota concluída</strong> — ${r.done}/${r.totalStops} paradas tratadas</span>`)
+      :`<span>🎉 <strong>Rota concluída</strong> — ${r.done}/${r.totalStops} paradas concluídas</span>`)
     :'<span>📋 Importe a lista do dia ou insira as paradas manualmente.</span>';
   $('contadorParadas').textContent=estado.paradas.length?`— ${estado.paradas.length} no dia`+(semPonto?` · ${semPonto} sem ponto no mapa`:''):'';
   if(document.activeElement!==$('partida'))$('partida').value=estado.partida.label||'';
@@ -450,7 +453,7 @@ function renderProxima(r){
   const i=estado.paradas.findIndex(p=>p.status==='pendente');
   if(i<0){
     caixa.innerHTML=estado.paradas.length
-      ?`<div class="proxima-feita">🎉 <strong>Rota concluída!</strong><span>Todas as paradas foram tratadas. Ao encerrar, ela vai para os relatórios e a página inicial fica livre para uma nova importação.</span>
+      ?`<div class="proxima-feita">🎉 <strong>Rota concluída!</strong><span>Todas as paradas foram concluídas. Ao encerrar, ela vai para os relatórios e a página inicial fica livre para uma nova importação.</span>
         <span class="proxima-acoes"><button class="btn" data-proxima="relatorio">📊 Ver relatório</button>
         <button class="btn primario" data-proxima="concluir">✅ Encerrar rota e liberar nova importação</button></span></div>`
       :'<div class="proxima-feita">🧭 <strong>Nenhuma rota ainda</strong><span>Importe a lista do dia para a próxima parada aparecer aqui.</span></div>';
@@ -469,7 +472,7 @@ function renderProxima(r){
      <span>${esc([p.bairro,p.cidade].filter(Boolean).join(' - '))}${p.name?' · 👤 '+esc(p.name):''}</span></div></button>
    <div class="proxima-meta">
      <span>📦 ${p.packages||1} pacote${(p.packages||1)>1?'s':''}</span>
-     ${p.tipo==='coleta'?'<span>🔙 Coleta</span>':'<span>📦 Entrega</span>'}
+     ${p.tipo==='coleta'?'<span>🔙 Coleta</span>':''}
      ${km!=null?`<span>🚗 ${fmtDist(km)}</span>`:''}
      ${eta?`<span>🏁 ${fmtChegada(eta)}</span>`:''}
      ${p.window?`<span>🕐 ${esc(p.window)}</span>`:''}
@@ -565,7 +568,7 @@ function renderLista(r){
     const links=linksParada(p);
     li.innerHTML=`<div class="cab"><div class="num" title="Posição na rota">${i+1}</div><div>
       <div class="end">${esc(p.enderecoBase||p.address)}</div>${(p.bairro||p.cidade||p.cep)?'<div class="meta">'+esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))+'</div>':''}
-      <div class="parada-chips">${selo}${p.tipo==='coleta'?'<span class="selo coleta">🔙 Coleta</span>':''}${p.carregado?'<span class="selo ok">✅ Carregado</span>':''}${p.name?'<span class="parada-chip">👤 '+esc(p.name)+'</span>':''}${etaPorId[p.id]?'<span class="parada-chip">🏁 '+fmtChegada(etaPorId[p.id])+'</span>':''}${alertaJanela(p,etaPorId[p.id])}${p.window?'<span class="parada-chip">🕐 '+esc(p.window)+'</span>':''}${leg!=null?'<span class="parada-chip">🚗 '+fmtDist(leg)+' '+legRotulo+'</span>':''}${p.paradaOriginal?'<span class="parada-chip">📍 Stop '+esc(p.paradaOriginal)+'</span>':''}${(p.priority??1)!==1?'<span class="parada-chip">'+prio+'</span>':''}</div>
+      <div class="parada-chips">${selo}${p.tipo==='coleta'?'<span class="selo coleta">🔙 Coleta</span>':''}${p.carregado?'<span class="selo ok">✅ Carregado</span>':''}${p.name?'<span class="parada-chip">👤 '+esc(p.name)+'</span>':''}${etaPorId[p.id]?'<span class="parada-chip">🏁 '+fmtChegada(etaPorId[p.id])+'</span>':''}${alertaJanela(p,etaPorId[p.id])}${p.window?'<span class="parada-chip">🕐 '+esc(p.window)+'</span>':''}${leg!=null?'<span class="parada-chip">🚗 '+fmtDist(leg)+' '+legRotulo+(p.paradaOriginal?' · Stop '+esc(p.paradaOriginal):'')+'</span>':(p.paradaOriginal?'<span class="parada-chip">📍 Stop '+esc(p.paradaOriginal)+'</span>':'')}${(p.priority??1)!==1?'<span class="parada-chip">'+prio+'</span>':''}</div>
       ${!temPonto(p)?'<p class="parada-aviso">⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.</p>':''}
       ${p.note?'<p class="parada-obs">📝 '+esc(p.note)+'</p>':''}${p.doneAt?'<p class="parada-obs">🕐 '+esc(p.doneAt)+(textoDuracaoReal(p)?' · '+textoDuracaoReal(p):'')+'</p>':''}${p.recebedor?'<p class="parada-obs">✍️ Recebido por: '+esc(p.recebedor)+'</p>':''}${p.motivoFalha?'<p class="parada-obs">⚠️ Motivo: '+esc(p.motivoFalha)+'</p>':''}</div></div>
       ${cardsPacotes({...p,_sacoNumero:sacoPorId[p.id]},i+1)}
@@ -618,7 +621,7 @@ function renderLista(r){
   }
   const resumoLista=$('listaResumo');
   if(resumoLista)resumoLista.textContent=estado.paradas.length
-   ?plural(r.pending,'pendente')+' · '+plural(r.done,'tratada'):'';
+   ?plural(r.pending,'pendente')+' · '+plural(r.done,'concluída'):'';
   const btnFinalizar=$('btnFinalizarRota');
   if(btnFinalizar)btnFinalizar.classList.toggle('oculto',!estado.paradas.length);
   $('listaVazia').style.display=visiveis?'none':'block';
@@ -1133,11 +1136,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-gerenciador')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-gerenciador');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-prints-inicial-lista-mapa')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-prints-inicial-lista-mapa');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-gerenciador',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-prints-inicial-lista-mapa',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();

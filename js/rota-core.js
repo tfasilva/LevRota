@@ -435,14 +435,36 @@ function summarize(start,stops,settings,now){
 
 // Mesmo endereço = UMA parada com vários pacotes (pedido dele em 28/12:
 // "quando tem mais de 1 pacote na mesma parada, tem que diminuir a parada").
-// Agrupa pelo endereço exato normalizado (+bairro/cidade/CEP quando há),
-// nunca pelo Stop do arquivo, que junta casas diferentes. Status/tipo
-// diferentes não se juntam (entregue não engole pendente do mesmo endereço).
+// Prints 20:45: a mesma casa aparecia em duas paradas seguidas a 0 m só
+// porque o complemento mudava ("portão azul" x "pé de jaca na frente").
+// A chave é rua + número (+CEP, ou bairro/cidade sem CEP): complemento
+// não separa parada, e fica guardado em cada pacote. Nunca pelo Stop do
+// arquivo, que junta casas diferentes. Status/tipo diferentes não se
+// juntam (entregue não engole pendente do mesmo endereço).
+function complementoEndereco(endereco,bairro,cidade){
+ const partes=String(endereco||'').split(',').map(x=>x.trim()).filter(Boolean);
+ if(partes.length<3)return '';
+ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const resto=partes.slice(2).filter(x=>{
+  const n=norm(x);
+  return n&&n!==norm(bairro)&&n!==norm(cidade)&&!/^\d{5}-?\d{3}$/.test(x.trim());
+ });
+ return resto.join(', ');
+}
+function enderecoSemComplemento(endereco){
+ const partes=String(endereco||'').split(',').map(x=>x.trim()).filter(Boolean);
+ return partes.length>=2?partes.slice(0,2).join(', '):String(endereco||'').trim();
+}
 function chaveEndereco(p){
  const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   .toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const info=infoRua(p);
+ const cep=norm(p.cep||p.zip);
+ if(info.rua&&info.numero!=null)
+  return ['rua-numero',info.rua,info.numero,cep||norm(p.bairro)+'|'+norm(p.cidade||p.city)].join('|');
  const base=norm(p.enderecoBase||p.address);
- if(base)return [base,norm(p.bairro),norm(p.cidade||p.city),norm(p.cep||p.zip)].join('|');
+ if(base)return [base,norm(p.bairro),norm(p.cidade||p.city),cep].join('|');
  return pontoValido(p)?'geo:'+p.lat.toFixed(6)+','+p.lng.toFixed(6):'';
 }
 function agruparParadas(paradas){
@@ -473,6 +495,13 @@ function agruparParadas(paradas){
   e.sequencias=unicos(e.sequencias,p.sequencias).map(Number).sort((a,b)=>a-b);
   const ordens=unicos([e.ordemPacote], [p.ordemPacote]).map(Number);
   e.ordemPacote=ordens.length?Math.min(...ordens):null;
+  const compE=complementoEndereco(e.enderecoBase||e.address,e.bairro,e.cidade||e.city);
+  const compP=complementoEndereco(p.enderecoBase||p.address,p.bairro,p.cidade||p.city);
+  e.complementos=unicos([...(e.complementos||[]),compE,compP]);
+  if(e.complementos.length>1){
+   e.enderecoBase=enderecoSemComplemento(e.enderecoBase||e.address);
+   e.address=e.enderecoBase;
+  }
   e.paradaOriginal=juntarTexto(e.paradaOriginal,p.paradaOriginal);
   e.name=juntarTexto(e.name,p.name);e.phone=juntarTexto(e.phone,p.phone);
   e.window=juntarTexto(e.window,p.window);e.note=juntarTexto(e.note,p.note);
@@ -715,5 +744,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,pontoValido,corrigirPonto,enderecoBusca,decidirPontoEndereco,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,pontoValido,corrigirPonto,enderecoBusca,decidirPontoEndereco,complementoEndereco,enderecoSemComplemento,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });
