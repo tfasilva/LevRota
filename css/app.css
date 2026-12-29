@@ -935,3 +935,23 @@ body.escuro .proxima{box-shadow:0 6px 22px rgba(0,0,0,.35)}
 .cards-essenciais .card small{text-align:center;line-height:1.3}
 .cards-essenciais .card:nth-child(2){border-top-color:var(--azul)}
 .cards-essenciais .card:nth-child(3){border-top-color:var(--ambar)}
+
+/* Print 29/12 08:39: cards de cima (resumo rapido) coloridos tambem.
+   Causa: eles usavam o fundo cinza generico var(--bg), sem a cor por
+   assunto dos cards do detalhe. Agora a mesma cor da coluna de baixo
+   (paradas verde, tempo azul, distancia ambar): faixa superior igual
+   a do detalhe, fundo tingido suave e borda no tom, nos dois temas
+   (color-mix com var(--card) acompanha claro/escuro e o texto segue
+   var(--texto), com contraste). Rota concluida/sem rota (card unico)
+   fica no verde da marca. */
+.inicio-resumo-rapido span{border-top:5px solid var(--marca);
+ background:linear-gradient(160deg,color-mix(in srgb,var(--marca) 13%,var(--card)),var(--card));
+ border-color:color-mix(in srgb,var(--marca) 35%,var(--borda));
+ box-shadow:0 3px 12px rgba(10,40,30,.06)}
+.inicio-resumo-rapido span:nth-child(2){border-top-color:var(--azul);
+ background:linear-gradient(160deg,color-mix(in srgb,var(--azul) 13%,var(--card)),var(--card));
+ border-color:color-mix(in srgb,var(--azul) 35%,var(--borda))}
+.inicio-resumo-rapido span:nth-child(3){border-top-color:var(--ambar);
+ background:linear-gradient(160deg,color-mix(in srgb,var(--ambar) 15%,var(--card)),var(--card));
+ border-color:color-mix(in srgb,var(--ambar) 38%,var(--borda))}
+body.escuro .inicio-resumo-rapido span{box-shadow:0 3px 12px rgba(0,0,0,.3)}

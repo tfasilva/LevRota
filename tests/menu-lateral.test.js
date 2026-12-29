@@ -584,4 +584,26 @@ teste('print 29/12 08:24: cards centrados, por assunto e sem duplicar',()=>{
  const larguraUtil=360-2*8-2*14, card=(larguraUtil-2*8)/3;
  assert(card>90,'card cabe a 360px: '+card);
 });
+teste('cards de cima coloridos por assunto (print 29/12 08:39)',()=>{
+ // Causa: resumo rapido no fundo cinza generico var(--bg), sem a cor
+ // por assunto dos cards do detalhe. Agora faixa superior + fundo
+ // tingido na mesma cor da coluna de baixo, nos dois temas.
+ const camada=css.lastIndexOf('.inicio-resumo-rapido span{border-top:5px solid var(--marca)');
+ assert(camada>css.indexOf('.inicio-resumo-rapido span{background:var(--bg)'),
+  'camada colorida vence o fundo cinza generico');
+ const fim=css.slice(camada);
+ for(const t of ['color-mix(in srgb,var(--marca) 13%,var(--card))',
+   '.inicio-resumo-rapido span:nth-child(2){border-top-color:var(--azul)',
+   'color-mix(in srgb,var(--azul) 13%,var(--card))',
+   '.inicio-resumo-rapido span:nth-child(3){border-top-color:var(--ambar)',
+   'color-mix(in srgb,var(--ambar) 15%,var(--card))',
+   'body.escuro .inicio-resumo-rapido span{'])
+  assert(fim.includes(t),t);
+ // Mesma cor por assunto em cima e embaixo: tempo azul, distancia ambar.
+ assert(css.includes('.cards-essenciais .card:nth-child(2){border-top-color:var(--azul)}'));
+ assert(css.includes('.cards-essenciais .card:nth-child(3){border-top-color:var(--ambar)}'));
+ // Geometria a 360px segue: 3 colunas iguais, texto inteiro centrado.
+ const larguraUtil=360-2*8-2*14, card=(larguraUtil-2*6)/3;
+ assert(card>90,'card de cima cabe a 360px: '+card);
+});
 console.log(`menu-lateral: ${passando}/${total} passando`);
