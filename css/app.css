@@ -350,11 +350,10 @@ body.escuro .inicio-selo-rota{background:#173a2d;color:#7fe3bb;border-color:#245
 body.escuro .inicio-btn-nova{color:#55d6a4}
 body.escuro .inicio-btn-nova .inicio-acao-icone{background:#173a2d}
 .inicio-adicionar{width:100%;margin-top:10px;min-height:52px;color:var(--azul)}
-.cards-essenciais{grid-template-columns:repeat(4,1fr)}
+.cards-essenciais{grid-template-columns:repeat(3,1fr)}
 .cards-essenciais .card{border-top:5px solid var(--marca);text-align:left;padding:13px}
 .cards-essenciais .card:nth-child(2){border-top-color:var(--ambar)}
 .cards-essenciais .card:nth-child(3){border-top-color:var(--azul)}
-.cards-essenciais .card:nth-child(4){border-top-color:var(--roxo)}
 .cards-essenciais .card b{font-size:1.35rem}
 .acao-destaque{display:flex;align-items:center;justify-content:center;gap:11px;text-align:left;min-height:68px}
 .acao-destaque>span:first-child{font-size:1.45rem}
@@ -403,8 +402,9 @@ body.escuro .formatos i:nth-child(3){background:#453410;color:#f3cd7a}
 @media(max-width:640px){
  .inicio-acoes{padding:14px}.inicio-botoes{grid-template-columns:1fr}
  .inicio-acao-principal{min-height:66px}
- .cards-essenciais{grid-template-columns:repeat(2,1fr)}
- .cards-essenciais .card b{font-size:1.2rem}
+ .cards-essenciais{grid-template-columns:repeat(3,1fr);gap:8px}
+ .cards-essenciais .card{padding:11px 9px}
+ .cards-essenciais .card b{font-size:1.08rem;overflow-wrap:anywhere}
  .passos-rota li{justify-content:center;text-align:center;flex-direction:column;gap:5px;padding:9px 4px}
  .ferramentas-rota{grid-template-columns:repeat(2,1fr)}
  .grade-manual,#mapeamentoCampos{grid-template-columns:1fr}
@@ -613,6 +613,7 @@ body.tem-rota .so-sem-rota{display:none!important}
 .inicio-passo-rapido{margin:12px 0 0;text-align:center;color:var(--muted);font-size:.88rem;font-weight:700}
 .rota-hoje-detalhes{margin-top:10px}
 .rota-hoje-detalhes .inicio-estado{margin:0 0 10px;line-height:1.5}
+.rota-hoje-detalhes .inicio-estado:empty{display:none}
 .inicio-organizacao .organizacao-btn,.inicio-organizacao .organizacao-secundario{
  justify-content:center;text-align:center;font-size:1.05rem;font-weight:900}
 .virada-dia{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.55);

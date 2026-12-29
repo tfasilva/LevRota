@@ -259,8 +259,9 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 3. Toque no usuário no topo para criar/trocar usuários, se for compartilhar o aparelho.
 4. Defina o ponto de partida (🎯 Meu GPS) e importe as paradas — a rota já nasce otimizada. Toque em **🧺 Organização dos Sacos** para separar os sacos por parada antes de carregar.
 5. Na tela inicial, sem abrir nada, já aparece quantas paradas faltam, a
-   chegada estimada, o km que falta e a barra de progresso; o **+** da
-   **Rota de hoje** abre os cards completos. Tocando no endereço da
+   chegada estimada, o km que falta e a barra de progresso; a **setinha** da
+   **Rota de hoje** abre só o complementar (concluídas, percurso total e
+   tempo estimado total), sem repetir o resumo rápido. Tocando no endereço da
    **Próxima parada**, abre a ficha dela no mapa (lado da rua).
 6. Em cada parada, o card é prático e só com ícones, sempre nesta ordem:
    **Mapa** (navega no GPS padrão — Maps, ou Waze se escolhido no menu),

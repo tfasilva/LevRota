@@ -140,7 +140,7 @@ function codigosParada(p){const lista=[...(p.codes||[]),p.code,...(p.pedidos||[]
  return [...new Set(lista)];}
 function ordensPacoteParada(p){return RotaCore.ordensPacote?RotaCore.ordensPacote(p):(p.sequencias||[]);}
 function rotuloOrdemPacote(p){const ordens=ordensPacoteParada(p);
- return ordens.length?'Ordem do pacote '+ordens.map(n=>'#'+n).join(', '):'';}
+ return ordens.length?'Ordem '+ordens.map(n=>'#'+n).join(', '):'';} // chip: icone + Ordem + numero (print 08:18)
 // Um card separado para cada pacote da parada. Se a parada tem mais de
 // um, os cards ficam agrupados nela, cada um com a ordem do pacote
 // (Sequence) e o ID/código dele. Sem código na lista, diz sem código —
@@ -351,13 +351,17 @@ function render(){
   const tempoTotalMin=r.totalKm/(estado.cfg.velocidade||28)*60
     +estado.paradas.reduce((a,x)=>a+(x.duracaoMin!=null?x.duracaoMin:(estado.cfg.paradaMin||0)),0)
     +((estado.cfg.pausaMin&&estado.cfg.pausaApos&&r.totalStops>estado.cfg.pausaApos)?estado.cfg.pausaMin:0);
+  // Detalhe aberto sem duplicar (print 29/12 08:15): faltam paradas/
+  // pacotes, chegada e km que falta ja estao no resumo rapido acima.
+  // Aqui so o complementar: progresso concluido, percurso total com o
+  // ja percorrido e tempo total com o restante estimado.
   $('cardsResumo').innerHTML=[
-    ['🛣️ Percurso total',fmtDist(r.totalKm),'faltam '+fmtDist(r.remainingKm)],
-    ['📦 Quantidade total',r.totalStops+' paradas',r.packages+' pacotes'],
-    ['⏳ Quantos faltam',r.pending+' paradas',r.packagesPending+' pacotes','pendentes'],
+    ['✅ Concluídas',r.done+'/'+r.totalStops,
+     'paradas · '+r.packagesDone+'/'+r.packages+' pacotes'],
+    ['🛣️ Percurso total',fmtDist(r.totalKm),'percorridos '+fmtDist(r.doneKm)],
     ['⏱️ Tempo estimado total',RotaCore.fmtMin(tempoTotalMin),
-     r.pending?'chegada '+fmtChegada(r.eta):'rota concluída']
-  ].map(([t,v,sub,classe])=>`<div class="card${classe?' '+classe:''}"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
+     r.pending?'restante '+RotaCore.fmtMin(r.remainMin):'rota concluída']
+  ].map(([t,v,sub])=>`<div class="card"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
   const rotuloOrdem=estado.otimizadaEm?'✨ ordem otimizada':'ordem atual — toque em Otimizar';
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
     if(el){el.textContent=rotuloOrdem;el.className='selo '+(estado.otimizadaEm?'ok':'pend');}});
@@ -381,9 +385,10 @@ function render(){
   if($('cfgTema'))$('cfgTema').value=estado.tema;
   if($('cfgUnidadeDistancia'))$('cfgUnidadeDistancia').value=estado.cfg.unidadeDistancia==='milhas'?'milhas':'km';
   $('cfgPausa').value=estado.cfg.pausaMin||0;$('cfgPausaApos').value=estado.cfg.pausaApos||0;$('cfgCombustivel').value=estado.cfg.combustivel||'';$('cfgConsumo').value=estado.cfg.consumo||10;
+  // Sem frase repetindo o resumo rapido e os cards: com rota, aqui so
+  // aparece o aviso que falta (sem ponto de partida); senao fica vazio.
   $('inicioEstado').innerHTML=r.totalStops
-    ?`${estado.data===hoje()?'Rota de hoje':'Rota de '+estado.data}: <strong>${r.done}/${r.totalStops} paradas</strong> · <strong>${r.packages} pacotes</strong> · faltam <strong>${r.pending} paradas (${r.packagesPending} pacotes)</strong> · chegada estimada <strong>${r.pending?fmtChegada(r.eta):'—'}</strong>.`
-      +(temPonto(estado.partida)?'':'<br>⚠️ <strong>Sem ponto de partida</strong>: os km contam só entre as paradas. Defina em ☰ → 📍 Ponto de partida e GPS para incluir o deslocamento até a primeira.')
+    ?(temPonto(estado.partida)?'':'⚠️ <strong>Sem ponto de partida</strong>: os km contam só entre as paradas. Defina em ☰ → 📍 Ponto de partida e GPS para incluir o deslocamento até a primeira.')
     :'Sem rota para hoje: importe a lista do dia ou insira as paradas manualmente. Ao importar, a rota já nasce otimizada.';
   renderDashboard(r);renderProxima(r);
   const badge=(nome,valor)=>{const el=document.querySelector('[data-badge="'+nome+'"]');if(el)el.textContent=valor;};
@@ -1137,11 +1142,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-botoes-icone-inicio')return;
-   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-botoes-icone-inicio');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-sem-duplicar')return;
+   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-sem-duplicar');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261229-levrota-botoes-icone-inicio',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261229-levrota-sem-duplicar',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();

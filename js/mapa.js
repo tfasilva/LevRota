@@ -674,7 +674,7 @@
         <span class="ficha-chip ficha-situacao ${p.status}">${p.status==='entregue'?'✅ Entregue':p.status==='falhou'?'✕ Não entregue':'⏳ Pendente'}</span>
         ${lado?`<span class="ficha-chip">${lado==='esquerdo'?'⬅️ Lado esquerdo da rua':'➡️ Lado direito da rua'}</span>`:''}
         ${p.window?`<span class="ficha-chip">🕐 ${esc(p.window)}</span>`:''}
-        ${ordens.length?`<span class="ficha-chip">📦 Ordem do pacote ${ordens.map(n=>'#'+n).join(', ')}</span>`:''}
+        ${ordens.length?`<span class="ficha-chip">🏷️ Ordem ${ordens.map(n=>'#'+n).join(', ')}</span>`:''}
         ${codigos.length?`<span class="ficha-chip">🏷️ ${esc(codigos[0])}${codigos.length>1?' +'+(codigos.length-1):''}</span>`:''}
       </div>
       <!-- Mapa | Entregue | Nao entregue visiveis ao abrir a ficha (19:04), nao no rodape fora da tela. -->

@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261229-levrota-botoes-icone-inicio';
+ const v='20261229-levrota-sem-duplicar';
  assert(html.split(v).length-1===6);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261229-card-proxima-borda'")&&sw.split(v).length-1===6);
+ assert(sw.includes("CACHE='levrota-20261229-sem-duplicar'")&&sw.split(v).length-1===6);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
@@ -61,7 +61,7 @@ teste('Sequence nomeada como ordem do pacote em toda a tela',()=>{
   assert(app.includes(trecho),trecho);
  assert(html.includes('número da ordem do pacote (Sequence)'));
  assert(html.includes('ordem do pacote'));
- assert(mapa.includes('Ordem do pacote '));
+ assert(mapa.includes('🏷️ Ordem ${ordens'));
  assert(!app.includes('Onde está a sequência'));
 });
 teste('erro no login aparece: toast por cima do bloqueio e motivo fixo no card',()=>{
