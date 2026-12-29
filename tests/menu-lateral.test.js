@@ -139,7 +139,7 @@ teste('relatorio do dia completo: dia, paradas, km, duracao total, media e cada 
 
 teste('sem rota so importar/manual; com rota cards no topo',()=>{
  for(const trecho of ['so-com-rota','Sem rota para hoje: importe a lista do dia ou insira as paradas manualmente',
-   '✅ Concluídas','🛣️ Percurso total','⏱️ Tempo estimado total',
+   '✅ Concluídas','⏱️ Tempo restante','🛣️ Já percorridos',
    "classList.toggle('tem-rota'","classList.toggle('sem-rota'"])
   assert((html+app).includes(trecho),trecho);
  assert(css.includes('body.sem-rota .so-com-rota{display:none!important}'));
@@ -523,11 +523,10 @@ teste('print 29/12 08:15: detalhe da rota sem informacao duplicada',()=>{
  // Causa: a frase expandida repetia resumo rapido + cards, e os cards
  // repetiam faltam/chegada/km do resumo rapido. Agora cada dado tem um
  // lugar: rapido = faltam/chegada/km que falta; detalhe = concluidas,
- // percurso total/percorridos e tempo total/restante.
+ // concluidas, tempo restante e ja percorridos (sem repetir o rapido).
  const cards=app.slice(app.indexOf("$('cardsResumo').innerHTML=["),
   app.indexOf('const rotuloOrdem='));
- for(const t of ['✅ Concluídas','🛣️ Percurso total','⏱️ Tempo estimado total',
-   "'percorridos '+fmtDist(r.doneKm)","'restante '+RotaCore.fmtMin(r.remainMin)"])
+ for(const t of ['✅ Concluídas','⏱️ Tempo restante','🛣️ Já percorridos'])
   assert(cards.includes(t),t);
  for(const t of ['Quantidade total','Quantos faltam',"'faltam '+fmtDist(r.remainingKm)",
    "'chegada '+fmtChegada(r.eta)"])
@@ -553,5 +552,36 @@ teste('print 29/12 08:18: chip so icone + Ordem + numero do pacote',()=>{
  const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
  assert(mapa.includes('🏷️ Ordem ${ordens'),'mesmo rotulo na ficha');
  assert(!mapa.includes('Ordem do pacote ${ordens'),'sem texto longo no chip da ficha');
+});
+teste('print 29/12 08:24: cards centrados, por assunto e sem duplicar',()=>{
+ // Ordem de cima para baixo por assunto: paradas, tempo, distancia,
+ // igual as colunas do resumo rapido (faltam paradas, chegada, faltam km).
+ const cards=app.slice(app.indexOf("$('cardsResumo').innerHTML=["),
+  app.indexOf('const rotuloOrdem='));
+ const i1=cards.indexOf('✅ Concluídas'),i2=cards.indexOf('⏱️ Tempo restante'),
+  i3=cards.indexOf('🛣️ Já percorridos');
+ assert(i1>=0&&i1<i2&&i2<i3,'colunas por assunto: paradas, tempo, distancia');
+ // Duplicado fora: percurso total (= km que falta no inicio) e tempo
+ // total (= restante no inicio); entrou o que faz diferenca.
+ for(const t of ['Percurso total',"'percorridos '","'restante '+",'Tempo estimado total'])
+  assert(!cards.includes(t),'duplicado fora: '+t);
+ for(const t of ["entregues+' entregues · '+naoEntregues+' não entregues'",
+   "'média de '+fmtMin1(r.remainMin/r.pending)+' por parada'",
+   "pctPercurso+'% do percurso total'"])
+  assert(cards.includes(t),'informacao pertinente: '+t);
+ // Centrado e intuitivo igual ao de cima: camada final vence o
+ // text-align:left antigo e o titulo em caixa alta.
+ const camada=css.lastIndexOf('.cards-essenciais .card{display:grid;place-items:center');
+ assert(camada>css.indexOf('.cards-essenciais .card{border-top:5px solid var(--marca);text-align:left'),
+  'camada final vence o alinhado a esquerda antigo');
+ assert(camada>css.indexOf('.card span{text-transform:uppercase'),'sem caixa alta no titulo');
+ const fim=css.slice(camada);
+ for(const t of ['text-align:center','text-transform:none',
+   '.cards-essenciais .card:nth-child(2){border-top-color:var(--azul)}',
+   '.cards-essenciais .card:nth-child(3){border-top-color:var(--ambar)}'])
+  assert(fim.includes(t),t);
+ // Geometria a 360px: 3 colunas iguais, titulo e detalhe cabem centrados.
+ const larguraUtil=360-2*8-2*14, card=(larguraUtil-2*8)/3;
+ assert(card>90,'card cabe a 360px: '+card);
 });
 console.log(`menu-lateral: ${passando}/${total} passando`);
