@@ -139,7 +139,7 @@ teste('relatorio do dia completo: dia, paradas, km, duracao total, media e cada 
 
 teste('sem rota so importar/manual; com rota cards no topo',()=>{
  for(const trecho of ['so-com-rota','Sem rota para hoje: importe a lista do dia ou insira as paradas manualmente',
-   '🛣️ Percurso total','📦 Quantidade total','⏳ Quantos faltam','⏱️ Tempo estimado total',
+   '✅ Concluídas','🛣️ Percurso total','⏱️ Tempo estimado total',
    "classList.toggle('tem-rota'","classList.toggle('sem-rota'"])
   assert((html+app).includes(trecho),trecho);
  assert(css.includes('body.sem-rota .so-com-rota{display:none!important}'));
@@ -517,5 +517,34 @@ teste('print 29/12 08:08: sacos/otimizar so icone ao lado da setinha',()=>{
  const larguraUtil=360-2*8-2*14; // body 8px + padding do card 14px
  const botoes=3*42+2*6;
  assert(larguraUtil-botoes-8>=160,'titulo cabe ao lado dos icones a 360px: '+(larguraUtil-botoes-8));
+});
+
+teste('print 29/12 08:15: detalhe da rota sem informacao duplicada',()=>{
+ // Causa: a frase expandida repetia resumo rapido + cards, e os cards
+ // repetiam faltam/chegada/km do resumo rapido. Agora cada dado tem um
+ // lugar: rapido = faltam/chegada/km que falta; detalhe = concluidas,
+ // percurso total/percorridos e tempo total/restante.
+ const cards=app.slice(app.indexOf("$('cardsResumo').innerHTML=["),
+  app.indexOf('const rotuloOrdem='));
+ for(const t of ['✅ Concluídas','🛣️ Percurso total','⏱️ Tempo estimado total',
+   "'percorridos '+fmtDist(r.doneKm)","'restante '+RotaCore.fmtMin(r.remainMin)"])
+  assert(cards.includes(t),t);
+ for(const t of ['Quantidade total','Quantos faltam',"'faltam '+fmtDist(r.remainingKm)",
+   "'chegada '+fmtChegada(r.eta)"])
+  assert(!cards.includes(t),'duplicado fora dos cards: '+t);
+ assert.strictEqual((cards.match(/\['[✅🛣️⏱️]/g)||[]).length,3,'tres cards complementares');
+ const estado=app.slice(app.indexOf("$('inicioEstado').innerHTML="),
+  app.indexOf('renderDashboard(r);'));
+ assert(!estado.includes('chegada estimada <strong>')&&!estado.includes('faltam <strong>'),
+  'frase expandida nao repete o resumo');
+ assert(estado.includes('Sem ponto de partida'),'aviso necessario continua');
+ assert(app.includes("tituloHoje.textContent=estado.data===hoje()?'🚚 Rota de hoje':'🚚 Rota de '+estado.data"),
+  'titulo so Rota de + data');
+ assert(css.includes('.rota-hoje-detalhes .inicio-estado:empty{display:none}'),
+  'sem aviso, sem espaco vazio');
+ // Geometria a 360px: 3 colunas iguais, sem card orfao na segunda linha.
+ assert(css.includes('.cards-essenciais{grid-template-columns:repeat(3,1fr)}'));
+ const larguraUtil=360-2*8-2*14, card=(larguraUtil-2*8)/3;
+ assert(card>90,'card complementar cabe a 360px: '+card);
 });
 console.log(`menu-lateral: ${passando}/${total} passando`);

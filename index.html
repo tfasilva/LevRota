@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261229-levrota-botoes-icone-inicio">
+<link rel="stylesheet" href="css/app.css?v=20261229-levrota-sem-duplicar">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -72,7 +72,7 @@
   <div class="progresso so-com-rota" aria-hidden="true"><div id="barraProgresso"></div></div>
   <div id="rotaHojeDetalhes" class="rota-hoje-detalhes" hidden>
     <p id="inicioEstado" class="inicio-estado">Importe a lista do dia ou comece uma rota nova.</p>
-    <div class="cards cards-essenciais so-com-rota" id="cardsResumo" aria-label="Resumo da rota: percurso, quantidade, faltam e tempo"></div>
+    <div class="cards cards-essenciais so-com-rota" id="cardsResumo" aria-label="Detalhes da rota: concluídas, percurso total e tempo estimado total"></div>
   </div>
   <div class="inicio-botoes so-sem-rota">
     <button id="btnInicioImportar" class="btn primario inicio-acao-principal">
@@ -447,10 +447,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261229-levrota-botoes-icone-inicio"></script>
-<script src="js/firebase-acesso.js?v=20261229-levrota-botoes-icone-inicio"></script>
-<script src="js/rota-core.js?v=20261229-levrota-botoes-icone-inicio"></script>
-<script src="js/mapa.js?v=20261229-levrota-botoes-icone-inicio"></script>
-<script src="js/app.js?v=20261229-levrota-botoes-icone-inicio"></script>
+<script src="js/firebase-config.js?v=20261229-levrota-sem-duplicar"></script>
+<script src="js/firebase-acesso.js?v=20261229-levrota-sem-duplicar"></script>
+<script src="js/rota-core.js?v=20261229-levrota-sem-duplicar"></script>
+<script src="js/mapa.js?v=20261229-levrota-sem-duplicar"></script>
+<script src="js/app.js?v=20261229-levrota-sem-duplicar"></script>
 </body>
 </html>
