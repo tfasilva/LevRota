@@ -403,4 +403,15 @@ teste('prints 20:45: ... na mesma linha, chips em grade e topo sem grade',()=>{
  assert(!app.includes("'<span>📦 Entrega</span>'"),'sem chip Entrega duplicado');
  assert(app.includes('pacote-complemento'),'complemento no card do pacote');
 });
+teste('print 29/12 07:55: topo sem bola clara e selo Acesso escuro',()=>{
+ // cascata: nenhuma definicao da .inicio pode trazer o circulo de borda
+ // dura atras do selo; a camada final (que vence) e degrade difuso
+ assert(!css.includes('radial-gradient(circle at 88%'),'sem bola clara atras do Acesso');
+ const inicioFinal=css.slice(css.lastIndexOf('.inicio{background:'));
+ assert(inicioFinal.includes('radial-gradient(120% 160% at 100% 0%,rgba(255,255,255,.10),transparent 55%)'),'brilho difuso sem corte');
+ assert(inicioFinal.includes('linear-gradient(145deg,#073f2e,#0a5c42 55%,#0b7355)'),'degrade verde profundo');
+ // selo escuro translucido na camada final, depois da regra clara antiga
+ assert(css.lastIndexOf('.inicio-acesso{margin-right:2px;background:rgba(3,38,27,.42);')
+   >css.indexOf('.inicio-acesso{grid-area:acesso'),'selo Acesso escuro vence o claro');
+});
 console.log(`menu-lateral: ${passando}/${total} passando`);
