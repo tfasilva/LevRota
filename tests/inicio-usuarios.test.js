@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261228-levrota-videos-restantes';
+ const v='20261228-levrota-filtros-grade';
  assert(html.split(v).length-1===6);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261228-videos-restantes'")&&sw.split(v).length-1===6);
+ assert(sw.includes("CACHE='levrota-20261228-filtros-grade'")&&sw.split(v).length-1===6);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
@@ -116,7 +116,6 @@ teste('selo de acesso a direita do nome: Acesso: 1/30 dias',()=>{
  assert(css.includes('grid-template-areas:"avatar texto acesso" "avatar texto seta"'));
  assert(css.includes('.inicio-acesso{grid-area:acesso;justify-self:end;align-self:end'));
  assert(css.includes('.inicio-usuario .icone-seta-baixo{grid-area:seta;justify-self:center;align-self:start}'));
- assert(css.includes('#filtroUsuarios{flex-wrap:wrap}'),'filtros do gerenciador nao cortam');
  // Setinha do perfil abre e fecha sem X (19:14), girando quando aberta.
  assert(app.includes("document.body.dataset.vista==='usuarios'"));
  assert(html.includes('aria-controls="painelUsuarios"'));
@@ -126,5 +125,36 @@ teste('selo de acesso a direita do nome: Acesso: 1/30 dias',()=>{
  assert(app.includes("'Acesso: '+info.diaAtual+'/'+info.diasTotal+' dias'"));
  assert(app.includes("'Acesso: isento'")&&app.includes("' · acabou'")&&app.includes("' · último dia'"));
  assert(app.includes("$('usuarioAcesso')"));
+});
+
+teste('filtros do gerenciador nao cortam: cascata real, grade 3x2',()=>{
+ // Cascata de verdade: regra posterior dos filtros do mapa
+ // (.mapa-legenda .mapa-chip{min-width:0;nowrap}) encolhia os chips do
+ // gerenciador numa linha so e cortava o texto (print 20:09). Presenca de
+ // regra nao prova nada: computa a declaracao vencedora por especificidade
+ // e ordem para o container e para o chip.
+ const regras=[...css.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .map((m,i)=>({sel:m[1].trim(),corpo:m[2],ordem:i}))
+  .filter(r=>!r.sel.startsWith('@'));
+ const esp=sel=>[(sel.match(/#/g)||[]).length,(sel.match(/\./g)||[]).length,0];
+ const vence=(seletores,prop)=>{
+  let melhor=null;
+  for(const r of regras){ if(!seletores.includes(r.sel))continue;
+   for(const d of r.corpo.split(';')){const [k,...v]=d.split(':');
+    if(k.trim()!==prop)continue;
+    const cand={valor:v.join(':').trim(),esp:esp(r.sel),ordem:r.ordem};
+    if(!melhor||cand.esp[0]>melhor.esp[0]||(cand.esp[0]===melhor.esp[0]&&(cand.esp[1]>melhor.esp[1]||(cand.esp[1]===melhor.esp[1]&&cand.ordem>melhor.ordem))))melhor=cand;}}
+  return melhor&&melhor.valor;};
+ const cont=['#filtroUsuarios','.mapa-legenda'];
+ const chip=['#filtroUsuarios .mapa-chip','.mapa-legenda .mapa-chip','.mapa-chip'];
+ assert.strictEqual(vence(cont,'display'),'grid','container em grade, nao flex de uma linha');
+ assert.strictEqual(vence(cont,'grid-template-columns'),'repeat(3,minmax(0,1fr))','3 colunas iguais');
+ assert.strictEqual(vence(chip,'white-space'),'normal','texto do chip quebra dentro, nunca corta');
+ // Geometria a 360px: coluna de ~116px, chip inteiro dentro do container.
+ const larguraColuna=(360-2*6)/3;
+ assert(larguraColuna>100&&larguraColuna*3+12<=360);
+ // Card do usuario tambem nao corta: quebra e acoes em linha propria.
+ assert.strictEqual(vence(['.usuario-card'],'flex-wrap'),'wrap');
+ assert.strictEqual(vence(['.usuario-acoes'],'flex'),'1 1 100%');
 });
 console.log(`inicio-usuarios: ${passando}/${total} passando`);

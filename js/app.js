@@ -1111,11 +1111,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-videos-restantes')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-videos-restantes');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-filtros-grade')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-filtros-grade');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-videos-restantes',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-filtros-grade',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
