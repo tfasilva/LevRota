@@ -627,9 +627,9 @@ body.tem-rota .so-sem-rota{display:none!important}
 .virada-dia-card p{margin:0;line-height:1.55}
 .virada-dia-topo{display:flex;align-items:center;gap:8px}
 .virada-dia-topo h2{flex:1}
-.info-i{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--borda);
+button.info-i{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--borda);
  background:var(--bg);color:var(--texto);font-size:1.25rem;cursor:pointer;display:grid;place-items:center}
-.info-i[aria-expanded="true"]{background:var(--marca);color:#fff;border-color:transparent}
+button.info-i[aria-expanded="true"]{background:var(--marca);color:#fff;border-color:transparent}
 .virada-dia-detalhes{color:var(--muted);font-size:.92rem}
 .historico-rota{border:1px solid var(--borda);border-radius:14px;padding:12px 14px;margin-top:10px;background:var(--card)}
 .historico-rota p{margin:0;line-height:1.5}
@@ -796,8 +796,8 @@ a.ficha-linha{text-decoration:none;color:inherit}
 .virada-dia-card input{width:100%}
 
 /* Texto grande no i (20:17): detalhe fechado, abre no toque. */
-details.info-i{margin:2px 0 8px}
-details.info-i>summary{list-style:none;cursor:pointer;display:inline-grid;place-items:center;min-width:36px;min-height:36px;padding:2px 10px;border:1px solid var(--borda);border-radius:99px;color:var(--muted);font-weight:800;font-size:.9rem}
+details.info-i{margin:2px 0 8px;width:auto;height:auto;border:0;border-radius:0;background:transparent;display:block}
+details.info-i>summary{list-style:none;cursor:pointer;display:inline-grid;place-items:center;white-space:nowrap;width:max-content;max-width:100%;min-width:36px;min-height:36px;padding:2px 10px;border:1px solid var(--borda);border-radius:99px;color:var(--muted);font-weight:800;font-size:.9rem}
 details.info-i>summary::-webkit-details-marker{display:none}
 details.info-i[open]>summary{color:var(--marca);border-color:color-mix(in srgb,var(--marca) 45%,var(--borda))}
 details.info-i>p{margin:8px 0 2px}
@@ -806,7 +806,7 @@ details.info-i>p{margin:8px 0 2px}
    respiro e consistência em login, valores, cards, painéis e botões,
    claro e escuro. Camada final para vencer regras antigas. */
 body{background:linear-gradient(180deg,color-mix(in srgb,var(--marca) 6%,var(--bg)),var(--bg) 220px)}
-.topo{backdrop-filter:blur(10px);background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom:1px solid color-mix(in srgb,var(--borda) 70%,transparent)}
+.topo:not(.inicio-topo){backdrop-filter:blur(10px);background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom:1px solid color-mix(in srgb,var(--borda) 70%,transparent)}
 .painel,.card,.parada{border-radius:20px;box-shadow:0 6px 22px rgba(10,40,30,.07)}
 body.escuro .painel,body.escuro .card,body.escuro .parada{box-shadow:0 6px 22px rgba(0,0,0,.35)}
 .painel{padding:16px}
@@ -839,3 +839,7 @@ body.escuro .bloqueio-card{box-shadow:0 18px 50px rgba(0,0,0,.55)}
 .bloqueio-card h1{letter-spacing:-.02em}
 .usuario-card{border-radius:18px;box-shadow:0 4px 16px rgba(10,40,30,.06)}
 @media(max-width:420px){.valores-grade{grid-template-columns:1fr 1fr}.valor-destaque b{font-size:1.35rem}}
+
+/* Print 20:39: topo da inicial e verde, sem retangulo escuro por cima;
+   a camada profissional do .topo nao vale dentro da .inicio. */
+.inicio .inicio-topo{background:transparent;border-bottom:0;backdrop-filter:none}

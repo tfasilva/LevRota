@@ -1133,11 +1133,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-entrada')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-entrada');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-gerenciador')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-gerenciador');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-entrada',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-gerenciador',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
