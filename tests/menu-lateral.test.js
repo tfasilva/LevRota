@@ -373,4 +373,17 @@ teste('revisao prints: texto no i, plural, chegada com dia e card enxuto (20:16-
  assert(!app.includes("${atual?' disabled':''}"),'sem disabled no proprio card');
  assert(app.includes('u.liberado&&!atual'),'bloquear so nos outros');
 });
+
+teste('print gerenciador 20:39: topo sem retangulo e Como funciona inteiro',()=>{
+ // cascata real simplificada: regra posterior de mesma especificidade vence;
+ // .info-i generico (44x44 redondo) nao pode alcancar o details
+ assert(!/(^|\n)\.info-i\{[^}]*width:44px/.test(css),'details sem tamanho de botao redondo');
+ assert(css.includes('button.info-i{flex:none;width:44px;height:44px;'),'botao i redondo preservado');
+ assert(css.includes('details.info-i{margin:2px 0 8px;width:auto;height:auto;border:0;'),'details largura livre');
+ assert(css.includes('white-space:nowrap;width:max-content;max-width:100%;'),'Como funciona numa linha inteira');
+ // camada profissional do .topo nao pinta dentro da inicial verde
+ assert(css.includes('.topo:not(.inicio-topo){backdrop-filter'),'topo profissional fora da inicial');
+ const fim=css.lastIndexOf('.inicio .inicio-topo{background:transparent;border-bottom:0;backdrop-filter:none}');
+ assert(fim>css.indexOf('.topo:not(.inicio-topo)'),'inicial transparente por ultimo');
+});
 console.log(`menu-lateral: ${passando}/${total} passando`);
