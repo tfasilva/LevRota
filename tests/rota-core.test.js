@@ -279,5 +279,19 @@ t('janela de horario entra na otimizacao e parada nova entra no menor desvio',()
     ['1','nova','2'],'entra no meio, nao no fim');
 });
 
+t('prints 20:45: mesma casa com complemento diferente e uma parada so',()=>{
+  const l=R.agruparParadas([
+    {address:'Rua Exemplo, 128, portão azul',enderecoBase:'Rua Exemplo, 128, portão azul',bairro:'Centro',cidade:'Cidade',cep:'79000-000',packages:2,status:'pendente',lat:-20.44,lng:-54.64,code:'A',ordemPacote:5},
+    {address:'Rua Exemplo, 128, árvore na frente',enderecoBase:'Rua Exemplo, 128, árvore na frente',bairro:'Centro',cidade:'Cidade',cep:'79000-000',packages:2,status:'pendente',lat:-20.44,lng:-54.64,code:'B',ordemPacote:3},
+    {address:'Rua Exemplo, 130, portão azul',enderecoBase:'Rua Exemplo, 130, portão azul',bairro:'Centro',cidade:'Cidade',cep:'79000-000',packages:1,status:'pendente',lat:-20.4401,lng:-54.6401,code:'C',ordemPacote:9}]);
+  assert.strictEqual(l.length,2,'128 junta, 130 e outra casa');
+  assert.strictEqual(l[0].packages,4);
+  assert.strictEqual(l[0].enderecoBase,'Rua Exemplo, 128','cabecalho sem complemento de um so');
+  assert.deepStrictEqual(l[0].complementos,['portão azul','árvore na frente'],'complemento de cada pacote guardado');
+  assert.deepStrictEqual(l[0].pedidos.map(x=>x.address),
+    ['Rua Exemplo, 128, portão azul','Rua Exemplo, 128, árvore na frente']);
+  assert.strictEqual(R.complementoEndereco('Rua Exemplo, 128, Centro','Centro','Cidade'),'','bairro nao vira complemento');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
