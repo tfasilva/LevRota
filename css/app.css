@@ -210,21 +210,29 @@ body.escuro .inicio-btn-ajustes{color:#55d6a4;background:#202b26}
 .inicio-usuario .icone-seta-baixo{grid-area:seta;justify-self:center;align-self:start}
 .inicio-usuario .icone-seta-baixo{transition:transform .2s ease}
 body[data-vista="usuarios"] .inicio-usuario .icone-seta-baixo{transform:rotate(180deg)}
-/* Filtros do gerenciador: quebram de linha, nunca cortam (nao reusar o
-   nowrap dos filtros do mapa). */
-#filtroUsuarios{flex-wrap:wrap}
-#filtroUsuarios .mapa-chip{flex:1 1 auto;white-space:nowrap}
+/* Filtros do gerenciador em grade 3x2, nunca cortam (print 20:09: a
+   regra posterior dos filtros do mapa, .mapa-legenda .mapa-chip com
+   min-width:0 e nowrap, encolhia os 6 chips numa linha so e cortava
+   "Aguardando pagamento"/"Administradores"; flex-wrap sozinho nao
+   resolvia porque o chip podia encolher abaixo do texto). Grade de
+   3 colunas iguais e texto quebrando dentro do chip: inteiro sempre,
+   nos dois temas. Os filtros do mapa seguem numa linha, sem cortar. */
+#filtroUsuarios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#filtroUsuarios .mapa-chip{min-width:0;white-space:normal;text-align:center;
+ padding:8px 4px;font-size:.8rem;line-height:1.25;overflow-wrap:break-word}
 @media(max-width:640px){.inicio-acesso{padding:6px 9px;font-size:.76rem}}
 .usuarios{margin-top:14px}
 .lista-usuarios{display:grid;gap:9px;margin:12px 0}
-.usuario-card{display:flex;align-items:center;gap:11px;border:1px solid var(--borda);
+.usuario-card{display:flex;flex-wrap:wrap;align-items:center;gap:11px;border:1px solid var(--borda);
  background:var(--bg);border-radius:16px;padding:11px}
 .usuario-card.atual{border-color:var(--marca);box-shadow:inset 0 0 0 1px var(--marca)}
 .usuario-foto{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:14px;
  color:#fff;font-weight:900;font-size:1.05rem;background:var(--marca)}
-.usuario-info{flex:1;min-width:0}.usuario-info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.usuario-info{flex:1 1 180px;min-width:0}.usuario-info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .usuario-info small{color:var(--muted)}
-.usuario-acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.usuario-acoes{display:flex;flex:1 1 100%;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.usuario-acoes .btn{flex:1 1 auto;min-width:0;white-space:normal}
+.usuario-card .historico-pagamentos{flex:1 1 100%}
 .usuario-acoes .btn{padding:9px 11px}
 .usuarios-form{margin-top:10px}
 @media(max-width:640px){
