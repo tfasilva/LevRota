@@ -298,6 +298,19 @@ function definirPartida(label,lat,lng){
   render();}
 
 function fmtDist(km){return RotaCore.fmtKm(km,estado.cfg.unidadeDistancia);}
+// Plural profissional (prints 20:11): nada de plural entre parenteses.
+function palavraPlural(n,palavra){return palavra+(n===1?'':'s');}
+function plural(n,palavra){return n+' '+palavraPlural(n,palavra);}
+function mesesTexto(n){return n+(n===1?' mês':' meses');}
+// Chegada que vira o dia diz o dia (print: Chegada 00:45 sem dizer amanha).
+function fmtChegada(d){
+  const hora=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const dia=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  const hojeDia=new Date();hojeDia.setHours(0,0,0,0);
+  const dif=Math.round((dia-hojeDia)/86400000);
+  if(dif===0)return hora;
+  if(dif===1)return hora+' (amanhã)';
+  return hora+' ('+d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+')';}
 function resumo(){
   return RotaCore.summarize(temPonto(estado.partida)?estado.partida:null,estado.paradas,
     {roadFactor:estado.cfg.fator,speedKmh:estado.cfg.velocidade,stopMinutes:estado.cfg.paradaMin,returnToStart:false});
@@ -312,6 +325,8 @@ function render(){
    :estado.tema==='escuro'?'🌙 <span><strong>Tema</strong><small>Escuro</small></span>'
    :'☀️ <span><strong>Tema</strong><small>Claro</small></span>';
   $('dataHoje').textContent='Entregas de '+estado.data+(estado.data!==hoje()?' · hoje é '+hoje():'');
+  const tituloHoje=$('tituloRotaHoje');
+  if(tituloHoje)tituloHoje.textContent=estado.data===hoje()?'🚚 Rota de hoje':'🚚 Rota de '+estado.data;
   const usuario=usuarioAtual();
   const nomeTopo=nomeExibicao(usuario.nome,usuario.email,perfilFirebase&&perfilFirebase.nome);
   $('usuarioNome').textContent=nomeTopo;const menuNome=$('menuUsuarioNome');if(menuNome)menuNome.textContent=nomeTopo;
@@ -339,7 +354,7 @@ function render(){
     ['📦 Quantidade total',r.totalStops+' paradas',r.packages+' pacotes'],
     ['⏳ Quantos faltam',r.pending+' paradas',r.packagesPending+' pacotes','pendentes'],
     ['⏱️ Tempo estimado total',RotaCore.fmtMin(tempoTotalMin),
-     r.pending?'chegada '+r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'rota concluída']
+     r.pending?'chegada '+fmtChegada(r.eta):'rota concluída']
   ].map(([t,v,sub,classe])=>`<div class="card${classe?' '+classe:''}"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
   const rotuloOrdem=estado.otimizadaEm?'✨ ordem otimizada':'ordem atual — toque em Otimizar';
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
@@ -350,7 +365,7 @@ function render(){
   // quantas faltam, chegada estimada e km que falta, numa linha só.
   $('inicioResumoRapido').innerHTML=r.totalStops
     ?(r.pending
-      ?`<span>⏳ Faltam <strong>${r.pending} paradas</strong> (${r.packagesPending} pacotes)</span><span>🏁 Chegada <strong>${r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</strong></span><span>🛣️ Faltam <strong>${fmtDist(r.remainingKm)}</strong></span>`
+      ?`<span>⏳ Faltam <strong>${r.pending} paradas</strong> (${r.packagesPending} pacotes)</span><span>🏁 Chegada <strong>${fmtChegada(r.eta)}</strong></span><span>🛣️ Faltam <strong>${fmtDist(r.remainingKm)}</strong></span>`
       :`<span>🎉 <strong>Rota concluída</strong> — ${r.done}/${r.totalStops} paradas tratadas</span>`)
     :'<span>📋 Importe a lista do dia ou insira as paradas manualmente.</span>';
   $('contadorParadas').textContent=estado.paradas.length?`— ${estado.paradas.length} no dia`+(semPonto?` · ${semPonto} sem ponto no mapa`:''):'';
@@ -365,7 +380,7 @@ function render(){
   if($('cfgUnidadeDistancia'))$('cfgUnidadeDistancia').value=estado.cfg.unidadeDistancia==='milhas'?'milhas':'km';
   $('cfgPausa').value=estado.cfg.pausaMin||0;$('cfgPausaApos').value=estado.cfg.pausaApos||0;$('cfgCombustivel').value=estado.cfg.combustivel||'';$('cfgConsumo').value=estado.cfg.consumo||10;
   $('inicioEstado').innerHTML=r.totalStops
-    ?`Rota de hoje: <strong>${r.done}/${r.totalStops} paradas</strong> · <strong>${r.packages} pacotes</strong> · faltam <strong>${r.pending} paradas (${r.packagesPending} pacotes)</strong> · chegada estimada <strong>${r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'}</strong>.`
+    ?`${estado.data===hoje()?'Rota de hoje':'Rota de '+estado.data}: <strong>${r.done}/${r.totalStops} paradas</strong> · <strong>${r.packages} pacotes</strong> · faltam <strong>${r.pending} paradas (${r.packagesPending} pacotes)</strong> · chegada estimada <strong>${r.pending?fmtChegada(r.eta):'—'}</strong>.`
       +(temPonto(estado.partida)?'':'<br>⚠️ <strong>Sem ponto de partida</strong>: os km contam só entre as paradas. Defina em ☰ → 📍 Ponto de partida e GPS para incluir o deslocamento até a primeira.')
     :'Sem rota para hoje: importe a lista do dia ou insira as paradas manualmente. Ao importar, a rota já nasce otimizada.';
   renderDashboard(r);renderProxima(r);
@@ -456,7 +471,7 @@ function renderProxima(r){
      <span>📦 ${p.packages||1} pacote${(p.packages||1)>1?'s':''}</span>
      ${p.tipo==='coleta'?'<span>🔙 Coleta</span>':'<span>📦 Entrega</span>'}
      ${km!=null?`<span>🚗 ${fmtDist(km)}</span>`:''}
-     ${eta?`<span>🏁 ${eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>`:''}
+     ${eta?`<span>🏁 ${fmtChegada(eta)}</span>`:''}
      ${p.window?`<span>🕐 ${esc(p.window)}</span>`:''}
      ${rotuloOrdemPacote(p)?`<span>🏷️ ${esc(rotuloOrdemPacote(p))}</span>`:''}
    </div>
@@ -550,7 +565,7 @@ function renderLista(r){
     const links=linksParada(p);
     li.innerHTML=`<div class="cab"><div class="num" title="Posição na rota">${i+1}</div><div>
       <div class="end">${esc(p.enderecoBase||p.address)}</div>${(p.bairro||p.cidade||p.cep)?'<div class="meta">'+esc([p.bairro,p.cidade,p.cep].filter(Boolean).join(' - '))+'</div>':''}
-      <div class="parada-chips">${selo}${p.tipo==='coleta'?'<span class="selo coleta">🔙 Coleta</span>':''}${p.carregado?'<span class="selo ok">✅ Carregado</span>':''}${p.name?'<span class="parada-chip">👤 '+esc(p.name)+'</span>':''}${etaPorId[p.id]?'<span class="parada-chip">🏁 '+etaPorId[p.id].toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span>':''}${alertaJanela(p,etaPorId[p.id])}${p.window?'<span class="parada-chip">🕐 '+esc(p.window)+'</span>':''}${leg!=null?'<span class="parada-chip">🚗 '+fmtDist(leg)+' '+legRotulo+'</span>':''}${p.paradaOriginal?'<span class="parada-chip">📍 Stop '+esc(p.paradaOriginal)+'</span>':''}${(p.priority??1)!==1?'<span class="parada-chip">'+prio+'</span>':''}</div>
+      <div class="parada-chips">${selo}${p.tipo==='coleta'?'<span class="selo coleta">🔙 Coleta</span>':''}${p.carregado?'<span class="selo ok">✅ Carregado</span>':''}${p.name?'<span class="parada-chip">👤 '+esc(p.name)+'</span>':''}${etaPorId[p.id]?'<span class="parada-chip">🏁 '+fmtChegada(etaPorId[p.id])+'</span>':''}${alertaJanela(p,etaPorId[p.id])}${p.window?'<span class="parada-chip">🕐 '+esc(p.window)+'</span>':''}${leg!=null?'<span class="parada-chip">🚗 '+fmtDist(leg)+' '+legRotulo+'</span>':''}${p.paradaOriginal?'<span class="parada-chip">📍 Stop '+esc(p.paradaOriginal)+'</span>':''}${(p.priority??1)!==1?'<span class="parada-chip">'+prio+'</span>':''}</div>
       ${!temPonto(p)?'<p class="parada-aviso">⚠️ Endereço ainda sem ponto — use “Localizar endereços sem ponto”.</p>':''}
       ${p.note?'<p class="parada-obs">📝 '+esc(p.note)+'</p>':''}${p.doneAt?'<p class="parada-obs">🕐 '+esc(p.doneAt)+(textoDuracaoReal(p)?' · '+textoDuracaoReal(p):'')+'</p>':''}${p.recebedor?'<p class="parada-obs">✍️ Recebido por: '+esc(p.recebedor)+'</p>':''}${p.motivoFalha?'<p class="parada-obs">⚠️ Motivo: '+esc(p.motivoFalha)+'</p>':''}</div></div>
       ${cardsPacotes({...p,_sacoNumero:sacoPorId[p.id]},i+1)}
@@ -584,9 +599,9 @@ function renderLista(r){
     const diaSemana=m?new Date(+m[3],+m[2]-1,+m[1])
       .toLocaleDateString('pt-BR',{weekday:'long'}):'';
     tituloPlan.textContent=estado.nomeRota
-      ||(diaSemana?diaSemana[0].toUpperCase()+diaSemana.slice(1):'Rota do dia');
+      ||(diaSemana?diaSemana[0].toUpperCase()+diaSemana.slice(1)+' · '+estado.data:'Rota do dia');
     $('planejamentoResumo').textContent=estado.paradas.length
-      ?estado.paradas.length+' parada(s) · '+fmtDist(r.totalKm):'';
+      ?plural(estado.paradas.length,'parada')+' · '+fmtDist(r.totalKm):'';
     const linhaPartida=$('partidaLinhaTempo');
     if(linhaPartida)linhaPartida.innerHTML='📍 <span><strong>Partida</strong><small>'
       +esc(estado.partida.label||'Sem partida definida — toque para definir')
@@ -603,7 +618,7 @@ function renderLista(r){
   }
   const resumoLista=$('listaResumo');
   if(resumoLista)resumoLista.textContent=estado.paradas.length
-   ?r.pending+' pendente(s) · '+r.done+' tratada(s)':'';
+   ?plural(r.pending,'pendente')+' · '+plural(r.done,'tratada'):'';
   const btnFinalizar=$('btnFinalizarRota');
   if(btnFinalizar)btnFinalizar.classList.toggle('oculto',!estado.paradas.length);
   $('listaVazia').style.display=visiveis?'none':'block';
@@ -613,7 +628,7 @@ $('btnFinalizarRota').onclick=()=>{
  if(!estado.paradas.length)return;
  const pendentes=estado.paradas.filter(x=>x.status==='pendente').length;
  if(!confirm(pendentes
-  ?'Finalizar a rota com '+pendentes+' parada(s) ainda pendente(s)? Ela vai para os relatórios do jeito que está e a página inicial fica livre.'
+  ?'Finalizar a rota com '+plural(pendentes,'parada')+' ainda '+palavraPlural(pendentes,'pendente')+'? Ela vai para os relatórios do jeito que está e a página inicial fica livre.'
   :'Finalizar a rota? Ela vai para os relatórios e a página inicial fica livre para uma nova importação.'))return;
  arquivarRotaAtual('finalizada');
 };
@@ -631,7 +646,7 @@ function htmlHistorico(){
     mesAtual=mes||mesAtual;
     const detalhe=(h.paradas&&h.paradas.length)
       ?`<details class="historico-detalhe"><summary>Ver paradas (${h.paradas.length})</summary><ol>${h.paradas.map((x,i)=>
-        `<li>${i+1}. ${esc(x.enderecoBase||x.address)} — ${rotuloStatus(x)} · 📦 ${x.packages||1} pacote(s)${x.doneAt?' · '+esc(x.doneAt):''}</li>`).join('')}</ol></details>`:'';
+        `<li>${i+1}. ${esc(x.enderecoBase||x.address)} — ${rotuloStatus(x)} · 📦 ${plural(x.packages||1,'pacote')}${x.doneAt?' · '+esc(x.doneAt):''}</li>`).join('')}</ol></details>`:'';
     return cabMes+`<div class="historico-rota"><p><strong>${esc(h.data||d)}${h.nome?' · '+esc(h.nome):''}</strong> — ${h.entregues}/${h.total} entregues`
       +(h.naoEntregues?` · ${h.naoEntregues} não entregues`:'')
       +(h.devolvidos?` · 🏭 ${h.devolvidos} devolvidos ao galpão`:'')
@@ -678,7 +693,7 @@ function verificarViradaDia(){
   const pacotesPendentes=pendentes.reduce((a,x)=>a+(+x.packages||1),0);
   // Na janela só o fato e os botões; os detalhes do procedimento
   // ficam no ⓘ do título, fechados até ele tocar.
-  $('viradaDiaTexto').innerHTML=`A rota de <strong>${esc(estado.data)}</strong> começou e não terminou: faltam <strong>${pendentes.length} parada(s)</strong> (${pacotesPendentes} pacote(s)).`;
+  $('viradaDiaTexto').innerHTML=`A rota de <strong>${esc(estado.data)}</strong> começou e não terminou: faltam <strong>${plural(pendentes.length,'parada')}</strong> (${plural(pacotesPendentes,'pacote')}).`;
   $('viradaDiaDetalhes').classList.add('oculto');
   $('btnViradaDiaInfo').setAttribute('aria-expanded','false');
   $('viradaDia').classList.remove('oculto');
@@ -711,8 +726,8 @@ async function adicionarParadas(lista,origem,resumoImportacao){
   const pacotesRepetidos=lista.reduce((a,p)=>a+codigosParada(p).filter(c=>codigosExistentes.has(c.toLowerCase())).length,0);
   const enderecosExistentes=new Set(estado.paradas.map(p=>p.address.trim().toLowerCase()));
   const enderecosRepetidos=lista.filter(p=>p.address&&enderecosExistentes.has(p.address.trim().toLowerCase())).length;
-  if(pacotesRepetidos&&!confirm(pacotesRepetidos+' pacote(s) deste arquivo já estão na rota (mesmo código). Adicionar mesmo assim?'))return;
-  if(!pacotesRepetidos&&enderecosRepetidos&&!confirm(enderecosRepetidos+' endereço(s) já estão na rota. Adicionar mesmo assim?'))return;
+  if(pacotesRepetidos&&!confirm(plural(pacotesRepetidos,'pacote')+' deste arquivo já estão na rota (mesmo código). Adicionar mesmo assim?'))return;
+  if(!pacotesRepetidos&&enderecosRepetidos&&!confirm(plural(enderecosRepetidos,'endereço')+(enderecosRepetidos===1?' já está':' já estão')+' na rota. Adicionar mesmo assim?'))return;
   const novas=lista.filter(p=>p.address).map(novaParada);
   if(!novas.length){toast('Nada para adicionar — confira o endereço/lista.');return;}
   const paradasAntes=estado.paradas.length;
@@ -732,7 +747,7 @@ async function adicionarParadas(lista,origem,resumoImportacao){
   render();
   const pacotes=resumoImportacao?.pacotes??novas.reduce((a,p)=>a+(+p.packages||1),0);
   const totalPacotes=estado.paradas.reduce((a,p)=>a+(+p.packages||1),0);
-  const info=`✅ ${paradasEntraram} parada(s) nova(s) · ${pacotes} pacote(s) importado(s)${resumoImportacao?.rotaId?' · rota '+resumoImportacao.rotaId:''}. Total do dia: ${estado.paradas.length} parada(s) · ${totalPacotes} pacote(s).`;
+  const info=`✅ ${plural(paradasEntraram,'parada')} ${palavraPlural(paradasEntraram,'nova')} · ${plural(pacotes,'pacote')} ${palavraPlural(pacotes,'importado')}${resumoImportacao?.rotaId?' · rota '+resumoImportacao.rotaId:''}. Total do dia: ${plural(estado.paradas.length,'parada')} · ${plural(totalPacotes,'pacote')}.`;
   const el=$('importInfo');if(el)el.textContent=info;
   toast(info);
   if(importacao){
@@ -756,7 +771,7 @@ async function adicionarParadas(lista,origem,resumoImportacao){
 async function conferirEnderecoArquivo(paradas){
   const lista=(paradas||[]).filter(p=>temPonto(p)&&(p.enderecoBase||p.address));
   if(!lista.length)return 0;
-  toast('🔎 Conferindo se o endereço bate com a localização de '+lista.length+' parada(s)…');
+  toast('🔎 Conferindo se o endereço bate com a localização de '+plural(lista.length,'parada')+'…');
   const cache=new Map();let corrigidas=0,naoConferidas=0;
   for(const p of lista){
     const chave=RotaCore.enderecoBusca(p,estado.cfg.cidade).toLowerCase();
@@ -774,7 +789,7 @@ async function conferirEnderecoArquivo(paradas){
     await espera(1100); // limite do servico gratuito de enderecos
   }
   if(corrigidas){
-    toast('📍 '+corrigidas+' parada(s) com localização que não batia com o endereço — considerei o endereço e reotimizei.');
+    toast('📍 '+plural(corrigidas,'parada')+' com localização que não batia com o endereço — considerei o endereço e reotimizei.');
     const stats=otimizarRota();if(stats)toast(textoOtimizacao(stats));
   }else toast('✅ Endereço × localização conferidos: '+(lista.length-naoConferidas)+' batendo'
     +(naoConferidas?'; '+naoConferidas+' sem conferência certa (navegação pelo endereço).':'.'));
@@ -792,7 +807,7 @@ async function localizarSemPonto(alvo,conferirArquivo){
     render();await espera(1100); // respeita o limite do serviço gratuito de endereços
   }
   const semPonto=lista.length-ok;
-  toast(ok?`🗺️ ${ok} endereço(s) localizado(s) com conferência.${semPonto?' '+semPonto+' sem ponto certo (não chutei — navega pelo endereço).':''}`
+  toast(ok?`🗺️ ${plural(ok,'endereço')} ${palavraPlural(ok,'localizado')} com conferência.${semPonto?' '+semPonto+' sem ponto certo (não chutei — navega pelo endereço).':''}`
     :'Não localizei com certeza — confira o endereço/cidade padrão em ⚙️. Sem ponto certo, não chutei.');
   if(ok&&estado.aguardandoOtimizacao){
     estado.aguardandoOtimizacao=false;
@@ -957,7 +972,7 @@ $('btnCompartilhar').onclick=()=>{
   const linhas=[`🧭 *LevRota — ${estado.data}*`,
     `📦 Paradas: ${r.done}/${r.totalStops} · faltam ${r.pending}`,
     `🛣️ Distância total (est.): ${fmtDist(r.totalKm)} · percorreu ${fmtDist(r.doneKm)} · falta ${fmtDist(r.remainingKm)}`,
-    `⏱️ Tempo que falta: ${RotaCore.fmtMin(r.remainMin)} · chegada est. ${r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`,'',
+    `⏱️ Tempo que falta: ${RotaCore.fmtMin(r.remainMin)} · chegada est. ${fmtChegada(r.eta)}`,'',
     ...(estado.paradas.some(p=>p.duracaoMinReal!=null)?[`⏱️ Duração média entre entregas: ${String(Math.round(estado.paradas.filter(p=>p.duracaoMinReal!=null).reduce((s,p)=>s+p.duracaoMinReal,0)/estado.paradas.filter(p=>p.duracaoMinReal!=null).length*10)/10).replace('.',',')} min`]:[]),
     `🧾 Relatório: ${r.done}/${r.totalStops} paradas · distância do percurso ${fmtDist(r.totalKm)}`+
     (estado.paradas.some(p=>p.duracaoMinReal!=null)
@@ -966,6 +981,7 @@ $('btnCompartilhar').onclick=()=>{
   window.open('https://wa.me/?text='+encodeURIComponent(linhas.join('\n')),'_blank');
 };
 
+function atualizarPrecoValoresLogin(){const el=$('precoValoresLogin');if(el)el.textContent=precoTextoAtual()+'/mês por pessoa';}
 const btnValoresLogin=$('btnValoresLogin');
 if(btnValoresLogin)btnValoresLogin.onclick=()=>{const pv=$('painelValoresLogin');const abrir=pv.classList.contains('oculto');
  pv.classList.toggle('oculto',!abrir);btnValoresLogin.setAttribute('aria-expanded',String(abrir));};
@@ -1111,11 +1127,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-setinha-visivel')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-setinha-visivel');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-profissional')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-profissional');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-setinha-visivel',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-profissional',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1154,7 +1170,7 @@ function renderRotasSalvas(){
   $('rotasSalvas').innerHTML=nomes.map(n=>{
    const rota=estado.rotasSalvas[n]||{};
    const qtd=(rota.paradas||[]).length;
-   return `<span class="rota-salva"><button class="btn" data-rota="${esc(n)}" title="Carregar (reiniciar) esta rota">🗂️ ${esc(n)} · ${qtd} parada(s)</button>`
+   return `<span class="rota-salva"><button class="btn" data-rota="${esc(n)}" title="Carregar (reiniciar) esta rota">🗂️ ${esc(n)} · ${plural(qtd,'parada')}</button>`
     +`<button class="btn mini" data-rota-acao="renomear" data-rota-nome="${esc(n)}" title="Renomear" aria-label="Renomear rota ${esc(n)}">✏️</button>`
     +`<button class="btn mini" data-rota-acao="duplicar" data-rota-nome="${esc(n)}" title="Duplicar" aria-label="Duplicar rota ${esc(n)}">📄</button>`
     +`<button class="btn mini" data-rota-acao="compartilhar" data-rota-nome="${esc(n)}" title="Compartilhar" aria-label="Compartilhar rota ${esc(n)}">📤</button>`
@@ -1424,15 +1440,15 @@ function renderDashboard(r){
   ['🎯 Distância que falta',fmtDist(r.remainingKm)],
   ['🛰️ Distância pelo GPS',fmtDist(estado.percorridoGpsKm||0)],
   ['⏱️ Tempo que falta',RotaCore.fmtMin(r.remainMin)],
-  ['🏁 Chegada estimada',r.pending?r.eta.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—'],
+  ['🏁 Chegada estimada',r.pending?fmtChegada(r.eta):'—'],
   ['📦 Pacotes',r.packagesDone+' / '+r.packages],
   ['⏱️ Duração média/entrega',duracoes.length?String(Math.round(duracoes.reduce((s,x)=>s+x,0)/duracoes.length*10)/10).replace('.',',')+' min':'—'],
   ['⛽ Combustível (est.)',custo]
  ].map(([t,v,classe])=>`<div class="card${classe?' '+classe:''}"><span>${t}</span><b>${v}</b></div>`).join('');
  $('dashboardDetalhe').innerHTML=
-  `<p>🚚 <strong>${r.totalStops-coletas}</strong> entrega(s) · 🔙 <strong>${coletas}</strong> coleta(s) · 📦 <strong>${carregados}</strong> pacote(s)/parada(s) carregado(s)`+
-  (semPonto?` · ⚠️ <strong>${semPonto}</strong> parada(s) sem ponto no mapa (use 🧭 Ações da rota → Localizar endereços sem ponto)`:' · ✅ todas as paradas com ponto no mapa')+`.</p>`+
-  (duracoes.length?`<p>⏱️ <strong>Duração real entre entregas</strong> (da entrega anterior até clicar na atual): média de <strong>${String(Math.round(duracoes.reduce((s,x)=>s+x,0)/duracoes.length*10)/10).replace('.',',')} min</strong> em ${duracoes.length} entrega(s), total de <strong>${String(Math.round(duracoes.reduce((s,x)=>s+x,0)*10)/10).replace('.',',')} min</strong>.</p>`:'')+
+  `<p>🚚 <strong>${r.totalStops-coletas}</strong> ${palavraPlural(r.totalStops-coletas,'entrega')} · 🔙 <strong>${coletas}</strong> ${palavraPlural(coletas,'coleta')} · 📦 <strong>${carregados}</strong> ${palavraPlural(carregados,'pacote')}/${palavraPlural(carregados,'parada')} ${palavraPlural(carregados,'carregado')}`+
+  (semPonto?` · ⚠️ <strong>${semPonto}</strong> ${palavraPlural(semPonto,'parada')} sem ponto no mapa (use 🧭 Ações da rota → Localizar endereços sem ponto)`:' · ✅ todas as paradas com ponto no mapa')+`.</p>`+
+  (duracoes.length?`<p>⏱️ <strong>Duração real entre entregas</strong> (da entrega anterior até clicar na atual): média de <strong>${String(Math.round(duracoes.reduce((s,x)=>s+x,0)/duracoes.length*10)/10).replace('.',',')} min</strong> em ${plural(duracoes.length,'entrega')}, total de <strong>${String(Math.round(duracoes.reduce((s,x)=>s+x,0)*10)/10).replace('.',',')} min</strong>.</p>`:'')+
   relatorioDia(r,duracoes)+
   `<p>🗂️ Rotas salvas ficam em <strong>⚙️ Configurações</strong>, no menu ☰. Relatórios: resumo no WhatsApp, CSV e impressão nos botões abaixo.</p>`+
   htmlHistorico();
@@ -1453,10 +1469,10 @@ function renderOrganizacao(){
  const carregados=pendentes.filter(x=>x.carregado).length;
  const sacosVariados=sacos.filter(s=>s.ordensVariadas).length;
  $('organizacaoResumo').innerHTML=estado.paradas.length
-  ?`🧺 <strong>${sacos.length} saco(s)</strong> de até <strong>${porSaco} paradas</strong> · <strong>${estado.paradas.length} paradas</strong> · <strong>${totalPacotes} pacotes</strong>`
+  ?`🧺 <strong>${plural(sacos.length,'saco')}</strong> de até <strong>${porSaco} paradas</strong> · <strong>${estado.paradas.length} paradas</strong> · <strong>${totalPacotes} pacotes</strong>`
    +` · ✅ carregados <strong>${carregados}/${pendentes.length}</strong> paradas pendentes`
    +(estado.otimizadaEm?' · ✨ ordem otimizada':' · ⚠️ ordem atual — otimize antes de separar')
-   +(sacosVariados?`<br>⚠️ <strong>${sacosVariados} saco(s) com ordens do pacote variadas</strong> — confira a ordem e o ID de cada pacote antes de fechar o saco, para não colocar pacote em saco errado.`:'')
+   +(sacosVariados?`<br>⚠️ <strong>${plural(sacosVariados,'saco')} com ordens do pacote variadas</strong> — confira a ordem e o ID de cada pacote antes de fechar o saco, para não colocar pacote em saco errado.`:'')
   :'Nenhum pacote ainda — importe a lista do dia primeiro.';
  caixa.innerHTML=sacos.map(saco=>{
   const itens=saco.itens.filter(item=>filtroOrganizacao==='todos'||item.parada.status==='pendente');
@@ -1478,7 +1494,7 @@ function renderOrganizacao(){
   const sacoCarregado=pendentesSaco.length>0&&carregadasSaco===pendentesSaco.length;
   return `<article class="saco-card${aberto?' aberto':''}${sacoCarregado?' carregado':''}">
    <header class="saco-cab"><span class="saco-titulo"><span class="saco-num">🧺 Saco ${saco.numero} / Ordem ${faixa(saco.pacoteInicial,saco.pacoteFinal)} | Paradas ${faixa(saco.posicaoInicial,saco.posicaoFinal)}</span>
-    <span class="saco-meta">${saco.pacotes} pacote(s)${pendentesSaco.length?' · ✅ '+carregadasSaco+'/'+pendentesSaco.length+' paradas carregadas':''}${filtroOrganizacao==='pendente'?' · '+pacotesVisiveis+' pendente(s) neste filtro':''}</span></span>
+    <span class="saco-meta">${plural(saco.pacotes,'pacote')}${pendentesSaco.length?' · ✅ '+carregadasSaco+'/'+pendentesSaco.length+' paradas carregadas':''}${filtroOrganizacao==='pendente'?' · '+plural(pacotesVisiveis,'pendente')+' neste filtro':''}</span></span>
     <span class="saco-acoes">${pendentesSaco.length?`<button class="btn saco-lote${sacoCarregado?' feito':''}" data-saco-lote="${saco.numero}" aria-pressed="${sacoCarregado}">${sacoCarregado?'✅ Carregado':'🚚 Carregar saco'}</button>`:''}
     <button class="btn saco-alternar" data-saco-alternar="${saco.numero}" aria-expanded="${aberto}" aria-label="${aberto?'Fechar':'Abrir'} pacotes do Saco ${saco.numero}">${aberto?'−':'+'}</button></span></header>
    ${avisoOrdens}
@@ -1489,7 +1505,7 @@ function renderOrganizacao(){
       <span class="num">${item.posicao}</span>
       <span class="saco-item-texto"><strong>${esc(x.enderecoBase||x.address)}</strong>
        <small>${esc([x.bairro,x.cidade].filter(Boolean).join(' - '))}${x.name?' · 👤 '+esc(x.name):''}</small>
-       <small>📦 ${item.pacotes} pacote(s) nesta parada${x.status!=='pendente'?' · '+rotuloStatus(x):''}</small>
+       <small>📦 ${plural(item.pacotes,'pacote')} nesta parada${x.status!=='pendente'?' · '+rotuloStatus(x):''}</small>
        <span class="saco-pacotes">${pacotesDaParada(x).map(pacote=>
          `<span class="saco-pacote-card"><strong>📦 Pacote ${pacote.indice} de ${pacote.total}</strong>`
          +`<small>Ordem do pacote: ${pacote.sequence!=null?'#'+pacote.sequence:'—'} · ID: ${pacote.code?esc(pacote.code):'sem código na lista'}</small></span>`).join('')}</span></span>
@@ -1536,7 +1552,7 @@ $('listaSacos').addEventListener('click',e=>{
   const pendentes=saco.itens.map(item=>item.parada).filter(x=>x.status==='pendente');
   const alvo=!pendentes.every(x=>x.carregado);
   pendentes.forEach(x=>{x.carregado=alvo;});
-  render();toast(alvo?'🧺 Saco '+n+' carregado em lote: '+pendentes.length+' parada(s).'
+  render();toast(alvo?'🧺 Saco '+n+' carregado em lote: '+plural(pendentes.length,'parada')+'.'
    :'🧺 Saco '+n+' desmarcado em lote.');return;}
  const btn=e.target.closest('[data-saco-carregado]');if(!btn)return;
  const parada=estado.paradas.find(x=>x.id===btn.dataset.sacoCarregado);if(!parada)return;
@@ -1567,7 +1583,7 @@ $('btnNovaRota').onclick=()=>{
  $('novaRotaNome').value='';
  $('novaRotaTempo').value=estado.cfg.paradaMin??2;
  $('novaRotaAviso').textContent=estado.paradas.length
-  ?'A rota atual ('+estado.paradas.length+' parada(s)) vai para os relatórios e a página inicial fica livre para a nova rota.'
+  ?'A rota atual ('+plural(estado.paradas.length,'parada')+') vai para os relatórios e a página inicial fica livre para a nova rota.'
   :'Nome opcional. Se ficar vazio, o planejamento mostra o dia da semana.';
  $('novaRotaDialogo').classList.remove('oculto');
  setTimeout(()=>$('novaRotaNome').focus(),60);
@@ -1592,7 +1608,7 @@ function renderUsuarios(){
   return `<div class="usuario-card${atual?' atual':''}">
    <span class="usuario-foto">${esc(iniciais(u.nome))}</span>
    <span class="usuario-info"><strong>${esc(u.nome)}${atual?' · atual':''}</strong>
-   <small>${papelTexto(u.papel)} · ${dados.paradas.length} parada(s) hoje${u.pinHash?' · 🔒 Senha ativa':' · ⚠️ Sem senha'}</small></span>
+   <small>${papelTexto(u.papel)} · ${plural(dados.paradas.length,'parada')} hoje${u.pinHash?' · 🔒 Senha ativa':' · ⚠️ Sem senha'}</small></span>
    <span class="usuario-acoes">
     ${atual?'':`<button class="btn primario" data-usuario-acao="entrar" data-usuario-id="${u.id}">Entrar</button>`}
     ${usuarioAtual().papel==='admin'?`<button class="btn" data-usuario-acao="editar" data-usuario-id="${u.id}">Editar</button>`:''}
@@ -1625,14 +1641,14 @@ function textoAcessoTopo(u){
  return '';}
 function textoAssinatura(u){
  const info=LevRotaFirebase.assinaturaInfo(u);
- if(info.situacao==='isento')return '🛠️ Administrador · isento de mensalidade';
+ if(info.situacao==='isento')return '💳 Isento de mensalidade';
  if(info.situacao==='analise')return '⏳ Em análise'+(info.testeUsado?' · teste já usado':' · teste de 3 dias disponível');
  if(info.situacao==='bloqueado')return '🔒 Bloqueado pelo administrador';
- if(info.situacao==='teste')return '🧪 Em teste até '+dataBR(info.ate)+' ('+info.diasRestantes+' dia(s))';
+ if(info.situacao==='teste')return '🧪 Em teste até '+dataBR(info.ate)+' ('+plural(info.diasRestantes,'dia')+')';
  if(info.situacao==='teste-vencido')return '🧪 Teste de 3 dias acabou em '+dataBR(info.ate)+' · aguardando pagamento';
  if(info.situacao==='sem-vencimento')return '💳 Liberado · sem vencimento definido (vire pago para iniciar os 30 dias)';
- if(info.situacao==='vencida')return '💳 Aguardando pagamento · mensalidade venceu em '+dataBR(info.ate)+' · R$ 29,90/mês';
- return '✅ Pago até '+dataBR(info.ate)+' ('+info.diasRestantes+' dia(s))';}
+ if(info.situacao==='vencida')return '💳 Aguardando pagamento · mensalidade venceu em '+dataBR(info.ate)+' · '+precoTextoAtual()+'/mês';
+ return '✅ Pago até '+dataBR(info.ate)+' ('+plural(info.diasRestantes,'dia')+')';}
 function historicoPagamentosHTML(u){
  const historico=LevRotaFirebase.historicoPagamentos(u);
  if(u.papel==='administrador')return '';
@@ -1674,9 +1690,25 @@ function renderUsuariosFirebase(caixa){
   ['🛠️ Administradores',usuariosFirebase.filter(u=>u.papel==='administrador').length]
  ].map(([titulo,valor])=>`<div class="card"><span>${titulo}</span><b>${valor}</b></div>`).join('');
  const pv=$('painelValores');
- if(pv)pv.innerHTML='<p><strong>💳 Mensalidade:</strong> R$ '+LevRotaFirebase.precoMensalidade.toFixed(2).replace('.',',')+'/mês por motorista (administrador isento)</p>'
-  +'<p><strong>💰 Receita mensal:</strong> R$ '+(pagantes*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',')+' · '+pagantes+' assinatura(s) ativa(s)</p>'
-  +'<p class="muted">Teste de 3 dias habilitado pelo administrador na análise; depois, só com pagamento. Ao receber (Pix manual), toque em Virar pago no card do usuário e escolha o prazo pago, de 1 mês até 1 ano: a contagem começa no dia da alteração e o pagamento fica no histórico.</p>';
+ if(pv){pv.innerHTML='<div class="valores-grade">'
+  +'<div class="valor-destaque"><span>💳 Mensalidade</span><b>'+precoTextoAtual()+'<small>/mês</small></b><small>por motorista · administrador isento</small></div>'
+  +'<div class="valor-destaque"><span>💰 Receita mensal</span><b>R$ '+(pagantes*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',')+'</b><small>'+plural(pagantes,'assinatura')+' '+palavraPlural(pagantes,'ativa')+'</small></div>'
+  +'</div>'
+  +'<button class="btn primario btn-editar-mensalidade" type="button">✏️ Editar mensalidade</button>'
+  +'<details class="info-i"><summary aria-label="Como funciona a mensalidade">ⓘ Como funciona</summary><p>Teste de 3 dias habilitado pelo administrador na análise; depois, só com pagamento. Ao receber (Pix manual), toque em Virar pago no card do usuário e escolha o prazo pago, de 1 mês até 1 ano: a contagem começa no dia da alteração e o pagamento fica no histórico. Editar a mensalidade muda o preço para todos (login, 💰 Valores e próximos pagamentos); quem já pagou mantém o valor do histórico.</p></details>';
+  const btnEditar=pv.querySelector('.btn-editar-mensalidade');
+  if(btnEditar)btnEditar.onclick=async()=>{
+   const atual=LevRotaFirebase.precoMensalidade.toFixed(2).replace('.',',');
+   const resposta=prompt('Nova mensalidade por motorista (R$):',atual);
+   if(resposta===null)return;
+   const limpo=String(resposta).replace(/[^0-9,.]/g,'');
+   const valor=Number(limpo.includes(',')?limpo.replace(/\./g,'').replace(',','.'):limpo);
+   if(!(valor>0)||valor>1000){toast('💳 Valor inválido — digite como 39,90.');return;}
+   if(!confirm('Mudar a mensalidade de '+precoTextoAtual()+' para R$ '+valor.toFixed(2).replace('.',',')+'/mês para todos?'))return;
+   try{await LevRotaFirebase.salvarPrecoMensalidade(valor);
+    atualizarPrecoValoresLogin();renderUsuarios();
+    toast('💳 Mensalidade atualizada para '+precoTextoAtual()+'/mês.');}
+   catch(e){toast('💳 '+LevRotaFirebase.mensagemErro(e)+' Se as regras novas ainda não foram publicadas no Firestore, publique firestore.rules uma vez.');}};}
  const buscaU=($('buscaUsuario').value||'').trim().toLowerCase();
  const visiveis=usuariosFirebase
   .filter(u=>filtroUsuariosFirebase==='todos'
@@ -1697,21 +1729,21 @@ function renderUsuariosFirebase(caixa){
   return `<div class="usuario-card${atual?' atual':''}">
    <span class="usuario-foto">${esc(iniciais(nomeExibicao(u.nome,u.email)))}</span>
    <span class="usuario-info"><strong>${esc(nomeExibicao(u.nome,u.email))}${atual?' · atual':''}</strong>
-   <small>${u.papel==='administrador'?'🛠️ Administrador':'🚚 Motorista'} · ${esc(u.email||'')} · ${situacao} · ${logadosU?'📱 Logado agora em '+logadosU+' aparelho(s)':'⚪ Sem login agora'} · 🔢 Limite: ${limiteU} login(s) simultâneo(s)</small></span>
+   <small>${u.papel==='administrador'?'🛠️ Administrador':'🚚 Motorista'} · ${esc(u.email||'')} · ${situacao} · ${logadosU?'📱 Logado agora em '+plural(logadosU,'aparelho'):'⚪ Sem login agora'} · 🔢 Limite: ${plural(limiteU,'login')} ${palavraPlural(limiteU,'simultâneo')}</small></span>
    ${historicoPagamentosHTML(u)}
    <span class="usuario-acoes">
     ${u.papel!=='administrador'&&situacaoU(u)==='analise'&&!LevRotaFirebase.assinaturaInfo(u).testeUsado
       ?`<button class="btn" data-firebase-acao="teste" data-firebase-id="${u.uid}">🧪 Habilitar teste de 3 dias</button>`:''}
     ${u.papel!=='administrador'
       ?`<button class="btn primario" data-firebase-acao="pago" data-firebase-id="${u.uid}">✅ Virar pago</button>`:''}
-    ${u.liberado?`<button class="btn perigo" data-firebase-acao="bloquear" data-firebase-id="${u.uid}"${atual?' disabled':''}>Bloquear</button>`:''}
+    ${u.liberado&&!atual?`<button class="btn perigo" data-firebase-acao="bloquear" data-firebase-id="${u.uid}">Bloquear</button>`:''}
     ${u.papel!=='administrador'?`<button class="btn" data-firebase-acao="vencimento" data-firebase-id="${u.uid}">📅 Vencimento</button>`:''}
-    <button class="btn" data-firebase-acao="papel" data-firebase-id="${u.uid}"${atual?' disabled':''}>${u.papel==='administrador'?'Virar motorista':'Virar administrador'}</button>
+    ${atual?'':`<button class="btn" data-firebase-acao="papel" data-firebase-id="${u.uid}">${u.papel==='administrador'?'Virar motorista':'Virar administrador'}</button>`}
     <button class="btn" data-firebase-acao="renomear" data-firebase-id="${u.uid}">✏️ Nome</button>
     <button class="btn" data-firebase-acao="senha" data-firebase-id="${u.uid}">🔑 Redefinir senha</button>
     <button class="btn" data-firebase-acao="limite" data-firebase-id="${u.uid}">🔢 Limite de logins: ${limiteU}</button>
     ${sessoesU.length&&!atual?`<button class="btn" data-firebase-acao="sessao" data-firebase-id="${u.uid}">📱 Encerrar sessão</button>`:''}
-    <button class="btn perigo" data-firebase-acao="excluir" data-firebase-id="${u.uid}"${atual?' disabled':''}>🗑️ Excluir</button>
+    ${atual?'':`<button class="btn perigo" data-firebase-acao="excluir" data-firebase-id="${u.uid}">🗑️ Excluir</button>`}
    </span></div>`;}).join('')
   :'<p class="muted">Nenhum usuário neste filtro/busca.</p>')
   :'<p class="muted">Carregando usuários do Firebase…</p>';
@@ -1727,15 +1759,15 @@ async function acaoUsuarioFirebase(btn){
    const ate=await LevRotaFirebase.habilitarTeste(u.uid);
    toast('🧪 '+(u.nome||u.email)+' em teste até '+dataBR(ate)+'.');}
   else if(acao==='pago'){
-   const resposta=prompt('Quantos meses '+(u.nome||u.email)+' pagou? De 1 a 12 meses (1 mês = 30 dias, R$ 29,90; 12 meses = 1 ano, R$ 358,80). A contagem começa hoje.','1');
+   const resposta=prompt('Quantos meses '+(u.nome||u.email)+' pagou? De 1 a 12 meses (1 mês = 30 dias, '+precoTextoAtual()+'; 12 meses = 1 ano, R$ '+(12*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',')+'). A contagem começa hoje.','1');
    if(resposta==null)return;
    const meses=Math.floor(Number(String(resposta).replace(',','.')));
    if(!Number.isFinite(meses)||meses<1||meses>12){toast('✅ Prazo precisa ser de 1 a 12 meses.');return;}
    const valor=(meses*LevRotaFirebase.precoMensalidade).toFixed(2).replace('.',',');
    const atePrevista=new Date(Date.now()+meses*30*86400000);
-   if(!confirm('Virar pago: '+(u.nome||u.email)+' pagou '+meses+' mês(es) (R$ '+valor+'), válido até '+dataBR(atePrevista)+'? O pagamento fica no histórico.'))return;
+   if(!confirm('Virar pago: '+(u.nome||u.email)+' pagou '+mesesTexto(meses)+' (R$ '+valor+'), válido até '+dataBR(atePrevista)+'? O pagamento fica no histórico.'))return;
    const ate=await LevRotaFirebase.marcarPago(u.uid,u,meses);
-   toast('✅ '+(u.nome||u.email)+' pago por '+meses+' mês(es), até '+dataBR(ate)+'.');}
+   toast('✅ '+(u.nome||u.email)+' pago por '+mesesTexto(meses)+', até '+dataBR(ate)+'.');}
   else if(acao==='vencimento'){
    const info=LevRotaFirebase.assinaturaInfo(u);
    const resposta=prompt('Vencimento da mensalidade de '+(u.nome||u.email)+' (DD/MM/AAAA):',info.ate?dataBR(info.ate):'');
@@ -1760,8 +1792,12 @@ async function acaoUsuarioFirebase(btn){
     const local=usuarioAtual();if(local)local.nome=nome.trim();render();}
    toast('✏️ Nome atualizado.');}
   else if(acao==='senha'){if(!u.email){toast('👥 Usuário sem e-mail no perfil.');return;}
-   await LevRotaFirebase.recuperarSenha(u.email);
-   toast('🔑 E-mail de redefinição enviado para '+(u.nome||u.email)+'.');}
+   btn.disabled=true;
+   try{const envio=await LevRotaFirebase.recuperarSenha(u.email);
+    toast(envio&&envio.jaEnviado
+     ?'🔑 Link já enviado para '+(u.nome||u.email)+' — use o e-mail mais recente; pedir outro invalida o anterior.'
+     :'🔑 E-mail de redefinição enviado para '+(u.nome||u.email)+'. O link é único: use o e-mail mais recente, sem pedir outro.');}
+   finally{btn.disabled=false;}}
   else if(acao==='limite'){
    const atualLimite=LevRotaFirebase.limiteSessoes(u);
    const resposta=prompt('Quantos logins simultâneos '+(u.nome||u.email)+' pode ter? Padrão 1; aumente se ele comprou mais acessos (1 a 20).',String(atualLimite));
@@ -1770,7 +1806,7 @@ async function acaoUsuarioFirebase(btn){
    if(!Number.isFinite(limite)||limite<1||limite>20){toast('🔢 Limite precisa ser um número de 1 a 20.');return;}
    await LevRotaFirebase.atualizarUsuario(u.uid,{limiteSessoes:limite});
    const derrubados=await LevRotaFirebase.encerrarExcessoSessoes(u.uid,limite).catch(()=>0);
-   toast('🔢 '+(u.nome||u.email)+': limite de '+limite+' login(s) simultâneo(s)'+(derrubados?'; '+derrubados+' login(s) mais antigo(s) encerrado(s)':'')+'.');}
+   toast('🔢 '+(u.nome||u.email)+': limite de '+plural(limite,'login')+' '+palavraPlural(limite,'simultâneo')+(derrubados?'; '+plural(derrubados,'login')+' mais '+palavraPlural(derrubados,'antigo')+' '+palavraPlural(derrubados,'encerrado'):'')+'.');}
   else if(acao==='sessao'){
    if(!confirm('Encerrar a sessão de '+(u.nome||u.email)+'? Ele sai do aparelho onde está logado.'))return;
    await LevRotaFirebase.encerrarSessaoUsuario(u.uid);
@@ -1998,13 +2034,13 @@ function prepararBloqueio(){
   $('bloqueioUsuarioRotulo').classList.add('oculto');
   $('bloqueioConfirmarRotulo').classList.toggle('oculto',!modoCadastroFirebase||travado);
   $('bloqueioTexto').textContent=situacao==='vencida'
-   ?'Sua mensalidade venceu em '+dataBR(infoAss.ate)+'. Para voltar a usar o LevRota, pague a mensalidade (R$ 29,90/mês) e o administrador vira o seu status para pago por mais 30 dias.'
+   ?'Sua mensalidade venceu em '+dataBR(infoAss.ate)+'. Para voltar a usar o LevRota, pague a mensalidade ('+precoTextoAtual()+'/mês) e o administrador vira o seu status para pago por mais 30 dias.'
    :situacao==='teste-vencido'
-   ?'Seu teste de 3 dias acabou em '+dataBR(infoAss.ate)+'. Para continuar usando o LevRota, adquira a mensalidade (R$ 29,90/mês): após o pagamento, o administrador vira o seu status para pago por 30 dias.'
+   ?'Seu teste de 3 dias acabou em '+dataBR(infoAss.ate)+'. Para continuar usando o LevRota, adquira a mensalidade ('+precoTextoAtual()+'/mês): após o pagamento, o administrador vira o seu status para pago por 30 dias.'
    :situacao==='bloqueado'
    ?'Seu acesso foi bloqueado pelo administrador. Fale com ele no WhatsApp abaixo.'
-   :travado?'Conta criada e em análise. O administrador pode habilitar um teste de 3 dias ou liberar após o pagamento da mensalidade (R$ 29,90/mês). Para adquirir o LevRota, fale com ele no WhatsApp abaixo — a mensagem já vai com os seus dados.'
-   :modoCadastroFirebase?'Crie sua conta. Ela nasce em análise: o administrador pode habilitar um teste de 3 dias e, depois, o acesso continua só com a mensalidade de R$ 29,90/mês em dia. Sem limite de paradas.'
+   :travado?'Conta criada e em análise. O administrador pode habilitar um teste de 3 dias ou liberar após o pagamento da mensalidade ('+precoTextoAtual()+'/mês). Para adquirir o LevRota, fale com ele no WhatsApp abaixo — a mensagem já vai com os seus dados.'
+   :modoCadastroFirebase?'Crie sua conta. Ela nasce em análise: o administrador pode habilitar um teste de 3 dias e, depois, o acesso continua só com a mensalidade de '+precoTextoAtual()+'/mês em dia. Sem limite de paradas.'
    :'Entre com seu e-mail e senha para usar. Sem limite de paradas.';
   $('btnDesbloquear').textContent=situacao==='vencida'?'💳 Aguardando pagamento'
    :situacao==='teste-vencido'?'🧪 Teste acabou · aguardando pagamento'
@@ -2091,11 +2127,17 @@ $('btnAlternarCadastro').onclick=()=>{modoCadastroFirebase=!modoCadastroFirebase
 $('btnRecuperarSenha').onclick=async()=>{
  const email=$('bloqueioEmail').value.trim().toLowerCase();
  limparErroLogin();if(!email){erroLogin('Digite seu e-mail para receber o link de nova senha.');return;}
- try{await LevRotaFirebase.recuperarSenha(email);
-  limparErroLogin();toast('📧 Link de nova senha enviado para '+email+'.');}
- catch(e){erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));}};
+ const btn=$('btnRecuperarSenha');btn.disabled=true;
+ try{const envio=await LevRotaFirebase.recuperarSenha(email);
+  limparErroLogin();toast(envio&&envio.jaEnviado
+   ?'📧 Link já enviado para '+email+' — use o e-mail mais recente; pedir outro invalida o anterior.'
+   :'📧 Link de nova senha enviado para '+email+'. O link é único: abra o e-mail mais recente, sem pedir outro.');}
+ catch(e){erroLogin('🔒 '+LevRotaFirebase.mensagemErro(e));}
+ finally{btn.disabled=false;}};
 $('btnSairFirebase').onclick=()=>{bloquearAgora();toast('🔒 Você saiu.');};
 if(firebaseAtivo){
+ atualizarPrecoValoresLogin();
+ LevRotaFirebase.carregarPrecoMensalidade().then(()=>{atualizarPrecoValoresLogin();prepararBloqueio();}).catch(()=>{});
  document.body.classList.add('bloqueado');prepararBloqueio();
  // Se a conferência demorar demais (sem conexão), mostra o login com o
  // motivo em vez de ficar na tela de carregamento para sempre.

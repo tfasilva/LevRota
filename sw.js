@@ -1,5 +1,5 @@
-const CACHE='levrota-20261228-setinha-visivel';
-const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-setinha-visivel','js/firebase-config.js?v=20261228-levrota-setinha-visivel','js/firebase-acesso.js?v=20261228-levrota-setinha-visivel','js/rota-core.js?v=20261228-levrota-setinha-visivel','js/mapa.js?v=20261228-levrota-setinha-visivel','js/app.js?v=20261228-levrota-setinha-visivel','manifest.webmanifest','icon.svg'];
+const CACHE='levrota-20261228-profissional';
+const ARQUIVOS=['./','index.html','css/app.css?v=20261228-levrota-profissional','js/firebase-config.js?v=20261228-levrota-profissional','js/firebase-acesso.js?v=20261228-levrota-profissional','js/rota-core.js?v=20261228-levrota-profissional','js/mapa.js?v=20261228-levrota-profissional','js/app.js?v=20261228-levrota-profissional','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 // Rede primeiro, sem cache HTTP: versao nova nunca mistura HTML novo com

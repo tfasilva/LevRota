@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-setinha-visivel">
+<link rel="stylesheet" href="css/app.css?v=20261228-levrota-profissional">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -41,7 +41,7 @@
       <button id="btnSairFirebase" class="btn oculto" type="button">Sair</button>
     </div>
     <a id="linkWhatsAppAdministrador" class="btn whatsapp-administrador oculto" target="_blank" rel="noopener" href="#">💬 Falar com o administrador no WhatsApp: (67) 99254-4080</a>
-    <div id="painelValoresLogin" class="painel-valores oculto"><p><strong>💳 Mensalidade:</strong> R$ 29,90/mês por pessoa</p><p>Ao se cadastrar, a solicitação vai para análise.</p><p>Entrar em contato com o moderador para tratar sobre pagamentos e liberação de acesso.</p></div>
+    <div id="painelValoresLogin" class="painel-valores oculto"><div class="valor-destaque valor-login"><span>💳 Mensalidade</span><b id="precoValoresLogin">R$ 29,90/mês por pessoa</b><small>sem limite de paradas · administrador isento</small></div><p>Ao se cadastrar, a solicitação vai para análise.</p><p>Entrar em contato com o moderador para tratar sobre pagamentos e liberação de acesso.</p></div>
     <small id="bloqueioAviso">Acesso controlado neste aparelho. Só o administrador cria, edita, exclui, exporta e importa usuários.</small>
   </div>
 </section>
@@ -60,7 +60,7 @@
 
 <section class="inicio-acoes" aria-label="Ações principais">
   <div class="inicio-cab">
-    <div><h2>🚚 Rota de hoje</h2></div>
+    <div><h2 id="tituloRotaHoje">🚚 Rota de hoje</h2></div>
     <span class="inicio-selo-rota">Sem limite de paradas</span>
     <button id="btnAlternarRotaHoje" class="btn rota-hoje-alternar" aria-expanded="false" aria-controls="rotaHojeDetalhes" aria-label="Expandir informações da rota de hoje">+</button>
   </div>
@@ -91,7 +91,7 @@
   <div class="organizacao-topo">
     <button id="btnSairOrganizacao" class="btn organizacao-sair">← Sair</button>
     <div><h2>🧺 Organização dos Sacos</h2>
-    <p class="muted">Sacos por parada, na ordem da rota otimizada: cada saco leva o número de paradas da separação, com todos os pacotes de cada parada.</p></div>
+    <details class="info-i"><summary aria-label="Como funciona a organização dos sacos" title="Como funciona">ⓘ</summary><p class="muted">Sacos por parada, na ordem da rota otimizada: cada saco leva o número de paradas da separação, com todos os pacotes de cada parada.</p></details></div>
   </div>
   <div class="organizacao-controles">
     <label class="campo-rotulo">Separação
@@ -152,7 +152,7 @@
 
 <section class="painel vista-detalhe oculto" id="painelDashboard" data-vista-nome="dashboard" aria-label="Dashboard e relatórios">
   <h2>📊 Dashboard e relatórios</h2>
-  <p class="muted">Resumo completo da rota de hoje. Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️ Configurações).</p>
+  <details class="info-i"><summary aria-label="Sobre o resumo" title="Sobre o resumo">ⓘ</summary><p class="muted">Resumo completo da rota. Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️ Configurações).</p></details>
   <div class="cards" id="dashboardCards"></div>
   <div id="dashboardDetalhe" class="dashboard-detalhe"></div>
   <div class="linha">
@@ -168,7 +168,7 @@
     <h2>👥 Gerenciador de usuários</h2>
     <button id="btnFecharUsuarios" class="icone" aria-label="Fechar gerenciador de usuários">✕</button>
   </div>
-  <p class="muted" id="usuariosExplicacao">Cada usuário tem rota, ajustes, histórico e rotas salvas separados neste aparelho. Para compartilhar com outra pessoa, exporte o usuário e importe no aparelho dela. Senha obrigatória para entrar. Só administrador cria, edita, exclui, exporta e importa usuários; motorista só usa a própria rota e troca a própria senha.</p>
+  <details class="info-i"><summary aria-label="Como funciona o gerenciador de usuários" title="Como funciona">ⓘ Como funciona</summary><p class="muted" id="usuariosExplicacao">Cada usuário tem rota, ajustes, histórico e rotas salvas separados neste aparelho. Para compartilhar com outra pessoa, exporte o usuário e importe no aparelho dela. Senha obrigatória para entrar. Só administrador cria, edita, exclui, exporta e importa usuários; motorista só usa a própria rota e troca a própria senha.</p></details>
   <div id="usuariosAdmin" class="usuarios-admin oculto">
     <div class="cards usuarios-cards" id="usuariosCards"></div>
     <div class="linha"><button id="btnValores" class="btn valores-btn" aria-expanded="false" aria-controls="painelValores" aria-label="Valores" title="Valores">💰</button></div>
@@ -245,7 +245,7 @@
       <input id="importArquivo" type="file" accept=".csv,.txt,.tsv,.xlsx,.ods" hidden>
     </label>
     <small id="arquivoEscolhido" class="arquivo-escolhido" aria-live="polite"></small>
-    <p class="muted upload-ajuda">Ao abrir, você indica em qual coluna está cada informação — endereço, bairro, cidade, CEP, código do pacote, Stop, <strong>número da ordem do pacote (Sequence)</strong>, latitude/longitude. Colunas conhecidas já vêm pré-selecionadas e o mapeamento fica salvo para a próxima planilha do mesmo formato. Mesmo endereço vira <strong>uma parada só com vários pacotes</strong> (a quantidade de paradas diminui), inicialmente na ordem do pacote.</p>
+    <details class="info-i"><summary aria-label="Como funciona a importação" title="Como funciona">ⓘ Como funciona</summary><p class="muted upload-ajuda">Ao abrir, você indica em qual coluna está cada informação — endereço, bairro, cidade, CEP, código do pacote, Stop, <strong>número da ordem do pacote (Sequence)</strong>, latitude/longitude. Colunas conhecidas já vêm pré-selecionadas e o mapeamento fica salvo para a próxima planilha do mesmo formato. Mesmo endereço vira <strong>uma parada só com vários pacotes</strong> (a quantidade de paradas diminui), inicialmente na ordem do pacote.</p></details>
     <details id="importarDetalhes" class="colar-lista">
       <summary>📋 Colar a lista em vez de arquivo</summary>
       <label class="campo-rotulo">Lista de entregas
@@ -265,7 +265,7 @@
 
   <div id="painelMapeamento" class="mapeamento oculto">
     <h3>🗂️ Passo 2 — onde está cada informação?</h3>
-    <p class="muted">Confira a coluna de cada informação (letra, título e exemplos). O que a planilha não tiver, deixe em “Não tenho essa informação”. Só o endereço é obrigatório (ou latitude e longitude).</p>
+    <details class="info-i"><summary aria-label="Como conferir as colunas" title="Como conferir">ⓘ Como conferir</summary><p class="muted">Confira a coluna de cada informação (letra, título e exemplos). O que a planilha não tiver, deixe em “Não tenho essa informação”. Só o endereço é obrigatório (ou latitude e longitude).</p></details>
     <div id="mapeamentoCampos"></div>
     <div class="linha mapeamento-acoes">
       <button id="btnConfirmarMapeamento" class="btn primario grande">✅ Importar paradas</button>
@@ -307,7 +307,7 @@
   <button id="btnGeocodificar" class="btn grande">🗺️ Localizar endereços sem ponto</button>
   <button id="btnMapsTudo" class="btn primario grande">🧭 Abrir rota no Maps</button>
   <button id="btnCompartilhar" class="btn grande">💬 Resumo no WhatsApp</button>
-  <p class="aviso-estimativa">Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️ Configurações, no menu ☰). O GPS quem faz é o Waze/Maps, aberto em cada parada.</p>
+  <details class="info-i"><summary aria-label="Sobre km e tempo estimados" title="Sobre a estimativa">ⓘ</summary><p class="aviso-estimativa">Km e tempo são estimativas pela distância entre os pontos (fator de rua ajustável em ⚙️ Configurações, no menu ☰). O GPS quem faz é o Waze/Maps, aberto em cada parada.</p></details>
 </section>
 
 <section class="painel mapa-painel so-com-rota" id="mapaPainel" aria-label="Mapa com a rota formada e otimizada">
@@ -324,7 +324,7 @@
     <div class="mapa-controles">
       <button id="btnMapaZoomMais" aria-label="Aproximar">+</button>
       <button id="btnMapaZoomMenos" aria-label="Afastar">−</button>
-      <button id="btnMapaEnquadrar" aria-label="Enquadrar a rota inteira" title="Enquadrar a rota inteira"><svg class="icone-enquadrar" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
+      <button id="btnMapaEnquadrar" aria-label="Enquadrar a rota inteira" title="Enquadrar a rota inteira"><svg class="icone-enquadrar" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
       <button id="btnMapaCamadas" aria-label="Camadas do mapa: ruas ou satélite" aria-pressed="false" title="Camadas: ruas / satélite">🛰️</button>
     </div>
     <button id="btnMapaGps" class="mapa-gps-btn" aria-label="Minha localização">◎</button>
@@ -350,7 +350,7 @@
   </div>
   <button id="partidaLinhaTempo" class="partida-linha-tempo" type="button"></button>
   <div class="busca-linha">
-    <input id="busca" type="search" placeholder="🔎 Pesquisar e adicionar — endereço, nome, código ou ordem">
+    <input id="busca" type="search" placeholder="🔎 Pesquisar e adicionar endereço ou código">
     <button id="btnBuscaVoz" class="btn" type="button" aria-label="Pesquisar por voz" title="Pesquisar por voz">🎤</button>
   </div>
   <button id="btnAdicionarBusca" class="btn primario grande oculto" type="button"></button>
@@ -447,10 +447,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-setinha-visivel"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-setinha-visivel"></script>
-<script src="js/rota-core.js?v=20261228-levrota-setinha-visivel"></script>
-<script src="js/mapa.js?v=20261228-levrota-setinha-visivel"></script>
-<script src="js/app.js?v=20261228-levrota-setinha-visivel"></script>
+<script src="js/firebase-config.js?v=20261228-levrota-profissional"></script>
+<script src="js/firebase-acesso.js?v=20261228-levrota-profissional"></script>
+<script src="js/rota-core.js?v=20261228-levrota-profissional"></script>
+<script src="js/mapa.js?v=20261228-levrota-profissional"></script>
+<script src="js/app.js?v=20261228-levrota-profissional"></script>
 </body>
 </html>

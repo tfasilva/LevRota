@@ -72,7 +72,6 @@ teste('setinha visivel na caixa verde e na vermelha (print 20:13)',()=>{
    '.acao-nao-entregue.ativa .selo-marca{stroke:#c62828}'])
   assert(css.includes(trecho),trecho);
 });
-console.log(`menu-lateral: ${passando}/${total} passando`);
 teste('proxima parada na frente: navegar e confirmar em um toque',()=>{
  assert(html.includes('id="proximaParada"')&&html.includes('vista-inicio so-com-rota" id="proximaParada"'));
  assert(html.indexOf('id="cardsResumo"')<html.indexOf('id="proximaParada"'),'cards no topo, proxima depois da organizacao');
@@ -345,3 +344,33 @@ teste('videos restantes: pesquisar e adicionar, planejamento, nova rota, tema si
  for(const t of ['.planejamento-cab{','.partida-linha-tempo{','.busca-linha{','.ajustes-grupo{'])
   assert(css.includes(t),t);
 });
+
+teste('revisao prints: texto no i, plural, chegada com dia e card enxuto (20:16-20:17)',()=>{
+ // texto grande fechado no i, nao solto na tela
+ assert((html.match(/details class="info-i"/g)||[]).length>=6,'explicacoes no i');
+ assert(html.includes('ⓘ Como funciona')&&html.includes('id="usuariosExplicacao"'),'gerenciador no i');
+ assert(!html.includes('<p class="muted" id="usuariosExplicacao">Cada usuário')||html.includes('<details class="info-i"><summary aria-label="Como funciona o gerenciador'),'explicacao dentro do details');
+ // plural profissional em tudo
+ assert(!app.includes('(s)'),'sem plural entre parenteses');
+ for(const t of ['function plural(n,palavra)','function fmtChegada(d)',"hora+' (amanhã)'",
+   "plural(r.pending,'pendente')","plural(estado.paradas.length,'parada')"])
+  assert(app.includes(t),t);
+ // rota de outro dia nao se chama "de hoje"; planejamento com data
+ assert(html.includes('id="tituloRotaHoje"'),'titulo dinamico');
+ assert(app.includes("'🚚 Rota de '+estado.data"),'rota de outro dia nomeada');
+ assert(app.includes("+' · '+estado.data:'Rota do dia'"),'planejamento dia + data');
+ // busca sem texto cortado, enquadrar diferente de tela cheia
+ assert(html.includes('placeholder="🔎 Pesquisar e adicionar endereço ou código"'),'placeholder inteiro');
+ const enquadrar=html.match(/id="btnMapaEnquadrar"[\s\S]*?<\/button>/)[0];
+ const telaCheia=html.match(/id="btnMapaTelaCheia"[\s\S]*?<\/button>/)[0];
+ assert(enquadrar.includes('<circle cx="12" cy="12" r="6.5"/>'),'enquadrar mira');
+ assert(!telaCheia.includes('r="6.5"'),'tela cheia outro icone');
+ // ... ao lado dos tres botoes, nao sozinho numa linha
+ assert(css.includes('.parada .acoes{display:grid;grid-template-columns:1fr auto;'),'acoes lado a lado');
+ assert(css.includes('.acoes-mais[open]{grid-column:1/-1}'),'aberto ocupa a linha de baixo');
+ assert(css.includes('details.info-i>summary{'),'i estilizado');
+ // proprio card sem botao desativado
+ assert(!app.includes("${atual?' disabled':''}"),'sem disabled no proprio card');
+ assert(app.includes('u.liberado&&!atual'),'bloquear so nos outros');
+});
+console.log(`menu-lateral: ${passando}/${total} passando`);
