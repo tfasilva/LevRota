@@ -53,6 +53,25 @@ teste('pagina inicial organizada e upload da rota intuitivo',()=>{
  for(const trecho of ['.cards-essenciais{','.zona-upload{','.passos-rota{','.ferramentas-rota{','.grade-manual{'])
   assert(css.includes(trecho),trecho);
 });
+
+teste('setinha visivel na caixa verde e na vermelha (print 20:13)',()=>{
+ // O check/X antigo era pequeno, fino e cruzava as linhas do pacote:
+ // sumia dentro da caixa. Agora selo grande no canto, com contraste no
+ // estado normal e no ativo (fundo solido), na lista, proxima e ficha.
+ const mapa=fs.readFileSync(path.join(raiz,'js/mapa.js'),'utf8');
+ for(const fonte of [app,mapa]){
+  assert(fonte.includes('class="selo-icone"')&&fonte.includes('class="selo-marca"'),'selo grande');
+  assert(!fonte.includes('m9 16.2 2 2 4-4.2')&&!fonte.includes('m9.5 15.5 5 5'),'sem check/X pequeno cruzando o pacote');
+ }
+ for(const trecho of ['.acao-entregue .selo-icone{fill:#1b8a4b;stroke:none}',
+   '.acao-nao-entregue .selo-icone{fill:#c62828;stroke:none}',
+   '.acao-entregue.ativa .selo-icone{fill:#fff}',
+   '.acao-nao-entregue.ativa .selo-icone{fill:#fff}',
+   '.acao-entregue .selo-marca{stroke:#fff;stroke-width:2.4}',
+   '.acao-entregue.ativa .selo-marca{stroke:#1b8a4b}',
+   '.acao-nao-entregue.ativa .selo-marca{stroke:#c62828}'])
+  assert(css.includes(trecho),trecho);
+});
 console.log(`menu-lateral: ${passando}/${total} passando`);
 teste('proxima parada na frente: navegar e confirmar em um toque',()=>{
  assert(html.includes('id="proximaParada"')&&html.includes('vista-inicio so-com-rota" id="proximaParada"'));

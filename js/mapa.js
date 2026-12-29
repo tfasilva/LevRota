@@ -685,11 +685,11 @@
         <button type="button" class="btn acao-icone acao-entregue${p.status==='entregue'?' ativa':''}" id="fichaConfirmar"
           aria-pressed="${p.status==='entregue'}"
           aria-label="${p.status==='entregue'?'Entregue — tocar para reabrir':'Entregue'}"
-          title="${p.status==='entregue'?'Entregue — tocar para reabrir':'Entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9 16.2 2 2 4-4.2"/></svg></button>
+          title="${p.status==='entregue'?'Entregue — tocar para reabrir':'Entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 8 11 3.8 18.5 8v6.5L11 18.7 3.5 14.5V8Z"/><path d="m3.5 8 7.5 4.2L18.5 8M11 12.2v6.5"/><circle class="selo-icone" cx="17.5" cy="17.5" r="5.2"/><path class="selo-marca" d="m14.9 17.5 1.8 1.8 3.4-3.6"/></svg></button>
         <button type="button" class="btn acao-icone acao-nao-entregue${p.status==='falhou'?' ativa':''}" id="fichaNaoEntregue"
           aria-pressed="${p.status==='falhou'}"
           aria-label="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"
-          title="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9.5 15.5 5 5M14.5 15.5l-5 5"/></svg></button>
+          title="${p.status==='falhou'?'Não entregue — tocar para reabrir':'Não entregue'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 8 11 3.8 18.5 8v6.5L11 18.7 3.5 14.5V8Z"/><path d="m3.5 8 7.5 4.2L18.5 8M11 12.2v6.5"/><circle class="selo-icone" cx="17.5" cy="17.5" r="5.2"/><path class="selo-marca" d="m15.4 15.4 4.2 4.2M19.6 15.4l-4.2 4.2"/></svg></button>
       </div>
       <div class="ficha-abas" role="tablist">
         <button class="ficha-aba${abaInicial==='agenda'?'':' ativa'}" data-aba="parada" role="tab">📍 Parada</button>

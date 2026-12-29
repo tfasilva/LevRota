@@ -411,8 +411,8 @@ function reabrirParada(p){
 // mesmo, reabrem a parada — correção em um toque, sem caçar botão.
 const ICONES_CARD={
  mapa:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg>',
- entregue:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9 16.2 2 2 4-4.2"/></svg>',
- naoEntregue:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/><path d="m9.5 15.5 5 5M14.5 15.5l-5 5"/></svg>'};
+ entregue:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 8 11 3.8 18.5 8v6.5L11 18.7 3.5 14.5V8Z"/><path d="m3.5 8 7.5 4.2L18.5 8M11 12.2v6.5"/><circle class="selo-icone" cx="17.5" cy="17.5" r="5.2"/><path class="selo-marca" d="m14.9 17.5 1.8 1.8 3.4-3.6"/></svg>',
+ naoEntregue:'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 8 11 3.8 18.5 8v6.5L11 18.7 3.5 14.5V8Z"/><path d="m3.5 8 7.5 4.2L18.5 8M11 12.2v6.5"/><circle class="selo-icone" cx="17.5" cy="17.5" r="5.2"/><path class="selo-marca" d="m15.4 15.4 4.2 4.2M19.6 15.4l-4.2 4.2"/></svg>'};
 function botoesCardPraticos(p,links,modo){
   const gps=gpsPadrao()==='waze'?'Waze':'Google Maps';
   const href=gpsPadrao()==='waze'?links.waze:links.maps;
@@ -1111,11 +1111,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-filtros-grade')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-filtros-grade');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-setinha-visivel')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-setinha-visivel');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-filtros-grade',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-setinha-visivel',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
