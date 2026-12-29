@@ -62,22 +62,22 @@
       'auth/wrong-password': 'E-mail ou senha incorretos.',
       'auth/email-already-in-use': 'Este e-mail já tem conta — use Entrar ou Esqueci a senha.',
       'auth/weak-password': 'Senha fraca — use pelo menos 6 caracteres.',
-      'auth/operation-not-allowed': 'E-mail/senha ainda não ativado no Firebase: Authentication → método E-mail/senha → ativar.',
-      'auth/network-request-failed': 'Sem internet para falar com o Firebase — tente de novo conectado.',
+      'auth/operation-not-allowed': 'Acesso indisponível no momento — fale com o administrador.',
+      'auth/network-request-failed': 'Sem internet — tente de novo conectado.',
       'auth/too-many-requests': 'Muitas tentativas — aguarde um pouco e tente de novo.',
       'auth/invalid-login-credentials': 'E-mail ou senha incorretos.',
-      'auth/user-disabled': 'Esta conta foi desativada no Firebase — fale com o administrador.',
-      'auth/unauthorized-domain': 'Domínio não autorizado no Firebase: Authentication → Configurações → Domínios autorizados → adicionar tfasilva.github.io.',
-      'auth/app-not-authorized': 'App não autorizado no Firebase — confira o app Web registrado no projeto.',
+      'auth/user-disabled': 'Esta conta foi desativada — fale com o administrador.',
+      'auth/unauthorized-domain': 'Acesso indisponível no momento — fale com o administrador.',
+      'auth/app-not-authorized': 'Acesso indisponível no momento — fale com o administrador.',
       'auth/missing-password': 'Digite sua senha.',
       'auth/missing-email': 'Digite seu e-mail.',
-      'permission-denied': 'Firestore recusou: confira se as regras atuais de firestore.rules (limite de logins, teste de 3 dias e pagamento) foram publicadas no banco ' + (cfg.databaseId || '(default)') + '.',
-      'unavailable': 'Firestore indisponível agora — confira a conexão e atualize a página; sua sessão continua salva.'
+      'permission-denied': 'Não consegui concluir agora — tente de novo; se continuar, fale com o administrador.',
+      'unavailable': 'Serviço indisponível agora — confira a conexão e atualize a página; sua sessão continua salva.'
     };
     if (mapa[codigo]) return mapa[codigo];
     if (e && e.message === 'firebase-nao-configurado')
-      return 'Firebase ainda sem a configuração pública do app web (apiKey/appId).';
-    return 'Não consegui falar com o Firebase' + (codigo ? ' (' + codigo + ')' : '') + ' — tente de novo.';
+      return 'Acesso indisponível no momento — fale com o administrador.';
+    return 'Não consegui concluir agora' + (codigo ? ' (' + codigo + ')' : '') + ' — tente de novo.';
   }
 
   // Falha momentanea do Firestore/rede (print 28/12 18:36: "Firestore

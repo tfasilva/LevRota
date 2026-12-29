@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261228-levrota-prints-inicial-lista-mapa">
+<link rel="stylesheet" href="css/app.css?v=20261229-levrota-login-profissional">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -32,6 +32,7 @@
       <span class="campo-senha"><input id="bloqueioSenha" type="password" autocomplete="current-password" placeholder="Sua senha"><button type="button" class="olho-senha" data-olho-senha="bloqueioSenha" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">👁️</button></span></label>
     <label id="bloqueioConfirmarRotulo" class="oculto">Confirmar senha
       <span class="campo-senha"><input id="bloqueioConfirmar" type="password" autocomplete="new-password" placeholder="Repita a senha"><button type="button" class="olho-senha" data-olho-senha="bloqueioConfirmar" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">👁️</button></span></label>
+    <label id="lembrarUsuarioRotulo" class="check lembrar-usuario"><input id="lembrarUsuario" type="checkbox"> Lembrar usuário</label>
     <div id="bloqueioErro" class="bloqueio-erro oculto" role="alert" aria-live="assertive"></div>
     <button id="btnDesbloquear" class="btn primario grande bloqueio-btn">🔓 Entrar</button>
     <div class="linha bloqueio-acoes">
@@ -41,7 +42,7 @@
       <button id="btnSairFirebase" class="btn oculto" type="button">Sair</button>
     </div>
     <a id="linkWhatsAppAdministrador" class="btn whatsapp-administrador oculto" target="_blank" rel="noopener" href="#">💬 Falar com o administrador no WhatsApp: (67) 99254-4080</a>
-    <div id="painelValoresLogin" class="painel-valores oculto"><div class="valor-destaque valor-login"><span>💳 Mensalidade</span><b id="precoValoresLogin">R$ 29,90/mês por pessoa</b><small>sem limite de paradas · administrador isento</small></div><p>Ao se cadastrar, a solicitação vai para análise.</p><p>Entrar em contato com o moderador para tratar sobre pagamentos e liberação de acesso.</p></div>
+    <div id="painelValoresLogin" class="painel-valores oculto"><div class="valor-destaque valor-login"><span>💳 Mensalidade</span><b id="precoValoresLogin">R$ 29,90/mês por pessoa</b><small>administrador isento</small></div><p>Ao se cadastrar, a solicitação vai para análise.</p><p>Entrar em contato com o moderador para tratar sobre pagamentos e liberação de acesso.</p></div>
     <small id="bloqueioAviso">Acesso controlado neste aparelho. Só o administrador cria, edita, exclui, exporta e importa usuários.</small>
   </div>
 </section>
@@ -61,7 +62,6 @@
 <section class="inicio-acoes" aria-label="Ações principais">
   <div class="inicio-cab">
     <div><h2 id="tituloRotaHoje">🚚 Rota de hoje</h2></div>
-    <span class="inicio-selo-rota">Sem limite de paradas</span>
     <button id="btnAlternarRotaHoje" class="btn rota-hoje-alternar" aria-expanded="false" aria-controls="rotaHojeDetalhes" aria-label="Expandir informações da rota de hoje">+</button>
   </div>
   <p id="inicioResumoRapido" class="inicio-resumo-rapido" aria-live="polite"></p>
@@ -120,7 +120,7 @@
 <aside id="menuLateral" class="menu-lateral" aria-label="Menu lateral do LevRota" aria-hidden="true">
   <div class="menu-cab">
     <span class="logo inicio-avatar" aria-hidden="true">🧭</span>
-    <span class="menu-cab-texto"><strong id="menuUsuarioNome">LevRota</strong><small id="menuAssinatura">Sem limite de paradas</small></span>
+    <span class="menu-cab-texto"><strong id="menuUsuarioNome">LevRota</strong><small id="menuAssinatura"></small></span>
     <button id="btnFecharMenu" class="icone" aria-label="Fechar menu lateral">✕</button>
   </div>
   <nav class="menu-itens" aria-label="Detalhes e configurações">
@@ -236,7 +236,7 @@
   </ol>
 
   <div class="upload-card">
-    <div class="upload-cab"><h3>📁 Importar arquivo da rota</h3><span class="selo ok">Sem limite de paradas</span></div>
+    <div class="upload-cab"><h3>📁 Importar arquivo da rota</h3></div>
     <label class="zona-upload" id="zonaUpload">
       <span class="zona-upload-icone" aria-hidden="true">⬆️</span>
       <strong>Toque para escolher o arquivo</strong>
@@ -357,7 +357,7 @@
   <p id="listaResumo" class="lista-resumo"></p>
   <ol id="listaParadas" class="lista"></ol>
   <button id="btnFinalizarRota" class="btn primario grande oculto">✔️ Finalizar rota</button>
-  <p id="listaVazia" class="muted">Nenhuma parada ainda. Adicione ou importe a lista do dia — pode passar de 100 paradas, sem limite de paradas.</p>
+  <p id="listaVazia" class="muted">Nenhuma parada ainda. Adicione ou importe a lista do dia.</p>
 </section>
 
 <section class="painel vista-detalhe oculto" id="painelAjustes" data-vista-nome="ajustes">
@@ -405,8 +405,8 @@
     <details class="termos-ajustes">
       <summary>📄 Termos e privacidade</summary>
       <p class="muted">A rota, os ajustes e o histórico ficam neste aparelho
-      (navegador). A conta e a assinatura ficam no Firebase, só para o
-      controle de acesso — a senha nunca fica no banco. Para localizar
+      (navegador). A conta e a assinatura ficam guardadas com segurança,
+      só para o controle de acesso — a senha nunca fica guardada no aparelho. Para localizar
       endereços e desenhar o mapa, o app consulta OpenStreetMap, OSRM e
       Esri (satélite) com o endereço/coordenada da parada. Navegar abre o
       Google Maps ou o Waze que você escolher. Seus dados não são vendidos;
@@ -447,10 +447,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261228-levrota-prints-inicial-lista-mapa"></script>
-<script src="js/firebase-acesso.js?v=20261228-levrota-prints-inicial-lista-mapa"></script>
-<script src="js/rota-core.js?v=20261228-levrota-prints-inicial-lista-mapa"></script>
-<script src="js/mapa.js?v=20261228-levrota-prints-inicial-lista-mapa"></script>
-<script src="js/app.js?v=20261228-levrota-prints-inicial-lista-mapa"></script>
+<script src="js/firebase-config.js?v=20261229-levrota-login-profissional"></script>
+<script src="js/firebase-acesso.js?v=20261229-levrota-login-profissional"></script>
+<script src="js/rota-core.js?v=20261229-levrota-login-profissional"></script>
+<script src="js/mapa.js?v=20261229-levrota-login-profissional"></script>
+<script src="js/app.js?v=20261229-levrota-login-profissional"></script>
 </body>
 </html>
