@@ -414,4 +414,51 @@ teste('print 29/12 07:55: topo sem bola clara e selo Acesso escuro',()=>{
  assert(css.lastIndexOf('.inicio-acesso{margin-right:2px;background:rgba(3,38,27,.42);')
    >css.indexOf('.inicio-acesso{grid-area:acesso'),'selo Acesso escuro vence o claro');
 });
+teste('voltar do celular fecha a camada e fica no app (29/12 07:57-07:58)',()=>{
+ // executa o bloco real do historico com DOM minimo, nao so presenca
+ const vm=require('vm');
+ const inicio=app.indexOf('let historicoArmado=false;');
+ const fim=app.indexOf("$('btnMenu').onclick=abrirMenu;");
+ assert(inicio>0&&fim>inicio,'bloco do historico presente');
+ const classes=()=>{const s=new Set();return{add:c=>s.add(c),remove:c=>s.delete(c),contains:c=>s.has(c)};};
+ const els={};['menuLateral','organizacaoPacotes','mapaAjuda','mapaCard','mapaPainel','btnMapaInfo']
+   .forEach(id=>{els[id]={classList:classes(),setAttribute(){}};});
+ els.organizacaoPacotes.classList.add('oculto');els.mapaAjuda.classList.add('oculto');
+ els.mapaCard.classList.add('oculto');
+ let pushes=0,backs=0,fechouFicha=0,fechouCheia=0,vista='inicio',handler=null;
+ const ctx={console,document:{body:{dataset:{get vista(){return vista;}}}},
+   $:id=>els[id]||null,fecharMenu:()=>els.menuLateral.classList.remove('aberto'),
+   fecharOrganizacao:()=>els.organizacaoPacotes.classList.add('oculto'),
+   abrirVista:n=>{vista=n;},
+   history:{pushState:()=>{pushes++;},back:()=>{backs++;}}};
+ ctx.window={addEventListener:(ev,fn)=>{if(ev==='popstate')handler=fn;},
+   MapaRota:{fecharFicha:()=>{fechouFicha++;els.mapaCard.classList.add('oculto');},
+     fecharTelaCheia:()=>{fechouCheia++;els.mapaPainel.classList.remove('tela-cheia');}}};
+ vm.createContext(ctx);
+ vm.runInContext(app.slice(inicio,fim),ctx);
+ assert(handler,'popstate registrado');
+ // abrir camada arma a sentinela uma vez so
+ ctx.armarHistorico();ctx.armarHistorico();assert.strictEqual(pushes,1,'sentinela unica');
+ // voltar com menu aberto: fecha o menu, nao sai, rearma
+ els.menuLateral.classList.add('aberto');handler();
+ assert(!els.menuLateral.classList.contains('aberto')&&backs===0&&pushes===2,'voltar fecha menu');
+ // voltar com ficha sobre tela cheia: fecha a ficha primeiro
+ els.mapaCard.classList.remove('oculto');els.mapaPainel.classList.add('tela-cheia');handler();
+ assert(fechouFicha===1&&fechouCheia===0&&backs===0,'voltar fecha ficha antes da tela cheia');
+ handler();assert(fechouCheia===1&&backs===0,'voltar seguinte sai da tela cheia');
+ // voltar numa vista: volta a inicial sem sair
+ vista='usuarios';handler();assert(vista==='inicio'&&backs===0,'voltar fecha a vista');
+ // voltar na inicial, nada aberto: fica no app, nunca volta para a
+ // pesquisa antiga de antes de entrar (07:58)
+ const pushesAntes=pushes;handler();
+ assert.strictEqual(backs,0,'na inicial o voltar nao sai para a pesquisa antiga');
+ assert.strictEqual(pushes,pushesAntes+1,'sentinela rearmada na inicial');
+ // ganchos de abertura armam o historico
+ for(const trecho of ["if(nome!=='inicio')armarHistorico();","armarHistorico();m.classList.add('aberto')"])
+  assert(app.includes(trecho),trecho);
+ const mapa=fs.readFileSync(path.join(raiz,'js/mapa.js'),'utf8');
+ assert(mapa.includes('window.armarHistoricoLevRota'),'mapa arma historico na ficha/tela cheia');
+ assert(app.includes("window.addEventListener('pointerdown',armarHistorico,{once:true})"),'primeiro toque arma a sentinela');
+ assert(!app.slice(inicio,fim).includes('history.back()'),'voltar nunca sai do app');
+});
 console.log(`menu-lateral: ${passando}/${total} passando`);

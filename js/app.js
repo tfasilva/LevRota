@@ -531,7 +531,7 @@ document.addEventListener('levrota:excluir-parada',e=>{
    toast('↩ Desfeito — parada voltou na mesma posição.');}});
 });
 document.addEventListener('levrota:localizar',()=>{
-  if(window.MapaRota&&MapaRota.fecharTelaCheia)MapaRota.fecharTelaCheia();
+  if(window.MapaRota&&window.MapaRota.fecharTelaCheia)MapaRota.fecharTelaCheia();
   abrirVista('adicionar','➕ Adicionar paradas');$('btnLocalizarPacote').click();
 });
 
@@ -1135,11 +1135,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-topo-fundo')return;
-   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-topo-fundo');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-voltar-celular')return;
+   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-voltar-celular');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261229-levrota-topo-fundo',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261229-levrota-voltar-celular',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1366,14 +1366,15 @@ function irPara(id){const el=$(id);if(el)el.scrollIntoView({behavior:'smooth',bl
 function fecharMenu(){const m=$('menuLateral');if(!m)return;m.classList.remove('aberto');
  m.setAttribute('aria-hidden','true');$('menuFundo').classList.add('oculto');
  $('btnMenu').setAttribute('aria-expanded','false');document.body.classList.remove('menu-aberto');}
-function abrirMenu(){const m=$('menuLateral');if(!m)return;m.classList.add('aberto');
+function abrirMenu(){const m=$('menuLateral');if(!m)return;armarHistorico();m.classList.add('aberto');
  m.setAttribute('aria-hidden','false');$('menuFundo').classList.remove('oculto');
  $('btnMenu').setAttribute('aria-expanded','true');document.body.classList.add('menu-aberto');}
 function abrirVista(nome,titulo){
+ if(nome!=='inicio')armarHistorico();
  fecharMenu();
  // Trocar de vista fecha a folha da parada (fixa na tela): nada da
  // tela anterior fica por cima da proxima (19:08).
- if(window.MapaRota&&MapaRota.fecharFicha)MapaRota.fecharFicha();
+ if(window.MapaRota&&window.MapaRota.fecharFicha)MapaRota.fecharFicha();
  document.body.dataset.vista=nome;
  const btnPerfil=$('btnUsuarioAtual');if(btnPerfil)btnPerfil.setAttribute('aria-expanded',nome==='usuarios'?'true':'false');
  document.querySelectorAll('.vista-detalhe').forEach(el=>el.classList.toggle('oculto',el.dataset.vistaNome!==nome));
@@ -1384,6 +1385,47 @@ function abrirVista(nome,titulo){
  window.scrollTo({top:0,behavior:'smooth'});
  if(!detalhe&&window.MapaRota)requestAnimationFrame(()=>MapaRota.enquadrarSeSemMovimento?MapaRota.enquadrarSeSemMovimento():MapaRota.enquadrar());
 }
+// Botao voltar do celular (29/12 07:57): sem tratar o historico, o
+// voltar caia no padrao do navegador: rolava para o inicio da
+// pagina ou saia do app para a pesquisa antiga de antes de entrar
+// (07:58). Agora uma entrada sentinela (armada no primeiro toque e
+// ao abrir camada, para o Chrome nao pular) faz o voltar fechar a
+// camada de cima e, na inicial, ficar no app: nunca joga para a
+// pesquisa anterior.
+let historicoArmado=false;
+function armarHistorico(){
+ if(historicoArmado)return;historicoArmado=true;
+ try{history.pushState({levrota:1},'');}catch(_){historicoArmado=false;}
+}
+window.armarHistoricoLevRota=armarHistorico;
+function fecharCamadaSuperior(){
+ const menu=$('menuLateral');
+ if(menu&&menu.classList.contains('aberto')){fecharMenu();return true;}
+ const org=$('organizacaoPacotes');
+ if(org&&!org.classList.contains('oculto')){fecharOrganizacao();return true;}
+ const ajuda=$('mapaAjuda');
+ if(ajuda&&!ajuda.classList.contains('oculto')){ajuda.classList.add('oculto');
+  const info=$('btnMapaInfo');if(info)info.setAttribute('aria-expanded','false');return true;}
+ const ficha=$('mapaCard');
+ if(ficha&&!ficha.classList.contains('oculto')&&window.MapaRota&&window.MapaRota.fecharFicha){
+  window.MapaRota.fecharFicha();return true;}
+ const painel=$('mapaPainel');
+ if(painel&&painel.classList.contains('tela-cheia')&&window.MapaRota&&window.MapaRota.fecharTelaCheia){
+  window.MapaRota.fecharTelaCheia();return true;}
+ if(document.body.dataset.vista&&document.body.dataset.vista!=='inicio'){
+  abrirVista('inicio');return true;}
+ return false;
+}
+window.addEventListener('popstate',()=>{
+ historicoArmado=false;
+ fecharCamadaSuperior();
+ // Sempre rearma: na inicial o voltar fica no app, sem cair na
+ // pesquisa antiga de antes de entrar na pagina.
+ armarHistorico();
+});
+// Primeiro toque ja arma a sentinela: depois de mexer no app, o
+// voltar do celular nao sai mais para a pesquisa anterior.
+window.addEventListener('pointerdown',armarHistorico,{once:true});
 $('btnMenu').onclick=abrirMenu;
 $('btnFecharMenu').onclick=fecharMenu;
 $('menuFundo').onclick=fecharMenu;
@@ -1526,6 +1568,7 @@ function renderOrganizacao(){
 function abrirOrganizacao(){
  if(!estado.paradas.length){toast('Importe a lista do dia primeiro para organizar os sacos.');return;}
  sacosAbertos.clear(); // toda abertura: sacos fechados, + detalha
+ armarHistorico();
  renderOrganizacao();
  $('organizacaoPacotes').classList.remove('oculto');
  document.body.classList.add('organizacao-aberta');

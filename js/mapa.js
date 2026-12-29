@@ -637,6 +637,7 @@
     const card=$('mapaCard'),seloProxima=$('mapaProxima');
     if(!p){fecharFicha();return;}
     const mesmaFicha=fichaAbertaId===p.id&&!card.classList.contains('oculto');
+    if(!mesmaFicha&&window.armarHistoricoLevRota)window.armarHistoricoLevRota();
     selecionadaId=p.id;fichaAbertaId=p.id;
     if(!mesmaFicha)fichaExpandida=false;
     if(seloProxima)seloProxima.classList.add('oculto');
@@ -969,6 +970,7 @@
     animarCamera(zoomAlvo,desprojetar(pNovo.x-ax+r.width/2,pNovo.y-ay+r.height/2,zoomAlvo),300);
   }
   function abrirTelaCheia(){
+    if(window.armarHistoricoLevRota)window.armarHistoricoLevRota();
     $('mapaPainel').classList.add('tela-cheia');
     document.body.classList.add('mapa-aberto');
     // Sem movimentação, abre enquadrado na rota geral; se ele já mexeu,
