@@ -135,6 +135,20 @@ service cloud.firestore {
         && (resource.data.uid == request.auth.uid || administrador());
     }
 
+    // Mensalidade editável: config/geral.precoMensalidade. Leitura
+    // pública (o preço aparece no 💰 Valores antes do login); só
+    // administrador grava, valor entre R$ 0,01 e R$ 1.000,00.
+    match /config/geral {
+      allow read: if true;
+      allow create, update: if administrador()
+        && request.resource.data.keys().hasOnly(['precoMensalidade', 'atualizadoEm'])
+        && request.resource.data.precoMensalidade is number
+        && request.resource.data.precoMensalidade > 0
+        && request.resource.data.precoMensalidade <= 1000
+        && request.resource.data.atualizadoEm == request.time;
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

@@ -1,7 +1,7 @@
 # LevRota 🧭
 
 Planejador de rotas de entrega próprio, feito para o celular, sem limite de paradas.
-**Mensalidade de R$ 29,90/mês por motorista** (administrador isento), vendida para outros
+**Mensalidade editável pelo administrador** (padrão R$ 29,90/mês por motorista, administrador isento; valor vigente em `config/geral` no Firestore, botão ✏️ Editar mensalidade no gerenciador), vendida para outros
 motoristas: cadastro nasce **em análise** — na tela de análise aparece o contato de
 WhatsApp do administrador clicável, já com os dados da pessoa na mensagem; o
 administrador pode habilitar um **teste de 3 dias** e, depois, o acesso continua só
@@ -194,7 +194,7 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
   nas regras do Firestore e no Authentication. Se um dia a configuração
   for removida, volta a valer o controle local anterior (administrador com
   senha neste aparelho, hash com sal PBKDF2, exportar/importar usuário).
-- **Gerenciador de usuários, teste e mensalidade (R$ 29,90/mês)**: com
+- **Gerenciador de usuários, teste e mensalidade editável (padrão R$ 29,90/mês)**: com
   Firebase, o administrador vê resumo (usuários/em análise/em teste/pagos/
   aguardando pagamento/receita mensal/administradores), busca e filtros
   (⏳ Em análise, 🧪 Teste, ✅ Pagos, 💳 Aguardando pagamento), e por

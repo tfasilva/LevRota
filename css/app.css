@@ -38,7 +38,8 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0}
 .parada .end{font-weight:800;font-size:1.06rem;line-height:1.3}.parada .meta{color:var(--muted);font-size:.85rem;margin-top:2px;line-height:1.45}
 .selo{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.75rem;font-weight:700;background:var(--borda)}
 .selo.ok{background:#d3f0e2;color:#0b5c40}.selo.erro{background:#f8d7d3;color:#8c2418}.selo.pend{background:#fdeec9;color:#7a5410}
-.parada .acoes{display:grid;gap:8px;margin-top:12px}
+.parada .acoes{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px;align-items:stretch}
+.parada .acoes .acoes-secundarias{grid-column:1/-1}
 /* Card prático: Mapa | Entregue | Não entregue, só ícone, alvo grande */
 .acoes-praticas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .acao-icone{min-height:64px;display:grid;place-items:center;text-decoration:none;border-radius:14px;padding:10px}
@@ -65,8 +66,10 @@ body.escuro .acao-nao-entregue.ativa{background:var(--erro);color:#fff}
 .acao-entregue.ativa .selo-marca{stroke:#1b8a4b}
 .acao-nao-entregue.ativa .selo-marca{stroke:#c62828}
 .acao-icone svg{width:36px;height:36px;overflow:visible}
-.acoes-mais{margin-top:-2px}
-.acoes-mais>summary{list-style:none;width:52px;min-height:44px;margin-left:auto;display:grid;place-items:center;
+.acoes-mais{display:grid}
+.acoes-mais[open]{grid-column:1/-1}
+.acoes-mais>summary{align-self:stretch}
+.acoes-mais>summary{list-style:none;width:52px;min-height:64px;display:grid;place-items:center;
  border:1px solid var(--borda);border-radius:12px;background:var(--bg);color:var(--muted);
  font-size:1.15rem;font-weight:900;letter-spacing:2px;cursor:pointer}
 .acoes-mais>summary::-webkit-details-marker{display:none}
@@ -791,3 +794,48 @@ a.ficha-linha{text-decoration:none;color:inherit}
  letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .virada-dia-card .campo-rotulo{display:grid;gap:6px;font-weight:800}
 .virada-dia-card input{width:100%}
+
+/* Texto grande no i (20:17): detalhe fechado, abre no toque. */
+details.info-i{margin:2px 0 8px}
+details.info-i>summary{list-style:none;cursor:pointer;display:inline-grid;place-items:center;min-width:36px;min-height:36px;padding:2px 10px;border:1px solid var(--borda);border-radius:99px;color:var(--muted);font-weight:800;font-size:.9rem}
+details.info-i>summary::-webkit-details-marker{display:none}
+details.info-i[open]>summary{color:var(--marca);border-color:color-mix(in srgb,var(--marca) 45%,var(--borda))}
+details.info-i>p{margin:8px 0 2px}
+
+/* Acabamento profissional da página toda (28/12 20:22): hierarquia,
+   respiro e consistência em login, valores, cards, painéis e botões,
+   claro e escuro. Camada final para vencer regras antigas. */
+body{background:linear-gradient(180deg,color-mix(in srgb,var(--marca) 6%,var(--bg)),var(--bg) 220px)}
+.topo{backdrop-filter:blur(10px);background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom:1px solid color-mix(in srgb,var(--borda) 70%,transparent)}
+.painel,.card,.parada{border-radius:20px;box-shadow:0 6px 22px rgba(10,40,30,.07)}
+body.escuro .painel,body.escuro .card,body.escuro .parada{box-shadow:0 6px 22px rgba(0,0,0,.35)}
+.painel{padding:16px}
+.painel h2{display:flex;align-items:center;gap:8px;letter-spacing:-.01em}
+.painel h2::before{content:"";width:4px;height:1.05em;border-radius:99px;background:linear-gradient(180deg,var(--marca),var(--marca2));flex:none}
+.btn{border-radius:14px;transition:transform .08s,box-shadow .15s,border-color .15s}
+.btn:hover{border-color:color-mix(in srgb,var(--marca) 45%,var(--borda))}
+.btn.primario{box-shadow:0 6px 16px color-mix(in srgb,var(--marca) 32%,transparent)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--marca) 45%,transparent);outline-offset:1px}
+input,select,textarea{border-radius:14px}
+input:focus,select:focus,textarea:focus{border-color:var(--marca)}
+.card span{text-transform:uppercase;letter-spacing:.04em;font-size:.72rem;font-weight:700}
+.card b{letter-spacing:-.02em}
+.selo{padding:2px 10px}
+.painel-valores{border:1px solid var(--borda);border-radius:18px;padding:14px;background:var(--card);box-shadow:0 6px 22px rgba(10,40,30,.07)}
+.valores-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.valor-destaque{display:grid;gap:2px;text-align:center;padding:14px 10px;border-radius:16px;
+ background:linear-gradient(150deg,color-mix(in srgb,var(--marca) 12%,var(--card)),var(--card));
+ border:1px solid color-mix(in srgb,var(--marca) 30%,var(--borda))}
+.valor-destaque span{color:var(--muted);font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.valor-destaque b{font-size:1.65rem;letter-spacing:-.02em;color:var(--marca)}
+body.escuro .valor-destaque b{color:#3ecf9b}
+.valor-destaque b small{font-size:.85rem;color:var(--muted);font-weight:700}
+.valor-destaque small{color:var(--muted)}
+.valor-login{margin-bottom:10px}
+.btn-editar-mensalidade{width:100%;min-height:50px;margin-bottom:6px}
+body.bloqueado>.bloqueio{background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--marca) 26%,var(--bg)),var(--bg) 65%)}
+.bloqueio-card{box-shadow:0 18px 50px rgba(10,40,30,.20);border:1px solid color-mix(in srgb,var(--marca) 22%,var(--borda))}
+body.escuro .bloqueio-card{box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.bloqueio-card h1{letter-spacing:-.02em}
+.usuario-card{border-radius:18px;box-shadow:0 4px 16px rgba(10,40,30,.06)}
+@media(max-width:420px){.valores-grade{grid-template-columns:1fr 1fr}.valor-destaque b{font-size:1.35rem}}

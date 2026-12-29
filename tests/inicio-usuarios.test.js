@@ -28,10 +28,10 @@ teste('PIN não é gravado em texto puro',()=>{
  assert(!app.includes('pin:pin')&&!app.includes('pin,$'));
 });
 teste('cache novo em HTML, app e service worker',()=>{
- const v='20261228-levrota-setinha-visivel';
+ const v='20261228-levrota-profissional';
  assert(html.split(v).length-1===6);
  assert(app.includes('sw.js?v='+v));
- assert(sw.includes("CACHE='levrota-20261228-setinha-visivel'")&&sw.split(v).length-1===6);
+ assert(sw.includes("CACHE='levrota-20261228-profissional'")&&sw.split(v).length-1===6);
 });
 teste('visual inicial responsivo e sem dado pessoal do print',()=>{
  assert(css.includes('.inicio{')&&css.includes('.inicio-acoes{')&&css.includes('@media(max-width:640px)'));
@@ -156,5 +156,14 @@ teste('filtros do gerenciador nao cortam: cascata real, grade 3x2',()=>{
  // Card do usuario tambem nao corta: quebra e acoes em linha propria.
  assert.strictEqual(vence(['.usuario-card'],'flex-wrap'),'wrap');
  assert.strictEqual(vence(['.usuario-acoes'],'flex'),'1 1 100%');
+});
+teste('preco da mensalidade vem do valor vigente, sem fixo nas telas', () => {
+  
+  assert.doesNotMatch(app, /R\$ 29,90\/mês/);
+  assert.match(app, /precoTextoAtual\(\)/);
+  assert.match(app, /Editar mensalidade/);
+  assert.match(app, /salvarPrecoMensalidade\(valor\)/);
+  assert.match(app, /valores-grade/);
+  assert.match(html, /precoValoresLogin/);
 });
 console.log(`inicio-usuarios: ${passando}/${total} passando`);

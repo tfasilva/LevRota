@@ -483,7 +483,7 @@
     pinsNaTela=[];
     // Balao menor na vista geral (80 paradas nao viram um bolo) e
     // tamanho cheio de perto; a PONTA fica sempre no ponto exato.
-    const escalaPin=zoom>=15?1:zoom>=14?0.9:0.8;
+    const escalaPin=zoom>=15?1:zoom>=14.5?0.9:zoom>=13.5?0.78:0.66;
     const desenharPin=(x,y,cor,rotulo,anel,corTexto)=>{
       const e=escalaPin,cy=y-19*e;
       if(anel){ctx.beginPath();ctx.arc(x,cy,21*e,0,Math.PI*2);

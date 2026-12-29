@@ -97,7 +97,7 @@ teste('limite de logins simultaneos: padrao 1, administrador muda', () => {
 });
 
 teste('teste de 3 dias, virar pago 30 dias e historico de pagamentos', () => {
-  for (const trecho of ['PRECO_MENSALIDADE = 29.90', "PRECO_TEXTO = 'R$ 29,90'",
+  for (const trecho of ['PRECO_MENSALIDADE = 29.90', "get precoTexto()",
     'DIAS_TESTE = 3', 'DIAS_PAGO = 30', 'assinaturaInfo', 'acessoLiberado',
     'habilitarTeste', 'marcarPago', 'historicoPagamentos', 'statusPagamento',
     'testeAte', 'testeUsado', 'pagoEm', 'assinaturaAte', 'assinaturaValor'])
@@ -213,7 +213,6 @@ teste('Firestore indisponivel: retenta e nao desloga (print 18:36)',()=>{
  assert(app.includes('if(!LevRotaFirebase.erroTransitorio(e))LevRotaFirebase.sair()'));
  assert(app.includes('if(!LevRotaFirebase.erroTransitorio(e))registrarFalhaLogin()'));
 });
-console.log(`firebase: ${passando}/${total} passando`);
 
 teste('valores discretos: botao Valores no cadastro, preco fora do menu',()=>{
  for(const trecho of ['id="btnValores"','id="painelValores"','aria-label="Valores"','Receita mensal'])
@@ -225,3 +224,24 @@ teste('valores discretos: botao Valores no cadastro, preco fora do menu',()=>{
  assert(html.includes('Entrar em contato com o moderador para tratar sobre pagamentos e liberação de acesso.'),'texto Valores moderador');
  assert(!html.includes('R$ 29,90/mês por motorista'),'sem texto antigo Valores');
 });
+
+teste('redefinir senha: e-mail em pt-BR e sem envio duplicado que invalida o link (20:19-20:20)',()=>{
+ assert(acesso.includes("auth.languageCode = 'pt-BR'"),'idioma do e-mail');
+ assert(acesso.includes('ultimoReset')&&acesso.includes('jaEnviado'),'anti duplicado');
+ assert(acesso.includes('handleCodeInApp: false'),'volta ao LevRota');
+ assert(app.includes('use o e-mail mais recente; pedir outro invalida o anterior'),'aviso no app');
+ assert(app.includes('btn.disabled=true'),'botao trava no envio');
+ assert(!app.includes('Administrador · isento de mensalidade'),'sem Administrador duplicado no card');
+});
+teste('mensalidade editavel pelo administrador (config/geral)', () => {
+  const src = acesso;
+  const rules = regras;
+  assert.match(src, /get precoMensalidade\(\)/);
+  assert.match(src, /carregarPrecoMensalidade/);
+  assert.match(src, /salvarPrecoMensalidade/);
+  assert.match(src, /'config', 'geral'/);
+  assert.match(rules, /match \/config\/geral/);
+  assert.match(rules, /allow read: if true/);
+  assert.match(rules, /precoMensalidade <= 1000/);
+});
+console.log(`firebase: ${passando}/${total} passando`);

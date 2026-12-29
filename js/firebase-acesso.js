@@ -27,6 +27,7 @@
   const configurado = () => !!(cfg.apiKey && cfg.appId && cfg.projectId);
   const VERSAO_SDK = '12.19.0';
   let promessa = null;
+  let ultimoReset = { email: '', quando: 0 };
 
   function carregar() {
     if (!configurado()) return Promise.reject(new Error('firebase-nao-configurado'));
@@ -40,6 +41,10 @@
         ]);
         const app = appMod.initializeApp(cfg);
         const auth = authMod.getAuth(app);
+        // E-mail do Firebase em portugues (print 20:19: chegou em ingles,
+        // "Reset your password for project-..."). Vale para redefinir
+        // senha e qualquer outro e-mail do Authentication.
+        auth.languageCode = 'pt-BR';
         await authMod.setPersistence(auth, authMod.browserLocalPersistence).catch(() => {});
         const db = fsMod.getFirestore(app, cfg.databaseId || '(default)');
         return { auth, db, authMod, fsMod };
@@ -135,7 +140,25 @@
   }
 
   const PRECO_MENSALIDADE = 29.90;
-  const PRECO_TEXTO = 'R$ 29,90';
+  // Mensalidade editável pelo administrador: valor vigente em
+  // config/geral.precoMensalidade no Firestore (leitura pública, pois o
+  // preço aparece no 💰 Valores antes do login; só administrador grava).
+  // Sem documento/regras antigas, vale o padrão e o último conhecido
+  // neste aparelho.
+  let precoAtual = PRECO_MENSALIDADE;
+  try {
+    const salvo = Number(localStorage.getItem('levRota.precoMensalidade'));
+    if (salvo > 0 && salvo <= 1000) precoAtual = salvo;
+  } catch (_) {}
+  function precoValido(v) {
+    const n = Number(v);
+    return n > 0 && n <= 1000 ? Math.round(n * 100) / 100 : null;
+  }
+  function guardarPreco(v) {
+    precoAtual = v;
+    try { localStorage.setItem('levRota.precoMensalidade', String(v)); } catch (_) {}
+    return v;
+  }
   const DIAS_TESTE = 3;
   const DIAS_PAGO = 30;
   const MESES_PAGO_MAX = 12;
@@ -199,7 +222,7 @@
     return lista.map(item => ({
       pagoEm: dataCampo(item, 'pagoEm'),
       ate: dataCampo(item, 'ate'),
-      valor: Number(item && item.valor) || PRECO_MENSALIDADE,
+      valor: Number(item && item.valor) || precoAtual,
       dias: Number(item && item.dias) || DIAS_PAGO
     })).filter(item => item.pagoEm)
       .sort((a, b) => b.pagoEm.getTime() - a.pagoEm.getTime());
@@ -207,8 +230,27 @@
 
   window.LevRotaFirebase = {
     configurado,
-    precoMensalidade: PRECO_MENSALIDADE,
-    precoTexto: PRECO_TEXTO,
+    get precoMensalidade() { return precoAtual; },
+    get precoTexto() { return 'R$ ' + precoAtual.toFixed(2).replace('.', ','); },
+    async carregarPrecoMensalidade() {
+      try {
+        const { db, fsMod } = await carregar();
+        const snap = await fsMod.getDoc(fsMod.doc(db, 'config', 'geral'));
+        const v = snap.exists() ? precoValido(snap.data().precoMensalidade) : null;
+        if (v) return guardarPreco(v);
+      } catch (_) { /* regras antigas/sem rede: fica o padrão/conhecido */ }
+      return precoAtual;
+    },
+    async salvarPrecoMensalidade(valor) {
+      const v = precoValido(valor);
+      if (!v) throw new Error('Valor da mensalidade inválido.');
+      const { db, fsMod } = await carregar();
+      await fsMod.setDoc(fsMod.doc(db, 'config', 'geral'), {
+        precoMensalidade: v,
+        atualizadoEm: fsMod.serverTimestamp()
+      }, { merge: true });
+      return guardarPreco(v);
+    },
     diasTeste: DIAS_TESTE,
     diasPago: DIAS_PAGO,
     mesesPagoMax: MESES_PAGO_MAX,
@@ -247,7 +289,8 @@
       const { db, fsMod } = await carregar();
       const mesesPago = Math.min(MESES_PAGO_MAX, Math.max(1, Math.floor(Number(meses) || 1)));
       const dias = mesesPago * DIAS_PAGO;
-      const valor = Math.round(PRECO_MENSALIDADE * mesesPago * 100) / 100;
+      await this.carregarPrecoMensalidade();
+      const valor = Math.round(precoAtual * mesesPago * 100) / 100;
       const agora = new Date();
       const ate = new Date(agora.getTime() + dias * 86400000);
       const historico = (perfilAtual && Array.isArray(perfilAtual.historicoPagamentos)
@@ -281,7 +324,7 @@
         liberado: true,
         statusPagamento: data.getTime() > Date.now() ? 'pago' : 'aguardando-pagamento',
         assinaturaAte: data,
-        assinaturaValor: PRECO_MENSALIDADE,
+        assinaturaValor: precoAtual,
         assinaturaAtualizadaEm: fsMod.serverTimestamp()
       });
       return data;
@@ -309,8 +352,27 @@
       await authMod.signOut(auth);
     },
     async recuperarSenha(email) {
-      const { auth, authMod } = await carregar();
-      await authMod.sendPasswordResetEmail(auth, email);
+      // Link ja expirado ao clicar (20:20): pedir de novo invalida o
+      // link anterior, entao envio duplicado (toque duplo, clicar de
+      // novo achando que nao foi) mata o e-mail que a pessoa abre.
+      // Um envio por e-mail a cada 60s; repetido nao manda outro.
+      const chave = String(email || '').trim().toLowerCase();
+      const agora = Date.now();
+      if (ultimoReset.email === chave && agora - ultimoReset.quando < 60000)
+        return { jaEnviado: true };
+      ultimoReset = { email: chave, quando: agora };
+      try {
+        const { auth, authMod } = await carregar();
+        auth.languageCode = 'pt-BR';
+        const voltar = (typeof location !== 'undefined' && location.origin)
+          ? location.origin + location.pathname : undefined;
+        await authMod.sendPasswordResetEmail(auth, email,
+          voltar ? { url: voltar, handleCodeInApp: false } : undefined);
+        return { jaEnviado: false };
+      } catch (e) {
+        ultimoReset = { email: '', quando: 0 };
+        throw e;
+      }
     },
     async aoMudar(cb) {
       const { auth, authMod } = await carregar();
