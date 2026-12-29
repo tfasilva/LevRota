@@ -169,7 +169,7 @@ teste('teste de 3 dias, virar pago 30 dias e historico de pagamentos', () => {
     '📅 Vencimento', '💳 Aguardando pagamento', '🧾 Histórico de pagamentos',
     'Receita mensal', 'data-filtro-usuario="vencidas"', 'textoAssinatura',
     'LevRotaFirebase.acessoLiberado(perfil)', 
-    'habilitarTeste(u.uid)', '⏳ Em análise', '🧪 Teste acabou'])
+    'habilitarTeste(u.uid)', '⏳ Em análise', '💳 Acesso acabou · aguardando pagamento'])
     assert((html+app).includes(trecho), trecho);
   assert(!/sem mensalidade/i.test(html+app), 'nenhum "sem mensalidade" na tela');
   for (const trecho of ["'statusPagamento' in request.resource.data",
@@ -243,5 +243,35 @@ teste('mensalidade editavel pelo administrador (config/geral)', () => {
   assert.match(rules, /match \/config\/geral/);
   assert.match(rules, /allow read: if true/);
   assert.match(rules, /precoMensalidade <= 1000/);
+});
+teste('usuario nao ve banco nem teste: so o administrador ve o teste', () => {
+  // Rodape do login (print 29/12 07:44): nada de onde fica o banco nem de teste.
+  assert(app.includes('Acesso exclusivo para usuários liberados'));
+  assert(!app.includes('Acesso controlado pelo Firebase'));
+  assert(!app.includes('Só entra quem estiver em teste'));
+  // Telas do usuario comum sem revelar teste nem plataforma.
+  for (const trecho of ['Seu teste de 3 dias acabou', 'habilitar um teste de 3 dias',
+    'Acesso pelo Firebase', 'Carregando usuários do Firebase', 'no Firebase não gravou'])
+    assert(!app.includes(trecho), trecho);
+  assert(!html.includes('ficam no Firebase'), 'termos sem nomear a plataforma');
+  assert(!html.includes('nunca fica no banco'), 'termos sem falar de banco');
+  // Erros visiveis genericos, sem nomear plataforma/banco.
+  for (const trecho of ['no Firebase', 'Firestore recusou', 'Firestore indisponível',
+    'falar com o Firebase', 'configuração pública do app web'])
+    assert(!acesso.includes(trecho), trecho);
+  // O administrador continua vendo e habilitando o teste no gerenciador.
+  assert(app.includes('🧪 Habilitar teste de 3 dias'));
+  assert(app.includes('textoAssinatura(u,admin)'), 'lista do gerenciador com a versao do administrador');
+  assert(app.includes('✅ Acesso liberado até'), 'usuario em periodo liberado sem falar em teste');
+  // Sem limite de paradas fora do card e do site (29/12 07:45).
+  assert(!/sem limite de paradas/i.test(html + app), 'sem limite de paradas fora da tela');
+});
+teste('lembrar usuario guarda so o e-mail, nunca a senha', () => {
+  assert(html.includes('id="lembrarUsuario"') && html.includes('Lembrar usuário'));
+  assert(app.includes("CHAVE_LEMBRAR_USUARIO='levRota.lembrarUsuario.v1'"));
+  assert(app.includes('aplicarLembrarUsuario()'), 'preenche ao abrir o login');
+  assert(app.includes('gravarLembrarUsuario(email)'), 'grava ao entrar');
+  assert(app.includes('localStorage.removeItem(CHAVE_LEMBRAR_USUARIO)'), 'desmarcar apaga');
+  assert(!/localStorage\.setItem\([^)]*senha/i.test(app), 'senha nunca guardada');
 });
 console.log(`firebase: ${passando}/${total} passando`);

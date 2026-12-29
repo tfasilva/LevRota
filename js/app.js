@@ -296,7 +296,7 @@ function definirPartida(label,lat,lng){
     if(firebaseAtivo&&perfilFirebase){
       perfilFirebase.partidaPadrao={label,lat,lng};
       LevRotaFirebase.salvarPartidaPadrao(perfilFirebase.uid,estado.partidaPadrao)
-        .catch(e=>toast('📍 Partida salva neste aparelho; no Firebase não gravou: '+LevRotaFirebase.mensagemErro(e)));
+        .catch(e=>toast('📍 Partida salva neste aparelho; na sua conta não gravou: '+LevRotaFirebase.mensagemErro(e)));
     }}
   render();}
 
@@ -337,8 +337,7 @@ function render(){
   if(seloAcesso){const textoAcesso=perfilFirebase?textoAcessoTopo(perfilFirebase):'';
    seloAcesso.textContent=textoAcesso;seloAcesso.classList.toggle('oculto',!textoAcesso);}
   const menuAss=$('menuAssinatura');
-  if(menuAss)menuAss.textContent=perfilFirebase?textoAssinatura(perfilFirebase)+' · sem limite de paradas'
-   :'Sem limite de paradas';
+  if(menuAss)menuAss.textContent=perfilFirebase?textoAssinatura(perfilFirebase):'';
   $('usuarioAvatar').textContent=iniciais(nomeTopo);
   const r=resumo();
   const semPonto=estado.paradas.filter(p=>!temPonto(p)).length;
@@ -1136,11 +1135,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-prints-inicial-lista-mapa')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-prints-inicial-lista-mapa');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-login-profissional')return;
+   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-login-profissional');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-prints-inicial-lista-mapa',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261229-levrota-login-profissional',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1648,13 +1647,13 @@ function textoAcessoTopo(u){
   if(info.diaAtual>=info.diasTotal)return base+' · último dia';
   return base;}
  return '';}
-function textoAssinatura(u){
+function textoAssinatura(u,paraAdmin){
  const info=LevRotaFirebase.assinaturaInfo(u);
  if(info.situacao==='isento')return '💳 Isento de mensalidade';
- if(info.situacao==='analise')return '⏳ Em análise'+(info.testeUsado?' · teste já usado':' · teste de 3 dias disponível');
+ if(info.situacao==='analise')return '⏳ Em análise'+(paraAdmin?(info.testeUsado?' · teste já usado':' · teste de 3 dias disponível'):'');
  if(info.situacao==='bloqueado')return '🔒 Bloqueado pelo administrador';
- if(info.situacao==='teste')return '🧪 Em teste até '+dataBR(info.ate)+' ('+plural(info.diasRestantes,'dia')+')';
- if(info.situacao==='teste-vencido')return '🧪 Teste de 3 dias acabou em '+dataBR(info.ate)+' · aguardando pagamento';
+ if(info.situacao==='teste')return paraAdmin?'🧪 Em teste até '+dataBR(info.ate)+' ('+plural(info.diasRestantes,'dia')+')':'✅ Acesso liberado até '+dataBR(info.ate)+' ('+plural(info.diasRestantes,'dia')+')';
+ if(info.situacao==='teste-vencido')return paraAdmin?'🧪 Teste de 3 dias acabou em '+dataBR(info.ate)+' · aguardando pagamento':'💳 Aguardando pagamento · acesso acabou em '+dataBR(info.ate);
  if(info.situacao==='sem-vencimento')return '💳 Liberado · sem vencimento definido (vire pago para iniciar os 30 dias)';
  if(info.situacao==='vencida')return '💳 Aguardando pagamento · mensalidade venceu em '+dataBR(info.ate)+' · '+precoTextoAtual()+'/mês';
  return '✅ Pago até '+dataBR(info.ate)+' ('+plural(info.diasRestantes,'dia')+')';}
@@ -1669,7 +1668,7 @@ function renderUsuariosFirebase(caixa){
  const admin=perfilFirebase&&perfilFirebase.papel==='administrador'&&perfilFirebase.liberado;
  $('usuariosExplicacao').textContent=admin
   ?'Cadastro novo nasce em análise: habilite o teste de 3 dias ou, ao receber o pagamento (Pix manual), toque em Virar pago e escolha o prazo que a pessoa pagou, de 1 mês até 1 ano — a contagem começa no dia em que você alterar para pago e fica no histórico de pagamentos. Acabou o teste ou venceu a mensalidade, o acesso bloqueia até a pessoa pagar e você virar pago de novo. Bloquear corta o acesso de longe. Cada usuário tem limite de logins simultâneos (padrão 1; aumente em 🔢 Limite de logins se ele comprar mais acessos) — passar do limite derruba o login mais antigo. A rota de cada um continua neste aparelho.'
-    :'Acesso pelo Firebase com e-mail e senha. Depois do teste de 3 dias, o acesso continua só com o pagamento em dia; vencido, fale com o administrador no WhatsApp para renovar. Limite de logins simultâneos definido pelo administrador (padrão 1 aparelho por vez). A sua rota continua neste aparelho.';
+    :'Acesso com e-mail e senha, liberado pelo administrador. Com o pagamento em dia, o acesso continua liberado; vencido, fale com o administrador no WhatsApp para renovar. Limite de logins simultâneos definido pelo administrador (padrão 1 aparelho por vez). A sua rota continua neste aparelho.';
  $('novoUsuarioDetalhes').classList.add('oculto');
  $('btnExportarUsuario').classList.add('oculto');
  const rotuloImportar=document.querySelector('label:has(#importarUsuarioArquivo)');
@@ -1731,7 +1730,7 @@ function renderUsuariosFirebase(caixa){
    return peso(x)-peso(y);});
  caixa.innerHTML=usuariosFirebase.length?(visiveis.length?visiveis.map(u=>{
   const atual=perfilFirebase&&u.uid===perfilFirebase.uid;
-  const situacao=textoAssinatura(u);
+  const situacao=textoAssinatura(u,admin);
   const sessoesU=sessoesFirebase[u.uid]||[];
   const limiteU=LevRotaFirebase.limiteSessoes(u);
   const logadosU=sessoesU.filter(x=>atual||(x.vistoEm&&x.vistoEm.toDate&&Date.now()-x.vistoEm.toDate().getTime()<15*60*1000)).length;
@@ -1755,7 +1754,7 @@ function renderUsuariosFirebase(caixa){
     ${atual?'':`<button class="btn perigo" data-firebase-acao="excluir" data-firebase-id="${u.uid}">🗑️ Excluir</button>`}
    </span></div>`;}).join('')
   :'<p class="muted">Nenhum usuário neste filtro/busca.</p>')
-  :'<p class="muted">Carregando usuários do Firebase…</p>';
+  :'<p class="muted">Carregando usuários…</p>';
 }
 async function acaoUsuarioFirebase(btn){
  const u=usuariosFirebase.find(x=>x.uid===btn.dataset.firebaseId);if(!u)return;
@@ -2033,7 +2032,23 @@ function atualizarLinkWhatsAppAdministrador(situacaoTexto){
   +'Status: '+situacaoTexto;
  link.href='https://wa.me/'+WHATSAPP_ADMINISTRADOR+'?text='+encodeURIComponent(mensagem);
  link.classList.remove('oculto');}
+// Lembrar usuario (29/12 07:46): guarda so o e-mail/usuario neste
+// aparelho para ja vir preenchido; a senha nunca e guardada.
+const CHAVE_LEMBRAR_USUARIO='levRota.lembrarUsuario.v1';
+function aplicarLembrarUsuario(){
+ try{const salvo=localStorage.getItem(CHAVE_LEMBRAR_USUARIO);
+  const caixa=$('lembrarUsuario');if(!caixa)return;
+  caixa.checked=!!salvo;
+  if(salvo&&!$('bloqueioEmail').value)$('bloqueioEmail').value=salvo;
+  const sel=$('bloqueioUsuario');
+  if(salvo&&sel&&[...sel.options].some(o=>o.value===salvo))sel.value=salvo;
+ }catch(_){}}
+function gravarLembrarUsuario(valor){
+ try{if($('lembrarUsuario')&&$('lembrarUsuario').checked&&valor)
+   localStorage.setItem(CHAVE_LEMBRAR_USUARIO,valor);
+  else localStorage.removeItem(CHAVE_LEMBRAR_USUARIO);}catch(_){}}
 function prepararBloqueio(){
+ aplicarLembrarUsuario();
  if(firebaseAtivo){
   const infoAss=perfilFirebase?LevRotaFirebase.assinaturaInfo(perfilFirebase):null;
   const situacao=infoAss?infoAss.situacao:null;
@@ -2042,17 +2057,18 @@ function prepararBloqueio(){
   $('bloqueioEmailRotulo').classList.toggle('oculto',travado);
   $('bloqueioUsuarioRotulo').classList.add('oculto');
   $('bloqueioConfirmarRotulo').classList.toggle('oculto',!modoCadastroFirebase||travado);
+  $('lembrarUsuarioRotulo').classList.toggle('oculto',modoCadastroFirebase||travado);
   $('bloqueioTexto').textContent=situacao==='vencida'
    ?'Sua mensalidade venceu em '+dataBR(infoAss.ate)+'. Para voltar a usar o LevRota, pague a mensalidade ('+precoTextoAtual()+'/mês) e o administrador vira o seu status para pago por mais 30 dias.'
    :situacao==='teste-vencido'
-   ?'Seu teste de 3 dias acabou em '+dataBR(infoAss.ate)+'. Para continuar usando o LevRota, adquira a mensalidade ('+precoTextoAtual()+'/mês): após o pagamento, o administrador vira o seu status para pago por 30 dias.'
+   ?'Seu acesso acabou em '+dataBR(infoAss.ate)+'. Para continuar usando o LevRota, adquira a mensalidade ('+precoTextoAtual()+'/mês): após o pagamento, o administrador libera o seu acesso por 30 dias.'
    :situacao==='bloqueado'
    ?'Seu acesso foi bloqueado pelo administrador. Fale com ele no WhatsApp abaixo.'
-   :travado?'Conta criada e em análise. O administrador pode habilitar um teste de 3 dias ou liberar após o pagamento da mensalidade ('+precoTextoAtual()+'/mês). Para adquirir o LevRota, fale com ele no WhatsApp abaixo — a mensagem já vai com os seus dados.'
-   :modoCadastroFirebase?'Crie sua conta. Ela nasce em análise: o administrador pode habilitar um teste de 3 dias e, depois, o acesso continua só com a mensalidade de '+precoTextoAtual()+'/mês em dia. Sem limite de paradas.'
-   :'Entre com seu e-mail e senha para usar. Sem limite de paradas.';
+   :travado?'Conta criada e em análise. Para adquirir o LevRota ('+precoTextoAtual()+'/mês) e liberar o seu acesso, fale com o administrador no WhatsApp abaixo — a mensagem já vai com os seus dados.'
+   :modoCadastroFirebase?'Crie sua conta. Ela nasce em análise e o acesso é liberado pelo administrador, com a mensalidade de '+precoTextoAtual()+'/mês em dia.'
+   :'Entre com seu e-mail e senha para usar.';
   $('btnDesbloquear').textContent=situacao==='vencida'?'💳 Aguardando pagamento'
-   :situacao==='teste-vencido'?'🧪 Teste acabou · aguardando pagamento'
+   :situacao==='teste-vencido'?'💳 Acesso acabou · aguardando pagamento'
    :situacao==='bloqueado'?'🔒 Acesso bloqueado'
    :travado?'⏳ Em análise'
    :modoCadastroFirebase?'📝 Criar conta':'🔓 Entrar';
@@ -2063,10 +2079,10 @@ function prepararBloqueio(){
   $('btnSairFirebase').classList.toggle('oculto',!travado);
   if(travado)atualizarLinkWhatsAppAdministrador(
    situacao==='vencida'?'mensalidade vencida em '+dataBR(infoAss.ate)
-   :situacao==='teste-vencido'?'teste de 3 dias acabou em '+dataBR(infoAss.ate)
+   :situacao==='teste-vencido'?'acesso acabou em '+dataBR(infoAss.ate)
    :situacao==='bloqueado'?'acesso bloqueado':'em análise');
   else $('linkWhatsAppAdministrador').classList.add('oculto');
-  $('bloqueioAviso').textContent='Acesso controlado pelo Firebase ('+LevRotaFirebase.projeto+'). Só entra quem estiver em teste ou com o pagamento em dia.';
+  $('bloqueioAviso').textContent='Acesso exclusivo para usuários liberados. Novo por aqui? Crie sua conta e fale com o administrador para ativar.';
   return;
  }
  const linkWhats=$('linkWhatsAppAdministrador');if(linkWhats)linkWhats.classList.add('oculto');
@@ -2097,13 +2113,13 @@ $('btnDesbloquear').onclick=async()=>{
     const nome=$('bloqueioNome').value.trim();
     if(!nome){erroLogin('Digite seu nome.');return;}
     if(senha!==$('bloqueioConfirmar').value){erroLogin('As senhas não conferem — confira a confirmação.');return;}
-    const r=await LevRotaFirebase.cadastrar(nome,email,senha);
+    const r=await LevRotaFirebase.cadastrar(nome,email,senha);gravarLembrarUsuario(email);
     perfilFirebase=r.perfil;modoCadastroFirebase=false;
     $('bloqueioSenha').value='';$('bloqueioConfirmar').value='';
     document.body.classList.add('bloqueado');prepararBloqueio();
-    limparErroLogin();toast('📝 Conta criada — em análise. Fale com o administrador no WhatsApp para o teste de 3 dias ou para adquirir.');
+    limparErroLogin();toast('📝 Conta criada — em análise. Fale com o administrador no WhatsApp para adquirir e liberar o acesso.');
    }else{
-    await LevRotaFirebase.entrar(email,senha);
+    await LevRotaFirebase.entrar(email,senha);gravarLembrarUsuario(email);
     $('bloqueioSenha').value='';
     limparErroLogin();toast('🔓 Entrando…');
    }
@@ -2126,11 +2142,12 @@ $('btnDesbloquear').onclick=async()=>{
  if(!usuario||!usuario.pinHash){erroLogin('🔒 Este usuário está sem senha. O administrador precisa definir.');return;}
  if(!await senhaConfere(usuario,senha)){registrarFalhaLogin();
   erroLogin(Date.now()<bloqueioAte?'🔒 Muitas tentativas. Aguarde 1 minuto e tente de novo.':'🔒 Senha incorreta — confira e tente de novo.');return;}
- falhasLogin=0;bancoUsuarios.atualId=usuario.id;estado=bancoUsuarios.dados[usuario.id];
+ falhasLogin=0;gravarLembrarUsuario(usuario.id);bancoUsuarios.atualId=usuario.id;estado=bancoUsuarios.dados[usuario.id];
  $('bloqueioSenha').value='';render();renderRotasSalvas();abrirSessao();
  toast('👤 Bem-vindo, '+usuario.nome+'.');
 };
 $('bloqueioSenha').addEventListener('keydown',e=>{if(e.key==='Enter')$('btnDesbloquear').click();});
+$('lembrarUsuario').addEventListener('change',e=>{if(!e.target.checked)gravarLembrarUsuario('');});
 $('btnBloquearAgora').onclick=()=>{bloquearAgora();toast('🔒 LevRota bloqueado.');};
 $('btnAlternarCadastro').onclick=()=>{modoCadastroFirebase=!modoCadastroFirebase;limparErroLogin();prepararBloqueio();};
 $('btnRecuperarSenha').onclick=async()=>{
