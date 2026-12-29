@@ -981,6 +981,12 @@ $('btnCompartilhar').onclick=()=>{
   window.open('https://wa.me/?text='+encodeURIComponent(linhas.join('\n')),'_blank');
 };
 
+// Preço vigente da mensalidade (editável pelo administrador): fonte
+// única em LevRotaFirebase.precoTexto; sem Firebase, o padrão.
+// Causa do travamento em "Conferindo seu acesso…" (20:32): esta função
+// era chamada na entrada sem estar definida — o erro parava o script
+// antes de registrar a conferência de acesso e o temporizador.
+function precoTextoAtual(){return (window.LevRotaFirebase&&LevRotaFirebase.precoTexto)||'R$ 29,90';}
 function atualizarPrecoValoresLogin(){const el=$('precoValoresLogin');if(el)el.textContent=precoTextoAtual()+'/mês por pessoa';}
 const btnValoresLogin=$('btnValoresLogin');
 if(btnValoresLogin)btnValoresLogin.onclick=()=>{const pv=$('painelValoresLogin');const abrir=pv.classList.contains('oculto');
@@ -1127,11 +1133,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-profissional')return;
-   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-profissional');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261228-levrota-entrada')return;
+   sessionStorage.setItem('levrotaAtualizou','20261228-levrota-entrada');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-levrota-profissional',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-levrota-entrada',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -2136,14 +2142,15 @@ $('btnRecuperarSenha').onclick=async()=>{
  finally{btn.disabled=false;}};
 $('btnSairFirebase').onclick=()=>{bloquearAgora();toast('🔒 Você saiu.');};
 if(firebaseAtivo){
- atualizarPrecoValoresLogin();
- LevRotaFirebase.carregarPrecoMensalidade().then(()=>{atualizarPrecoValoresLogin();prepararBloqueio();}).catch(()=>{});
- document.body.classList.add('bloqueado');prepararBloqueio();
- // Se a conferência demorar demais (sem conexão), mostra o login com o
- // motivo em vez de ficar na tela de carregamento para sempre.
+ // Temporizador ANTES de qualquer preparação: se algo falhar aqui, a
+ // tela de conferência nunca fica presa — mostra o login com o motivo
+ // (travamento de 20:32: erro na preparação impedia até o temporizador).
  temporizadorVerificacaoAcesso=setTimeout(()=>{if(document.body.classList.contains('verificando-acesso')){
   concluirVerificacaoAcesso();
   erroLogin('🔒 Demorando para conferir o acesso — confira a conexão e tente entrar de novo.');}},12000);
+ try{atualizarPrecoValoresLogin();}catch(_){}
+ LevRotaFirebase.carregarPrecoMensalidade().then(()=>{atualizarPrecoValoresLogin();prepararBloqueio();}).catch(()=>{});
+ document.body.classList.add('bloqueado');try{prepararBloqueio();}catch(_){}
  LevRotaFirebase.aoMudar(async user=>{
   if(!user){pararSessaoUnica();sessaoFirebaseId=null;perfilFirebase=null;usuariosFirebase=[];sessoesFirebase={};
    document.body.classList.add('bloqueado');concluirVerificacaoAcesso();prepararBloqueio();
