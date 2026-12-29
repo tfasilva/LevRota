@@ -1135,11 +1135,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-voltar-celular')return;
-   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-voltar-celular');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-card-proxima-borda')return;
+   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-card-proxima-borda');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261229-levrota-voltar-celular',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261229-levrota-card-proxima-borda',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();

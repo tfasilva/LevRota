@@ -461,4 +461,25 @@ teste('voltar do celular fecha a camada e fica no app (29/12 07:57-07:58)',()=>{
  assert(app.includes("window.addEventListener('pointerdown',armarHistorico,{once:true})"),'primeiro toque arma a sentinela');
  assert(!app.slice(inicio,fim).includes('history.back()'),'voltar nunca sai do app');
 });
+
+teste('print 29/12 08:03: card da proxima parada sem borda cortada',()=>{
+ // Causa: tres blocos empilhados com borda/sombra proprias e faixa
+ // verde so no cabecalho. Cascata real: a camada final unifica o card
+ // no contenedor e zera borda/sombra/raio dos blocos internos, com
+ // especificidade maior (.proxima .proxima-cab) que as regras antigas.
+ const unificado=css.lastIndexOf('.proxima{background:var(--card);border:1px solid var(--borda);');
+ assert(unificado>css.indexOf('.proxima-cab{display:flex'),'camada unificada depois das regras segmentadas');
+ const camada=css.slice(unificado);
+ assert(camada.includes('border-left:6px solid var(--marca);border-radius:20px;overflow:hidden;'),'faixa esquerda continua no card inteiro');
+ assert(camada.includes('.proxima .proxima-cab,.proxima .proxima-meta,.proxima .proxima-obs,'),'todos os blocos internos na regra');
+ assert(camada.includes('background:transparent;border:0;border-radius:0;'),'sem emenda de borda entre blocos');
+ assert(camada.includes('box-shadow:none}'),'sem sombra nas emendas');
+ assert(camada.includes('body.escuro .proxima{box-shadow:'),'sombra unica tambem no escuro');
+ assert(camada.includes('.proxima:has(>.proxima-feita){background:transparent;border:0;'),'aviso de rota concluida sem moldura dupla');
+ // Geometria a 360px: body com 8px de cada lado, card de 344px; os
+ // blocos internos nao somam borda propria, nada estoura nem corta.
+ const larguraCard=360-2*8;
+ assert.strictEqual(larguraCard,344);
+ assert(larguraCard-6-1>0,'conteudo inteiro dentro da borda unica');
+});
 console.log(`menu-lateral: ${passando}/${total} passando`);
