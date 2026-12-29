@@ -171,12 +171,8 @@ body.mapa-aberto{overflow:hidden}
 
 /* --- Tela inicial (modelo do print, visual próprio LevRota) --- */
 .inicio{margin:0 -12px;padding:10px 18px 34px;color:#fff;border-radius:0 0 26px 26px;
- background:
-  radial-gradient(circle at 88% 8%,rgba(255,255,255,.20) 0 54px,transparent 55px),
-  linear-gradient(rgba(255,255,255,.10) 1px,transparent 1px),
-  linear-gradient(90deg,rgba(255,255,255,.10) 1px,transparent 1px),
-  linear-gradient(145deg,#084c36,#0b6e4f 55%,#0e8a63);
- background-size:auto,54px 54px,54px 54px,auto;box-shadow:var(--sombra)}
+ background:linear-gradient(145deg,#073f2e,#0a5c42 55%,#0b7355);
+ box-shadow:var(--sombra)}
 .inicio-alca{width:54px;height:5px;border-radius:99px;background:rgba(255,255,255,.75);margin:2px auto 14px}
 .inicio-topo{position:static;background:transparent;padding:0;gap:10px}
 .inicio-marca{min-width:0}.inicio-marca strong{font-size:1.22rem;white-space:nowrap}
@@ -865,10 +861,15 @@ body.escuro .bloqueio-card{box-shadow:0 18px 50px rgba(0,0,0,.55)}
 .inicio-resumo-rapido span:only-child{grid-column:1/-1}
 .proxima-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}
 .proxima-meta span{display:grid;place-items:center;text-align:center;line-height:1.3}
+/* Print 29/12 07:55: sem a bola clara de borda dura atras do selo
+   Acesso. Fundo profissional: degrade verde profundo com brilho
+   difuso (sem circulo, sem corte) e selo escuro translucido, para o
+   texto branco ler com contraste nos dois temas. */
 .inicio{background:
-  radial-gradient(circle at 88% 8%,rgba(255,255,255,.20) 0 54px,transparent 55px),
-  linear-gradient(145deg,#084c36,#0b6e4f 55%,#0e8a63)}
-.inicio-acesso{margin-right:2px}
+  radial-gradient(120% 160% at 100% 0%,rgba(255,255,255,.10),transparent 55%),
+  linear-gradient(145deg,#073f2e,#0a5c42 55%,#0b7355)}
+.inicio-acesso{margin-right:2px;background:rgba(3,38,27,.42);
+ border-color:rgba(255,255,255,.38);box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .pacote-complemento{display:block;color:var(--muted)}
 @media(max-width:420px){
  .inicio-resumo-rapido span{font-size:.8rem;padding-inline:4px}
