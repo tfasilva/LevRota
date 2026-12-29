@@ -61,7 +61,7 @@ teste('Sequence nomeada como ordem do pacote em toda a tela',()=>{
   assert(app.includes(trecho),trecho);
  assert(html.includes('número da ordem do pacote (Sequence)'));
  assert(html.includes('ordem do pacote'));
- assert(mapa.includes('Ordem do pacote '));
+ assert(mapa.includes('🏷️ Ordem ${ordens'));
  assert(!app.includes('Onde está a sequência'));
 });
 teste('erro no login aparece: toast por cima do bloqueio e motivo fixo no card',()=>{

@@ -547,4 +547,11 @@ teste('print 29/12 08:15: detalhe da rota sem informacao duplicada',()=>{
  const larguraUtil=360-2*8-2*14, card=(larguraUtil-2*8)/3;
  assert(card>90,'card complementar cabe a 360px: '+card);
 });
+teste('print 29/12 08:18: chip so icone + Ordem + numero do pacote',()=>{
+ assert(app.includes("return ordens.length?'Ordem '+ordens.map(n=>'#'+n).join(', '):'';}"));
+ assert(app.includes('<span>🏷️ ${esc(rotuloOrdemPacote(p))}</span>'),'icone + Ordem + numero na proxima');
+ const mapa=require('fs').readFileSync(require('path').join(__dirname,'../js/mapa.js'),'utf8');
+ assert(mapa.includes('🏷️ Ordem ${ordens'),'mesmo rotulo na ficha');
+ assert(!mapa.includes('Ordem do pacote ${ordens'),'sem texto longo no chip da ficha');
+});
 console.log(`menu-lateral: ${passando}/${total} passando`);

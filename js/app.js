@@ -140,7 +140,7 @@ function codigosParada(p){const lista=[...(p.codes||[]),p.code,...(p.pedidos||[]
  return [...new Set(lista)];}
 function ordensPacoteParada(p){return RotaCore.ordensPacote?RotaCore.ordensPacote(p):(p.sequencias||[]);}
 function rotuloOrdemPacote(p){const ordens=ordensPacoteParada(p);
- return ordens.length?'Ordem do pacote '+ordens.map(n=>'#'+n).join(', '):'';}
+ return ordens.length?'Ordem '+ordens.map(n=>'#'+n).join(', '):'';} // chip: icone + Ordem + numero (print 08:18)
 // Um card separado para cada pacote da parada. Se a parada tem mais de
 // um, os cards ficam agrupados nela, cada um com a ordem do pacote
 // (Sequence) e o ID/código dele. Sem código na lista, diz sem código —
