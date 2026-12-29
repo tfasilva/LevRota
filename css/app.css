@@ -920,3 +920,18 @@ body.escuro .proxima{box-shadow:0 6px 22px rgba(0,0,0,.35)}
   width:42px;height:42px;min-height:42px}
 }
 @media print{.inicio-cab-acoes{display:none!important}}
+
+/* Print 29/12 08:24: cards do detalhe centralizados e intuitivos igual
+   ao resumo rapido de cima. Causa do desalinhamento: a regra antiga
+   .cards-essenciais .card{text-align:left} e o titulo em caixa alta da
+   camada profissional. Agora titulo icone+texto, valor e detalhe
+   centrados, sem caixa alta, nos dois temas; cores por assunto na
+   ordem de cima para baixo (paradas, tempo, distancia). */
+.cards-essenciais .card{display:grid;place-items:center;align-content:start;
+ gap:2px;text-align:center;padding:12px 8px}
+.cards-essenciais .card span{text-transform:none;letter-spacing:0;
+ font-size:.85rem;font-weight:600;color:var(--texto);text-align:center}
+.cards-essenciais .card b{text-align:center}
+.cards-essenciais .card small{text-align:center;line-height:1.3}
+.cards-essenciais .card:nth-child(2){border-top-color:var(--azul)}
+.cards-essenciais .card:nth-child(3){border-top-color:var(--ambar)}

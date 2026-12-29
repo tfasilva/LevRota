@@ -348,19 +348,23 @@ function render(){
   document.body.classList.toggle('tem-rota',temRota);
   document.body.classList.toggle('sem-rota',!temRota);
   if(!document.body.dataset.vista)document.body.dataset.vista='inicio';
-  const tempoTotalMin=r.totalKm/(estado.cfg.velocidade||28)*60
-    +estado.paradas.reduce((a,x)=>a+(x.duracaoMin!=null?x.duracaoMin:(estado.cfg.paradaMin||0)),0)
-    +((estado.cfg.pausaMin&&estado.cfg.pausaApos&&r.totalStops>estado.cfg.pausaApos)?estado.cfg.pausaMin:0);
-  // Detalhe aberto sem duplicar (print 29/12 08:15): faltam paradas/
-  // pacotes, chegada e km que falta ja estao no resumo rapido acima.
-  // Aqui so o complementar: progresso concluido, percurso total com o
-  // ja percorrido e tempo total com o restante estimado.
+  // Cards por assunto, na ordem de cima para baixo (print 29/12 08:24):
+  // coluna 1 paradas, coluna 2 tempo, coluna 3 distancia, igual ao
+  // resumo rapido acima. O que duplicava saiu (percurso total = km que
+  // falta no inicio; tempo total = restante no inicio) e entrou o que
+  // faz diferenca: entregues x nao entregues, media de tempo por
+  // parada que falta e quanto do percurso ja foi percorrido.
+  const entregues=estado.paradas.filter(p=>p.status==='entregue').length;
+  const naoEntregues=estado.paradas.filter(p=>p.status==='falhou').length;
+  const devolvidos=estado.paradas.filter(p=>p.status==='devolvido').length;
+  const pctPercurso=r.totalKm?Math.round(r.doneKm/r.totalKm*100):0;
   $('cardsResumo').innerHTML=[
-    ['✅ Concluídas',r.done+'/'+r.totalStops,
-     'paradas · '+r.packagesDone+'/'+r.packages+' pacotes'],
-    ['🛣️ Percurso total',fmtDist(r.totalKm),'percorridos '+fmtDist(r.doneKm)],
-    ['⏱️ Tempo estimado total',RotaCore.fmtMin(tempoTotalMin),
-     r.pending?'restante '+RotaCore.fmtMin(r.remainMin):'rota concluída']
+    ['✅ Concluídas',r.done+' de '+r.totalStops,
+     entregues+' entregues · '+naoEntregues+' não entregues'
+      +(devolvidos?' · '+devolvidos+' devolvidos':'')],
+    ['⏱️ Tempo restante',RotaCore.fmtMin(r.remainMin),
+     r.pending?'média de '+fmtMin1(r.remainMin/r.pending)+' por parada':'rota concluída'],
+    ['🛣️ Já percorridos',fmtDist(r.doneKm),pctPercurso+'% do percurso total']
   ].map(([t,v,sub])=>`<div class="card"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`).join('');
   const rotuloOrdem=estado.otimizadaEm?'✨ ordem otimizada':'ordem atual — toque em Otimizar';
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
@@ -1142,11 +1146,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-sem-duplicar')return;
-   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-sem-duplicar');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-cards-assunto')return;
+   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-cards-assunto');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261229-levrota-sem-duplicar',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261229-levrota-cards-assunto',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
