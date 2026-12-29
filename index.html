@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261229-levrota-card-proxima-borda">
+<link rel="stylesheet" href="css/app.css?v=20261229-levrota-botoes-icone-inicio">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -61,18 +61,18 @@
 
 <section class="inicio-acoes" aria-label="Ações principais">
   <div class="inicio-cab">
-    <div><h2 id="tituloRotaHoje">🚚 Rota de hoje</h2></div>
-    <button id="btnAlternarRotaHoje" class="btn rota-hoje-alternar" aria-expanded="false" aria-controls="rotaHojeDetalhes" aria-label="Expandir informações da rota de hoje">+</button>
+    <div class="inicio-cab-titulo"><h2 id="tituloRotaHoje">🚚 Rota de hoje</h2></div>
+    <div class="inicio-cab-acoes">
+      <button id="btnOrganizacao" class="btn primario inicio-icone-acao so-com-rota" type="button" title="Organização dos Sacos" aria-label="Organização dos Sacos"><span aria-hidden="true">🧺</span></button>
+      <button id="btnOtimizar" class="btn inicio-icone-acao so-com-rota" type="button" title="Otimizar a ordem das paradas pendentes" aria-label="Otimizar rota"><span aria-hidden="true">✨</span></button>
+      <button id="btnAlternarRotaHoje" class="btn rota-hoje-alternar" type="button" aria-expanded="false" aria-controls="rotaHojeDetalhes" aria-label="Expandir informações da rota de hoje" title="Expandir informações da rota de hoje"><svg class="icone-seta-baixo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
   </div>
   <p id="inicioResumoRapido" class="inicio-resumo-rapido" aria-live="polite"></p>
   <div class="progresso so-com-rota" aria-hidden="true"><div id="barraProgresso"></div></div>
   <div id="rotaHojeDetalhes" class="rota-hoje-detalhes" hidden>
     <p id="inicioEstado" class="inicio-estado">Importe a lista do dia ou comece uma rota nova.</p>
     <div class="cards cards-essenciais so-com-rota" id="cardsResumo" aria-label="Resumo da rota: percurso, quantidade, faltam e tempo"></div>
-  </div>
-  <div class="inicio-organizacao so-com-rota">
-    <button id="btnOrganizacao" class="btn primario grande organizacao-btn">🧺 Organização dos Sacos</button>
-    <button id="btnOtimizar" class="btn grande organizacao-secundario">✨ Otimizar rota</button>
   </div>
   <div class="inicio-botoes so-sem-rota">
     <button id="btnInicioImportar" class="btn primario inicio-acao-principal">
@@ -447,10 +447,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261229-levrota-card-proxima-borda"></script>
-<script src="js/firebase-acesso.js?v=20261229-levrota-card-proxima-borda"></script>
-<script src="js/rota-core.js?v=20261229-levrota-card-proxima-borda"></script>
-<script src="js/mapa.js?v=20261229-levrota-card-proxima-borda"></script>
-<script src="js/app.js?v=20261229-levrota-card-proxima-borda"></script>
+<script src="js/firebase-config.js?v=20261229-levrota-botoes-icone-inicio"></script>
+<script src="js/firebase-acesso.js?v=20261229-levrota-botoes-icone-inicio"></script>
+<script src="js/rota-core.js?v=20261229-levrota-botoes-icone-inicio"></script>
+<script src="js/mapa.js?v=20261229-levrota-botoes-icone-inicio"></script>
+<script src="js/app.js?v=20261229-levrota-botoes-icone-inicio"></script>
 </body>
 </html>
