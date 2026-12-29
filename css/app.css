@@ -1,5 +1,5 @@
 :root{--bg:#f4f6f5;--card:#fff;--texto:#14201b;--muted:#5c6b64;--marca:#0b6e4f;--marca2:#0e8a63;--borda:#d8e2dd;--ok:#12805c;--erro:#c0392b;--alerta:#b7791f;--sombra:0 2px 10px rgba(10,40,30,.08)}
-body.escuro{--bg:#0e1512;--card:#18211d;--texto:#e8f0ec;--muted:#9db3a8;--borda:#2a3831;--sombra:0 2px 10px rgba(0,0,0,.4)}
+body.escuro{color-scheme:dark;--bg:#0e1512;--card:#18211d;--texto:#e8f0ec;--muted:#9db3a8;--borda:#2a3831;--sombra:0 2px 10px rgba(0,0,0,.4)}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--texto);padding:0 12px 40px;max-width:860px;margin-inline:auto}
 .topo{display:flex;justify-content:space-between;align-items:center;padding:14px 2px;position:sticky;top:0;background:var(--bg);z-index:5}
 .marca{display:flex;gap:10px;align-items:center}.marca strong{font-size:1.35rem}.marca small{display:block;color:var(--muted)}
@@ -53,6 +53,18 @@ body.escuro .acao-entregue{background:#123526;color:#7fe3bb;border-color:#245c46
 body.escuro .acao-entregue.ativa{background:var(--ok);color:#fff}
 body.escuro .acao-nao-entregue{background:#3d1a1a;color:#ff9d97;border-color:#6b2d2d}
 body.escuro .acao-nao-entregue.ativa{background:var(--erro);color:#fff}
+/* Setinha visivel (print 20:13): selo grande no canto do pacote, check/X
+   grosso com contraste no normal e no ativo (fundo solido verde/vermelho),
+   claro e escuro. Vale lista, proxima parada e ficha (mesmas classes). */
+.acao-entregue .selo-icone{fill:#1b8a4b;stroke:none}
+.acao-nao-entregue .selo-icone{fill:#c62828;stroke:none}
+.acao-entregue.ativa .selo-icone{fill:#fff}
+.acao-nao-entregue.ativa .selo-icone{fill:#fff}
+.acao-entregue .selo-marca{stroke:#fff;stroke-width:2.4}
+.acao-nao-entregue .selo-marca{stroke:#fff;stroke-width:2.4}
+.acao-entregue.ativa .selo-marca{stroke:#1b8a4b}
+.acao-nao-entregue.ativa .selo-marca{stroke:#c62828}
+.acao-icone svg{width:36px;height:36px;overflow:visible}
 .acoes-mais{margin-top:-2px}
 .acoes-mais>summary{list-style:none;width:52px;min-height:44px;margin-left:auto;display:grid;place-items:center;
  border:1px solid var(--borda);border-radius:12px;background:var(--bg);color:var(--muted);
