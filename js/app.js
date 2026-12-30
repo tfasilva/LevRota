@@ -933,9 +933,12 @@ function otimizarRota(){
   const antes=RotaCore.analisarOrdem(partidaEfetiva,pendentes,resumoOpts);
   const ordenadas=RotaCore.optimize(partidaEfetiva,pendentes,resumoOpts);
   const depois=RotaCore.analisarOrdem(partidaEfetiva,ordenadas,resumoOpts);
-  const ordemMudou=ordenadas.some((p,i)=>pendentes[i]&&p.id!==pendentes[i].id);
-  const melhorou=ordemMudou||antes.km-depois.km>0.01
-    ||depois.revisitasRua<antes.revisitasRua;
+  // Melhorou e ganho medido (km, voltas a mesma rua ou retornos de
+  // sentido), nao so ordem diferente: ordem trocando sem ganho
+  // mantinha o botao liberado para sempre, sem nunca bloquear.
+  const melhorou=antes.km-depois.km>0.01
+    ||depois.revisitasRua<antes.revisitasRua
+    ||(depois.retornos||0)<(antes.retornos||0);
   estado.paradas=feitas.concat(ordenadas);
   estado.otimizadaEm=Date.now();
   // Melhorou: botao continua liberado para tentar mais. Nao achou
@@ -1146,11 +1149,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261229-levrota-cards-cima-coloridos')return;
-   sessionStorage.setItem('levrotaAtualizou','20261229-levrota-cards-cima-coloridos');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-seguir-em-frente')return;
+   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-seguir-em-frente');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261229-levrota-cards-cima-coloridos',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261230-levrota-seguir-em-frente',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();

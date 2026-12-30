@@ -267,8 +267,8 @@ t('janela de horario entra na otimizacao e parada nova entra no menor desvio',()
   assert.deepStrictEqual(R.janelaMinutos('ate 12h'),{inicio:null,fim:720});
   assert.strictEqual(R.janelaMinutos(''),null);
   const inicio={lat:-20.44,lng:-54.64};
-  const perto={id:'perto',address:'Rua A, 1',lat:-20.44,lng:-54.63,priority:1,status:'pendente',packages:1,window:'08:00-18:00'};
-  const longeUrgente={id:'longe',address:'Rua B, 1',lat:-20.44,lng:-54.66,priority:1,status:'pendente',packages:1,window:'ate 08:05'};
+  const perto={id:'perto',address:'Rua A, 1',lat:-20.44,lng:-54.625,priority:1,status:'pendente',packages:1,window:'08:00-18:00'};
+  const longeUrgente={id:'longe',address:'Rua B, 1',lat:-20.44,lng:-54.67,priority:1,status:'pendente',packages:1,window:'ate 08:05'};
   const oito=new Date();oito.setHours(8,0,0,0);
   const o=R.optimize(inicio,[perto,longeUrgente],{roadFactor:1,inicioEm:oito.getTime(),velocidadeKmh:60,paradaMin:2});
   assert.strictEqual(o[0].id,'longe','quem vence cedo vai primeiro');
@@ -291,6 +291,57 @@ t('prints 20:45: mesma casa com complemento diferente e uma parada so',()=>{
   assert.deepStrictEqual(l[0].pedidos.map(x=>x.address),
     ['Rua Exemplo, 128, portão azul','Rua Exemplo, 128, árvore na frente']);
   assert.strictEqual(R.complementoEndereco('Rua Exemplo, 128, Centro','Centro','Cidade'),'','bairro nao vira complemento');
+});
+
+t('seguir em frente: diagonal de quadra custa mais que seguir na rua',()=>{
+  const a={lat:-20.44,lng:-54.64};
+  const leste={lat:-20.44,lng:-54.64+0.01}; // ~1,04 km em linha reta
+  const diagonal={lat:-20.44+0.00636,lng:-54.64+0.0068}; // mesma linha reta, atravessando quadras
+  assert.ok(Math.abs(R.haversineKm(a,leste)-R.haversineKm(a,diagonal))<0.05,'mesma linha reta');
+  assert.ok(R.distanciaRuaKm(a,diagonal,1.3)>R.distanciaRuaKm(a,leste,1.3)*1.15,
+    'diagonal por quadras mais cara: '+R.distanciaRuaKm(a,diagonal,1.3)+' x '+R.distanciaRuaKm(a,leste,1.3));
+});
+
+t('prints 30/12: grade de quadras com 77 paradas sem pular e voltar depois',()=>{
+  // Cenario sintetico no padrao dos prints: paradas nas ruas de uma
+  // grade, partida num canto. Mede o deslocamento real em L (quadras),
+  // nao o km do proprio otimizador. Antes (linha reta): 7,87 km de
+  // quadras, 3 retornos de sentido. Nenhum dado real.
+  let seed=7;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+  const lat0=-20.44,lng0=-54.64,kx=111.32*Math.cos(lat0*Math.PI/180),ky=110.57;
+  const paradas=[];
+  for(let i=0;i<77;i++){
+    let x,y,rua,num;
+    if(rnd()<0.55){const linha=Math.floor(rnd()*8);y=linha*0.12;x=rnd()*0.9;rua='Rua Horizontal '+(linha+1);num=Math.round(x*1000);}
+    else{const linha=Math.floor(rnd()*10);x=linha*0.1;y=rnd()*0.84;rua='Rua Vertical '+(linha+1);num=Math.round(y*1000);}
+    paradas.push({id:String(i),enderecoBase:rua+', '+num,lat:lat0+y/ky,lng:lng0+x/kx,x,y,
+      priority:1,status:'pendente',packages:1});}
+  const inicio={lat:lat0+0.78/ky,lng:lng0+0.95/kx,x:0.95,y:0.78};
+  const kmQuadras=ordem=>{let km=0;const pts=[inicio,...ordem];
+    for(let i=1;i<pts.length;i++)km+=Math.abs(pts[i].x-pts[i-1].x)+Math.abs(pts[i].y-pts[i-1].y);return km;};
+  const o=R.optimize(inicio,paradas,{timeBudgetMs:3500});
+  assert.strictEqual(new Set(o.map(p=>p.id)).size,77,'nenhuma parada perdida');
+  assert.ok(kmQuadras(o)<7.6,'km de quadras '+kmQuadras(o).toFixed(2)+' (antes 7,87)');
+  const leitura=R.analisarOrdem(inicio,o,{});
+  assert.ok(leitura.retornos<=3,'retornos de sentido '+leitura.retornos);
+  // Otimizar de novo nunca piora o km de quadras de forma material.
+  const o2=R.optimize(inicio,o,{timeBudgetMs:3500});
+  assert.ok(kmQuadras(o2)<=kmQuadras(o)+0.02,
+    'segunda otimizacao nao piora: '+kmQuadras(o).toFixed(2)+' -> '+kmQuadras(o2).toFixed(2));
+});
+
+t('parada no caminho entra na passagem, reotimizar do meio nao volta atras',()=>{
+  const inicio={lat:-20.44,lng:-54.65};
+  const noCaminho={id:'caminho',enderecoBase:'Rua Alfa, 500',lat:-20.44,lng:-54.645,priority:1,status:'pendente',packages:1};
+  const adiante={id:'adiante',enderecoBase:'Rua Alfa, 900',lat:-20.44,lng:-54.641,priority:1,status:'pendente',packages:1};
+  const norte={id:'norte',enderecoBase:'Rua Beta, 100',lat:-20.436,lng:-54.641,priority:1,status:'pendente',packages:1};
+  const o=R.optimize(inicio,[norte,adiante,noCaminho],{});
+  assert.deepStrictEqual(o.map(p=>p.id),['caminho','adiante','norte'],
+    'entrega no caminho seguindo em frente, sem pular e contornar');
+  // No meio do dia, de onde ele esta: pendentes adiante, nada atras.
+  const meio={lat:-20.44,lng:-54.643};
+  const o2=R.optimize(meio,[norte,adiante],{});
+  assert.strictEqual(o2[0].id,'adiante','reotimiza partindo de onde esta');
 });
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);

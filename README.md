@@ -1,6 +1,6 @@
 # LevRota 🧭
 
-Planejador de rotas de entrega próprio, feito para o celular, sem limite de paradas.
+Planejador de rotas de entrega próprio, feito para o celular.
 **Mensalidade editável pelo administrador** (padrão R$ 29,90/mês por motorista, administrador isento; valor vigente em `config/geral` no Firestore, botão ✏️ Editar mensalidade no gerenciador), vendida para outros
 motoristas: cadastro nasce **em análise** — na tela de análise aparece o contato de
 WhatsApp do administrador clicável, já com os dados da pessoa na mensagem; o
@@ -14,13 +14,15 @@ depois da primeira abertura. Os dados ficam só no aparelho (navegador), com bac
 
 ## O que faz
 
-- **Sem limite de paradas**: importa a lista do dia inteira (colar, CSV/TXT ou digitar uma a uma),
-  inclusive 51–100+ paradas, e otimiza todas — nada fica de fora por plano.
-- **Otimização da ordem**: busca forte para não perder tempo indo e voltando — ela enxerga a
-  rua e o número da casa de cada parada: voltar a um trecho de rua já entregue e inverter o
-  sentido dos números custam no cálculo, cada trecho de rua é entregue de uma vez em sentido
-  único e a área é varrida por setor, sem cruzar de um lado para outro. Ordem exata garantida
-  em grupo de até 12 paradas; acima disso, várias construções (por rua, por setor, vizinho
+- **Lista do dia inteira**: importa todas as paradas (colar, CSV/TXT ou digitar uma a uma),
+  inclusive 51–100+ paradas, e otimiza todas.
+- **Otimização da ordem**: busca forte para economizar tempo e não perder tempo indo e
+  voltando — o custo é o deslocamento por ruas (quadras, nos eixos do bairro), não a linha
+  reta: seguir em frente na rua entregando o que está no caminho e dar a volta na quadra
+  ganha de pular a parada e contornar para voltar atrás. Voltar a um trecho de rua já
+  entregue, inverter o sentido dos números e inverter o sentido do deslocamento custam
+  como desempate, sem mandar no km. Ordem exata garantida em grupo de até 12 paradas;
+  acima disso, várias construções (serpente por faixas de rua, por rua, por setor, vizinho
   mais próximo, inserção mais barata) + 2-opt/relocação/troca + perturbações reotimizadas,
   respeitando prioridade (alta → normal → baixa), contando a volta ao ponto de partida quando
   ligada e nunca pior que a ordem atual. Ao otimizar, mostra a economia de km/minutos e as
@@ -280,18 +282,20 @@ parada (que já tem trânsito), e o aviso ao cliente sai pelo WhatsApp com um to
 ## Conceito da rota
 
 Rota **aberta**: começa no ponto de partida e termina na última entrega, em pontos
-distintos — sem voltar ao começo. A otimização combina várias construções (vizinho mais
-perto, inserção mais barata e mais longe, trecho de rua em sentido único pelo número da
-casa e varredura por setor) e refina com busca local (2-opt, relocar parada e trecho de
-2–3 paradas, trocar pares) julgando o custo completo: km + voltar à mesma rua + inverter
-o sentido dos números + atrasar janela de horário. Prioridade alta vem primeiro. No meio
+distintos — sem voltar ao começo. A otimização combina várias construções (serpente por
+faixas da grade entregando no caminho, vizinho mais perto, inserção mais barata e mais
+longe, trecho de rua em sentido único pelo número da casa e varredura por setor) e refina
+com busca local (2-opt, relocar parada e trecho de 2–3 paradas, trocar pares) e
+perturbações, julgando o custo completo: km por quadras + voltar à mesma rua + inverter o
+sentido dos números e do deslocamento + atrasar janela de horário. Prioridade alta vem
+primeiro. No meio
 do dia, reotimizar parte de onde o motorista está (GPS ou última entrega) e parada nova
 entra na posição de menor desvio. Os sacos seguem a ordem otimizada, por parada.
 
 ## Honestidade das estimativas
 
-Km e tempo são **estimativas**: distância em linha reta entre os pontos × fator de rua
-(ajustável, padrão 1,30) e velocidade média ajustável. Não é o km exato do trajeto nem
+Km e tempo são **estimativas**: distância por quadras entre os pontos (grade de ruas do
+bairro, com fator de rua ajustável, padrão 1,30) e velocidade média ajustável. Não é o km exato do trajeto nem
 considera trânsito — para isso o Waze/Maps de cada parada manda. O **km pelo GPS** é o
 percorrido real medido pelo aparelho enquanto o percurso está iniciado.
 Endereços são localizados pelo serviço gratuito OpenStreetMap/Nominatim (precisa de internet
