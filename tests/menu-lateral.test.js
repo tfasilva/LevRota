@@ -334,7 +334,7 @@ teste('videos restantes: pesquisar e adicionar, planejamento, nova rota, tema si
    'id="cfgTema"','Sistema (acompanha o aparelho)','id="cfgUnidadeDistancia"',
    'id="btnExcluirContaSolicitar"','Central de ajuda no WhatsApp','Termos e privacidade'])
   assert(html.includes(t),t);
- for(const t of ["nomeRota:''","tema:'sistema'","unidadeDistancia:'km'",
+ for(const t of ["nomeRota:hoje()","tema:'sistema'","unidadeDistancia:'km'",
    'function temaEscuroAtivo()',"prefers-color-scheme: dark",
    "$('btnAdicionarBusca').onclick","ouvirEndereco('busca',render)",
    "$('btnConfirmarNovaRota').onclick",'estado.nomeRota=nome',
@@ -358,8 +358,8 @@ teste('revisao prints: texto no i, plural, chegada com dia e card enxuto (20:16-
   assert(app.includes(t),t);
  // rota de outro dia nao se chama "de hoje"; planejamento com data
  assert(html.includes('id="tituloRotaHoje"'),'titulo dinamico');
- assert(app.includes("'🚚 Rota de '+estado.data"),'rota de outro dia nomeada');
- assert(app.includes("+' · '+estado.data:'Rota do dia'"),'planejamento dia + data');
+ assert(app.includes("tituloHoje.textContent='🚚 '+tituloRota(estado.data,estado.nomeRota)"),'rota nomeada pelo dia dela');
+ assert(app.includes('tituloPlan.textContent=tituloRota(estado.data,estado.nomeRota)'),'planejamento Rota de + dia');
  // busca sem texto cortado, enquadrar diferente de tela cheia
  assert(html.includes('placeholder="🔎 Pesquisar e adicionar endereço ou código"'),'placeholder inteiro');
  const enquadrar=html.match(/id="btnMapaEnquadrar"[\s\S]*?<\/button>/)[0];
@@ -537,7 +537,7 @@ teste('print 29/12 08:15: detalhe da rota sem informacao duplicada',()=>{
  assert(!estado.includes('chegada estimada <strong>')&&!estado.includes('faltam <strong>'),
   'frase expandida nao repete o resumo');
  assert(estado.includes('Sem ponto de partida'),'aviso necessario continua');
- assert(app.includes("tituloHoje.textContent=estado.data===hoje()?'🚚 Rota de hoje':'🚚 Rota de '+estado.data"),
+ assert(app.includes("tituloHoje.textContent='🚚 '+tituloRota(estado.data,estado.nomeRota)"),
   'titulo so Rota de + data');
  assert(css.includes('.rota-hoje-detalhes .inicio-estado:empty{display:none}'),
   'sem aviso, sem espaco vazio');
@@ -606,6 +606,28 @@ teste('cards de cima coloridos por assunto (print 29/12 08:39)',()=>{
  const larguraUtil=360-2*8-2*14, card=(larguraUtil-2*6)/3;
  assert(card>90,'card de cima cabe a 360px: '+card);
 });
+
+teste('nome da rota e o dia dela, segunda do dia V2 (30/12 12:26-12:27)',()=>{
+ // executa os helpers reais extraidos do app
+ const ini=app.indexOf('const ehDataBR=');const fim=app.indexOf('function padrao()');
+ const trecho=app.slice(ini,fim);
+ const estado={data:'30/12/2026',nomeRota:'30/12/2026',paradas:[{}],
+  historico:{},rotasSalvas:{}};
+ const f=new Function('estado','hoje',trecho+';return{analisarNomeRota,tituloRota,proximaVersaoRota,nomeNovaRotaDoDia};');
+ const h=f(estado,()=>'30/12/2026');
+ assert.strictEqual(h.tituloRota('30/12/2026',''),'Rota de 30/12/2026');
+ assert.strictEqual(h.tituloRota('30/12/2026','27/12/2026'),'Rota de 30/12/2026','nunca data velha');
+ assert.strictEqual(h.tituloRota('30/12/2026','30/12/2026 · V2'),'Rota de 30/12/2026 · V2');
+ assert.strictEqual(h.tituloRota('30/12/2026','Nome proprio'),'Nome proprio','editavel');
+ assert.strictEqual(h.nomeNovaRotaDoDia('30/12/2026',true),'30/12/2026 · V2','atual conta');
+ estado.historico={'30/12/2026':{data:'30/12/2026',nome:'Rota de 30/12/2026'}};
+ assert.strictEqual(h.nomeNovaRotaDoDia('30/12/2026',false),'30/12/2026 · V2');
+ estado.historico['30/12/2026 12:00:00']={data:'30/12/2026',nome:'Rota de 30/12/2026 · V2'};
+ assert.strictEqual(h.nomeNovaRotaDoDia('30/12/2026',false),'30/12/2026 · V3','sem repetir');
+ assert(app.includes("$('novaRotaNome').value=nomeNovaRotaDoDia(hoje(),true)"),'nova rota nasce no dia, com versao');
+ assert(html.includes('Nome da rota (o dia dela)'),'rotulo do campo');
+});
+
 console.log(`menu-lateral: ${passando}/${total} passando`);
 teste('versao visivel, verificar atualizacao e aviso de otimizacao nova (prints 30/12 10:51)',()=>{
  for(const trecho of ['avisoOtimizacaoNova','btnOtimizarAgora','btnVerificarAtualizacao','versaoAppMenu','versaoAppRodape','Versão 30/12 · otimizador 4'])

@@ -7,7 +7,7 @@
 <title>LevRota — Planejador de Rotas de Entrega</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=20261230-levrota-busca-forte">
+<link rel="stylesheet" href="css/app.css?v=20261230-levrota-nome-dia">
 </head>
 <body class="bloqueado verificando-acesso">
 <section class="bloqueio" id="telaBloqueio" aria-label="Acesso controlado ao LevRota">
@@ -426,8 +426,8 @@
   <div class="virada-dia-card">
     <h2 id="novaRotaTitulo">🆕 Nova rota</h2>
     <p id="novaRotaAviso"></p>
-    <label class="campo-rotulo">Nome da rota (opcional)
-      <input id="novaRotaNome" type="text" placeholder="Ex.: Shopee segunda, Farmácia" autocomplete="off"></label>
+    <label class="campo-rotulo">Nome da rota (o dia dela)
+      <input id="novaRotaNome" type="text" placeholder="DD/MM/AAAA" autocomplete="off"></label>
     <label class="campo-rotulo">⏳ Tempo nas paradas (min)
       <input id="novaRotaTempo" type="number" min="0" max="60" inputmode="numeric"></label>
     <small class="muted">Padrão para as novas paradas — entra na chegada estimada.</small>
@@ -453,10 +453,10 @@
 
 <footer><small>LevRota — seus dados ficam só neste aparelho (navegador). Faça backup em ⚙️ de vez em quando.</small></footer>
 <div id="toast" class="toast oculto"></div>
-<script src="js/firebase-config.js?v=20261230-levrota-busca-forte"></script>
-<script src="js/firebase-acesso.js?v=20261230-levrota-busca-forte"></script>
-<script src="js/rota-core.js?v=20261230-levrota-busca-forte"></script>
-<script src="js/mapa.js?v=20261230-levrota-busca-forte"></script>
-<script src="js/app.js?v=20261230-levrota-busca-forte"></script>
+<script src="js/firebase-config.js?v=20261230-levrota-nome-dia"></script>
+<script src="js/firebase-acesso.js?v=20261230-levrota-nome-dia"></script>
+<script src="js/rota-core.js?v=20261230-levrota-nome-dia"></script>
+<script src="js/mapa.js?v=20261230-levrota-nome-dia"></script>
+<script src="js/app.js?v=20261230-levrota-nome-dia"></script>
 </body>
 </html>
