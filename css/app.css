@@ -914,6 +914,7 @@ body.escuro .proxima{box-shadow:0 6px 22px rgba(0,0,0,.35)}
 .inicio-cab-acoes .rota-hoje-alternar[aria-expanded="true"] .icone-seta-baixo{
  transform:rotate(180deg)}
 .inicio-cab-acoes .inicio-icone-acao:disabled{opacity:.45}
+.inicio-cab-acoes .inicio-icone-acao.apagado{opacity:.45}
 @media(max-width:420px){
  .inicio-cab h2{font-size:1.12rem}
  .inicio-cab-acoes .inicio-icone-acao,.inicio-cab-acoes .rota-hoje-alternar{
