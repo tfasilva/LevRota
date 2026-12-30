@@ -607,3 +607,12 @@ teste('cards de cima coloridos por assunto (print 29/12 08:39)',()=>{
  assert(card>90,'card de cima cabe a 360px: '+card);
 });
 console.log(`menu-lateral: ${passando}/${total} passando`);
+teste('versao visivel, verificar atualizacao e aviso de otimizacao nova (prints 30/12 10:51)',()=>{
+ for(const trecho of ['avisoOtimizacaoNova','btnOtimizarAgora','btnVerificarAtualizacao','versaoAppMenu','versaoAppRodape','Versão 30/12 · otimizador 2'])
+  assert(html.includes(trecho),trecho);
+ for(const trecho of ['rotuloVersao','getRegistrations','caches.delete','atualizar',
+   'estado.otimizadorVersao!==RotaCore.VERSAO_OTIMIZADOR','Conferi e a ordem atual'])
+  assert(app.includes(trecho),trecho);
+ assert(!app.includes('localStorage.clear'),'atualizar nao apaga rota/login');
+ assert(css.includes('.aviso-otimizacao-nova{'));
+});

@@ -1,6 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const CHAVE='levRota.v1';
+const VERSAO_APP='30/12';
+const rotuloVersao=()=>'Versão '+VERSAO_APP+' · otimizador '+(typeof RotaCore!=='undefined'?RotaCore.VERSAO_OTIMIZADOR:'?');
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
 function padrao(){return{data:hoje(),nomeRota:'',partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizadorVersao:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
@@ -376,6 +378,14 @@ function render(){
   ['seloOrdemMapa','seloOrdemLista'].forEach(id=>{const el=$(id);
     if(el){el.textContent=rotuloOrdem;el.className='selo '+(estado.otimizadaEm?'ok':'pend');}});
   atualizarBotaoOtimizar();
+  const avisoNova=$('avisoOtimizacaoNova');
+  if(avisoNova){const pendentesNova=estado.paradas.filter(p=>p.status==='pendente');
+   const mostrar=pendentesNova.length>=2&&estado.otimizadorVersao!==RotaCore.VERSAO_OTIMIZADOR;
+   avisoNova.classList.toggle('oculto',!mostrar);
+   const txt=$('avisoOtimizacaoNovaTexto');
+   if(txt)txt.textContent='Confira a ordem de hoje com a '+rotuloVersao().toLowerCase()+'.';}
+  const vm=$('versaoAppMenu');if(vm)vm.textContent=rotuloVersao()+' · tocar para atualizar';
+  const vr=$('versaoAppRodape');if(vr)vr.textContent='LevRota · '+rotuloVersao();
   $('barraProgresso').style.width=(r.totalStops?Math.round(r.done/r.totalStops*100):0)+'%';
   // Tela inicial facilitada: o essencial do dia aparece sem abrir o + —
   // quantas faltam, chegada estimada e km que falta, numa linha só.
@@ -956,15 +966,33 @@ function otimizarRota(){
 }
 function textoOtimizacao(stats){
   const economiaKm=stats.antes.km-stats.depois.km;
-  const voltas=`voltas à mesma rua: ${stats.antes.revisitasRua} → ${stats.depois.revisitasRua}`;
+  const numeros=`km ${fmtDist(stats.antes.km)} → ${fmtDist(stats.depois.km)} · voltas à mesma rua ${stats.antes.revisitasRua} → ${stats.depois.revisitasRua} · retornos ${stats.antes.retornos||0} → ${stats.depois.retornos||0} · cruzamentos ${stats.antes.cruzamentos||0} → ${stats.depois.cruzamentos||0}`;
+  const versao=' ('+rotuloVersao()+')';
   if(economiaKm>0.01){
     const economiaMin=economiaKm/(estado.cfg.velocidade||28)*60;
-    return `✨ Rota otimizada: ${fmtDist(stats.antes.km)} → ${fmtDist(stats.depois.km)} · economia de ${fmtDist(economiaKm)} (~${RotaCore.fmtMin(economiaMin)} a menos) · ${voltas}.`;
+    return `✨ Rota otimizada: ${numeros} · economia de ${fmtDist(economiaKm)} (~${RotaCore.fmtMin(economiaMin)} a menos).`+versao;
   }
   if(stats.melhorou)
-    return `✨ Rota reorganizada seguindo em frente: ${voltas} · retornos ${stats.antes.retornos||0} → ${stats.depois.retornos||0} · cruzamentos ${stats.antes.cruzamentos||0} → ${stats.depois.cruzamentos||0} · ${fmtDist(stats.depois.km)} nas pendentes.`;
-  return `✨ A ordem atual já é a melhor encontrada: ${fmtDist(stats.depois.km)} nas pendentes · ${voltas}.`;
+    return `✨ Rota reorganizada seguindo em frente: ${numeros}.`+versao;
+  return `✨ Conferi e a ordem atual já é a melhor encontrada: ${numeros}.`+versao;
 }
+const btnAgora=$('btnOtimizarAgora');if(btnAgora)btnAgora.onclick=()=>$('btnOtimizar').click();
+// Verificar atualizacao de verdade: limpa o cache do app e recarrega
+// buscando a versao nova, SEM apagar rota, entregas nem login (ficam
+// no aparelho, fora do cache de arquivos).
+const btnAtualizar=$('btnVerificarAtualizacao');
+if(btnAtualizar)btnAtualizar.onclick=async()=>{
+ toast('🔄 Verificando atualização… sua rota e seu login ficam guardados.');
+ try{
+  if('serviceWorker' in navigator){
+   const regs=await navigator.serviceWorker.getRegistrations();
+   await Promise.all(regs.map(r=>r.update().catch(()=>{})));
+   await Promise.all(regs.map(r=>r.unregister().catch(()=>false)));}
+  if(window.caches){const chaves=await caches.keys();
+   await Promise.all(chaves.map(k=>caches.delete(k)));}
+ }catch(e){}
+ const url=new URL(location.href);url.searchParams.set('atualizar',Date.now());
+ location.replace(url.toString());};
 $('btnOtimizar').onclick=()=>{
   const pendentes=estado.paradas.filter(p=>p.status==='pendente');
   if(!pendentes.some(temPonto)&&!temPonto(estado.partida)){
@@ -1157,11 +1185,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-reotimizar-novo')return;
-   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-reotimizar-novo');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-versao-visivel')return;
+   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-versao-visivel');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261230-levrota-reotimizar-novo',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261230-levrota-versao-visivel',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
