@@ -955,3 +955,8 @@ body.escuro .proxima{box-shadow:0 6px 22px rgba(0,0,0,.35)}
  background:linear-gradient(160deg,color-mix(in srgb,var(--ambar) 15%,var(--card)),var(--card));
  border-color:color-mix(in srgb,var(--ambar) 38%,var(--borda))}
 body.escuro .inicio-resumo-rapido span{box-shadow:0 3px 12px rgba(0,0,0,.3)}
+
+/* Aviso de otimizacao nova + versao visivel (prints 30/12 10:51) */
+.aviso-otimizacao-nova{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;padding:12px 14px;border:1px solid var(--borda,#d8e2dc);border-radius:14px;background:var(--cartao,#fff)}
+.aviso-otimizacao-nova small{display:block;color:var(--muted);margin-top:2px}
+.aviso-otimizacao-nova .btn{flex:0 0 auto}
