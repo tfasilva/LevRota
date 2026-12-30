@@ -309,7 +309,7 @@ teste('tela inicial facilitada: essencial sem abrir o +, proxima abre a ficha',(
 teste('botao otimizar liberado enquanto houver otimizacao, bloqueia sem mais (19:00)',()=>{
  for(const t of ['function assinaturaOtimizacao()','function atualizarBotaoOtimizar()',
    'otimizacaoEsgotadaAssinatura=melhorou?null:assinaturaOtimizacao()',
-   "'Rota já otimizada'",'botao.disabled=!!(semOtimizacao||esgotada)',
+   "'Rota já otimizada'",'botao.disabled=false',
    'atualizarBotaoOtimizar();'])
   assert(app.includes(t),t);
  assert(!app.includes('finally{botao.disabled=false'),'render decide o bloqueio, nao o finally');
@@ -608,11 +608,39 @@ teste('cards de cima coloridos por assunto (print 29/12 08:39)',()=>{
 });
 console.log(`menu-lateral: ${passando}/${total} passando`);
 teste('versao visivel, verificar atualizacao e aviso de otimizacao nova (prints 30/12 10:51)',()=>{
- for(const trecho of ['avisoOtimizacaoNova','btnOtimizarAgora','btnVerificarAtualizacao','versaoAppMenu','versaoAppRodape','Versão 30/12 · otimizador 2'])
+ for(const trecho of ['avisoOtimizacaoNova','btnOtimizarAgora','btnVerificarAtualizacao','versaoAppMenu','versaoAppRodape','Versão 30/12 · otimizador 3'])
   assert(html.includes(trecho),trecho);
  for(const trecho of ['rotuloVersao','getRegistrations','caches.delete','atualizar',
    'estado.otimizadorVersao!==RotaCore.VERSAO_OTIMIZADOR','Conferi e a ordem atual'])
   assert(app.includes(trecho),trecho);
  assert(!app.includes('localStorage.clear'),'atualizar nao apaga rota/login');
  assert(css.includes('.aviso-otimizacao-nova{'));
+});
+
+teste('botao otimizar nunca morto: apagado visual, clique sempre confere (30/12 11:05)',()=>{
+ // Estado dele: rota salva esgotada na versao anterior, app atualizado.
+ // Causa provada: botao.disabled=true nao dispara clique nenhum.
+ const ini=app.indexOf('function atualizarBotaoOtimizar()');
+ const fim=app.indexOf('function otimizarRota()');
+ const trecho=app.slice(ini,fim);
+ assert(trecho.includes('botao.disabled=false'),'nunca disabled de verdade');
+ assert(!trecho.includes('botao.disabled=!!'),'sem disabled por esgotada');
+ assert(trecho.includes("classList.toggle('apagado'"),'apagado e so visual');
+ assert(css.includes('.inicio-icone-acao.apagado{opacity:.45}'),'css do apagado');
+ // Clique sempre roda a conferencia e responde com numeros+versao.
+ assert(app.includes('function acionarOtimizar(){'),'handler nomeado');
+ assert(app.includes("$('btnOtimizar').onclick=acionarOtimizar;"),'clique ligado');
+ assert(app.includes('btnAgora.onclick=()=>acionarOtimizar()'),'Otimizar agora direto, sem click em disabled');
+ for(const n of ['km ','voltas à mesma rua','retornos','cruzamentos','rotuloVersao()'])
+  assert(app.includes(n),n);
+ // Carregar/salvar nao carimba versao nova sem conferir: normalizar
+ // invalida esgotada/selo e preserva a versao antiga gravada.
+ const nIni=app.indexOf('function normalizarEstado(e)');
+ const nFim=app.indexOf('function novoIdUsuario()');
+ const norm=app.slice(nIni,nFim);
+ assert(!norm.includes('otimizadorVersao=RotaCore.VERSAO_OTIMIZADOR'),'nao carimba ao carregar');
+ assert(norm.includes('m.otimizacaoEsgotadaAssinatura=null'),'invalida esgotada antiga');
+ // Aviso na inicial enquanto nao conferida pela versao vigente.
+ assert(app.includes("pendentesNova.length>=2&&estado.otimizadorVersao!==RotaCore.VERSAO_OTIMIZADOR"),'aviso por versao');
+ assert(html.includes('Versão 30/12 · otimizador 3'),'versao visivel 3');
 });

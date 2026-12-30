@@ -5,7 +5,7 @@ const rad=d=>d*Math.PI/180;
 // conta como otimizada pela nova (prints 30/12 10:39: ordem identica
 // depois da atualizacao, porque o "ja otimizada" salvo nao tinha
 // versao e o botao seguia bloqueado). Subir a cada mudanca de custo.
-const VERSAO_OTIMIZADOR=2;
+const VERSAO_OTIMIZADOR=3;
 // Ponto de verdade: número finito. lat/lng null NÃO é ponto — isFinite(null)
 // é true (null vira 0) e a partida sem localização virava a coordenada 0,0,
 // gerando milhares de km (print de 28/12: 8.272,5 km que faltam).

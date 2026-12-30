@@ -923,14 +923,18 @@ function atualizarBotaoOtimizar(){
   ||(!pendentes.some(temPonto)&&!temPonto(estado.partida));
  const esgotada=!semOtimizacao&&estado.otimizacaoEsgotadaAssinatura
   &&estado.otimizacaoEsgotadaAssinatura===assinaturaOtimizacao();
- botao.disabled=!!(semOtimizacao||esgotada);
+ // Botao NUNCA morto (30/12 11:05): apagado e so visual (classe);
+ // disabled de verdade nao dispara clique e a resposta com numeros
+ // nunca chegava. Clicar sempre roda a conferencia e responde.
+ botao.disabled=false;
+ botao.classList.toggle('apagado',!!(semOtimizacao||esgotada));
  // So o icone no botao (29/12 08:08); o estado vai no title/aria-label.
  botao.innerHTML='<span aria-hidden="true">✨</span>';
  botao.setAttribute('aria-label',esgotada?'Rota já otimizada':'Otimizar rota');
- botao.title=esgotada?'Rota já otimizada — não há mais otimização para esta rota; muda algo (entregar, adicionar, reordenar) e o botão libera'
+ botao.title=esgotada?'Rota já otimizada — toque para conferir de novo com os números'
   :semOtimizacao?'Precisa de pelo menos 2 paradas pendentes com ponto para otimizar'
   :'Otimizar a ordem das paradas pendentes';
- botao.setAttribute('aria-disabled',String(botao.disabled));
+ botao.setAttribute('aria-disabled','false');
 }
 // Otimiza as pendentes e marca a ordem como otimizada (selo no mapa e
 // na lista, sacos na ordem nova). Retorna as estatísticas ou null.
@@ -976,7 +980,7 @@ function textoOtimizacao(stats){
     return `✨ Rota reorganizada seguindo em frente: ${numeros}.`+versao;
   return `✨ Conferi e a ordem atual já é a melhor encontrada: ${numeros}.`+versao;
 }
-const btnAgora=$('btnOtimizarAgora');if(btnAgora)btnAgora.onclick=()=>$('btnOtimizar').click();
+const btnAgora=$('btnOtimizarAgora');if(btnAgora)btnAgora.onclick=()=>acionarOtimizar();
 // Verificar atualizacao de verdade: limpa o cache do app e recarrega
 // buscando a versao nova, SEM apagar rota, entregas nem login (ficam
 // no aparelho, fora do cache de arquivos).
@@ -993,7 +997,7 @@ if(btnAtualizar)btnAtualizar.onclick=async()=>{
  }catch(e){}
  const url=new URL(location.href);url.searchParams.set('atualizar',Date.now());
  location.replace(url.toString());};
-$('btnOtimizar').onclick=()=>{
+function acionarOtimizar(){
   const pendentes=estado.paradas.filter(p=>p.status==='pendente');
   if(!pendentes.some(temPonto)&&!temPonto(estado.partida)){
     toast('Nenhuma parada com ponto para otimizar — localize os endereços ou defina a partida (🎯 Meu GPS).');return;}
@@ -1007,7 +1011,8 @@ $('btnOtimizar').onclick=()=>{
       if(window.MapaRota)requestAnimationFrame(()=>MapaRota.enquadrar());
     }finally{botao.innerHTML=textoBotao;render();}
   },30);
-};
+}
+$('btnOtimizar').onclick=acionarOtimizar;
 $('btnGeocodificar').onclick=()=>localizarSemPonto();
 $('btnMapsTudo').onclick=()=>{
   const pend=estado.paradas.filter(p=>p.status==='pendente');
@@ -1185,11 +1190,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-versao-visivel')return;
-   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-versao-visivel');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-botao-vivo')return;
+   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-botao-vivo');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261230-levrota-versao-visivel',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261230-levrota-botao-vivo',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
