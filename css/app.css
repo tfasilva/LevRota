@@ -83,11 +83,22 @@ body.escuro .acao-nao-entregue.ativa{background:var(--erro);color:#fff}
 .selo.coleta{background:#f3e5f5;color:#6a1b9a}body.escuro .selo.coleta{background:#33203d;color:#e1bee7}
 .parada-obs,.parada-aviso{margin:8px 0 0;color:var(--muted);font-size:.88rem;line-height:1.45}
 .btn.feito{background:var(--ok);color:#fff;border-color:transparent}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;background:#14201b;color:#fff;padding:10px 12px 10px 18px;border-radius:99px;z-index:300;max-width:94vw;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:10px;border-left:6px solid var(--marca);animation:toast-sobe .28s ease}
+/* Notificacao profissional (30/12 11:11): cartao contido, canto
+   arredondado normal (99px em texto alto virava oval gigante sobre
+   o mapa), largura limitada e numeros em grade alinhada. */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#14201b;color:#fff;padding:12px 14px;border-radius:18px;z-index:300;width:max-content;max-width:min(92vw,430px);box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:12px;border:1px solid rgba(255,255,255,.14);border-left:5px solid var(--marca);animation:toast-sobe .28s ease}
+body.escuro .toast{background:#1d2a24;border-color:rgba(255,255,255,.18)}
+.toast-corpo{display:grid;gap:8px;min-width:0}
+.toast-grade{width:min(92vw,430px)}
+.toast-detalhes{display:grid;gap:4px;background:rgba(255,255,255,.07);border-radius:12px;padding:9px 11px}
+.toast-linha{display:flex;justify-content:space-between;align-items:baseline;gap:18px;font-size:.92rem}
+.toast-linha span{color:#b9cdc2}
+.toast-linha strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.toast-rodape{color:#9db3a8;font-size:.78rem}
 @keyframes toast-sobe{from{transform:translate(-50%,16px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 .toast.entregue{background:#0e3a22;border-left-color:#2ecc71}
 .toast.falhou{background:#451414;border-left-color:#ff5252}
-.toast-texto{background:none;border:none;color:inherit;font:inherit;font-weight:700;text-align:left;padding:4px 0;cursor:pointer}
+.toast-texto{background:none;border:none;color:inherit;font:inherit;font-weight:700;text-align:left;padding:2px 0;cursor:pointer;line-height:1.4;overflow-wrap:anywhere}
 span.toast-texto{cursor:default}
 .toast-acao{flex:none;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:99px;padding:8px 14px;font:inherit;font-weight:800;cursor:pointer;min-height:40px}
 .toast-acao:active{transform:scale(.97)}

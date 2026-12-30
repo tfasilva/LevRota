@@ -608,10 +608,10 @@ teste('cards de cima coloridos por assunto (print 29/12 08:39)',()=>{
 });
 console.log(`menu-lateral: ${passando}/${total} passando`);
 teste('versao visivel, verificar atualizacao e aviso de otimizacao nova (prints 30/12 10:51)',()=>{
- for(const trecho of ['avisoOtimizacaoNova','btnOtimizarAgora','btnVerificarAtualizacao','versaoAppMenu','versaoAppRodape','Versão 30/12 · otimizador 3'])
+ for(const trecho of ['avisoOtimizacaoNova','btnOtimizarAgora','btnVerificarAtualizacao','versaoAppMenu','versaoAppRodape','Versão 30/12 · otimizador 4'])
   assert(html.includes(trecho),trecho);
  for(const trecho of ['rotuloVersao','getRegistrations','caches.delete','atualizar',
-   'estado.otimizadorVersao!==RotaCore.VERSAO_OTIMIZADOR','Conferi e a ordem atual'])
+   'estado.otimizadorVersao!==RotaCore.VERSAO_OTIMIZADOR','Conferi e não achei ordem melhor'])
   assert(app.includes(trecho),trecho);
  assert(!app.includes('localStorage.clear'),'atualizar nao apaga rota/login');
  assert(css.includes('.aviso-otimizacao-nova{'));
@@ -631,7 +631,7 @@ teste('botao otimizar nunca morto: apagado visual, clique sempre confere (30/12 
  assert(app.includes('function acionarOtimizar(){'),'handler nomeado');
  assert(app.includes("$('btnOtimizar').onclick=acionarOtimizar;"),'clique ligado');
  assert(app.includes('btnAgora.onclick=()=>acionarOtimizar()'),'Otimizar agora direto, sem click em disabled');
- for(const n of ['km ','voltas à mesma rua','retornos','cruzamentos','rotuloVersao()'])
+ for(const n of ['Km','Voltas à mesma rua','retornos','cruzamentos','rotuloVersao()'])
   assert(app.includes(n),n);
  // Carregar/salvar nao carimba versao nova sem conferir: normalizar
  // invalida esgotada/selo e preserva a versao antiga gravada.
@@ -642,5 +642,5 @@ teste('botao otimizar nunca morto: apagado visual, clique sempre confere (30/12 
  assert(norm.includes('m.otimizacaoEsgotadaAssinatura=null'),'invalida esgotada antiga');
  // Aviso na inicial enquanto nao conferida pela versao vigente.
  assert(app.includes("pendentesNova.length>=2&&estado.otimizadorVersao!==RotaCore.VERSAO_OTIMIZADOR"),'aviso por versao');
- assert(html.includes('Versão 30/12 · otimizador 3'),'versao visivel 3');
+ assert(html.includes('Versão 30/12 · otimizador 4'),'versao visivel 4');
 });

@@ -5,7 +5,7 @@ const rad=d=>d*Math.PI/180;
 // conta como otimizada pela nova (prints 30/12 10:39: ordem identica
 // depois da atualizacao, porque o "ja otimizada" salvo nao tinha
 // versao e o botao seguia bloqueado). Subir a cada mudanca de custo.
-const VERSAO_OTIMIZADOR=3;
+const VERSAO_OTIMIZADOR=4;
 // Ponto de verdade: número finito. lat/lng null NÃO é ponto — isFinite(null)
 // é true (null vira 0) e a partida sem localização virava a coordenada 0,0,
 // gerando milhares de km (print de 28/12: 8.272,5 km que faltam).
@@ -201,15 +201,21 @@ function analisarOrdem(start,stops,opts){
    if(((o1>0)!==(o2>0))&&((o3>0)!==(o4>0))&&o1&&o2&&o3&&o4)cruzamentos++;}
  return{km:routeKm(pts,road).total,revisitasRua:revisitas,retornos,cruzamentos,paradas:geo.length};
 }
-// Aceitar a ordem nova da reotimizacao: ganho de km, ou km sem piora
-// material (ate 50 m) com menos voltas/retornos/cruzamentos. Sem
-// ganho medido, mantem a ordem atual (nao troca so por trocar) e o
-// botao bloqueia como ja otimizada neste cenario/versao.
+// Aceitar a ordem nova da reotimizacao pelo custo composto (30/12
+// 11:10: "ja e a melhor" com 11 retornos e 5 cruzamentos). Retorno,
+// volta a rua e cruzamento custam tempo de manobra/procura: valem
+// km equivalentes no aceite, entao trocar ate 350 m de km por varios
+// retornos/cruzamentos a menos vale. Piora de km acima disso, ou
+// ganho composto nenhum, mantem a ordem atual.
 function decidirAceitarOtimizacao(antes,depois){
  const voltas=a=>(a.revisitasRua||0)+(a.retornos||0)+(a.cruzamentos||0);
  const ganhoKm=antes.km-depois.km,ganhoVoltas=voltas(antes)-voltas(depois);
- const aceitar=ganhoKm>0.01||(ganhoKm>=-0.05&&ganhoVoltas>0);
- return{aceitar,melhorou:aceitar&&(ganhoKm>0.01||ganhoVoltas>0),ganhoKm,ganhoVoltas};
+ const ganhoComposto=ganhoKm
+   +0.15*((antes.revisitasRua||0)-(depois.revisitasRua||0))
+   +0.35*((antes.retornos||0)-(depois.retornos||0))
+   +0.22*((antes.cruzamentos||0)-(depois.cruzamentos||0));
+ const aceitar=ganhoComposto>0.02&&ganhoKm>=-0.35;
+ return{aceitar,melhorou:aceitar,ganhoKm,ganhoVoltas,ganhoComposto};
 }
 function optimize(start,stops,opts){
  opts=opts||{};const road=opts.roadFactor||1.3;
@@ -235,7 +241,10 @@ function optimize(start,stops,opts){
  // RNG com semente fixa: mesmo resultado a cada toque, sem depender de sorte.
  let seed=123456789;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
  const exactLimit=opts.exactLimit??12;
- const deadline=Date.now()+(opts.timeBudgetMs??(N<30?250:(N<=160?1500:2500))); // medido na rota real: mesma qualidade, ~40% mais rapido
+ const inicioBusca=Date.now();
+ const orcamentoMs=opts.timeBudgetMs??(N<30?400:(N<=160?4500:6000));
+ const deadline=inicioBusca+orcamentoMs; // busca forte (30/12 11:10): 1,5 s nao escapava do otimo local de 77 paradas
+ let limiteBusca=deadline; // teto da fase atual (construcoes x perturbacoes)
  // Inteligência de rua: voltar a um trecho de rua já entregue e inverter o
  // sentido dos números custam tempo (manobra, procura, vai-e-volta) mesmo
  // quando o km em linha reta parece curto. Entram no custo como km
@@ -251,13 +260,17 @@ function optimize(start,stops,opts){
  const temJanela=janelas.some(Boolean);
  const inicioMin=opts.inicioEm?(()=>{const d=new Date(opts.inicioEm);return d.getHours()*60+d.getMinutes();})():null;
  const velocidadeKmh=opts.velocidadeKmh||28,paradaMin=opts.paradaMin??2;
- // Penalidade e desempate, nao manda no km: voltar a rua ja custa o
- // deslocamento de volta no D; penalidade grande fazia a busca aceitar
- // desvio maior que o retorno que ela evitava (km exibido piorava ao
- // reotimizar). Valores pequenos so desempatam ordens de km parecido.
- const pesoRevisita=opts.streetRevisitKm??0.10;
- const pesoInversao=opts.streetReversalKm??0.04;
- const pesoRetorno=opts.streetReturnKm??0.12;
+ // Custo composto (30/12 11:10): retorno/cruzamento/volta a rua
+ // custam tempo alem do km (manobra, procura, contorno). Pesos em
+ // km equivalentes pelo tempo: retorno ~40 s, cruzamento ~25 s,
+ // volta longa a rua ~30 s a 28 km/h. Fracos demais (0,10/0,12 e
+ // cruzamento fora do custo) deixavam 11 retornos e 5 cruzamentos
+ // como "melhor rota". O teto de piora de km no aceite (350 m)
+ // impede a busca de trocar km demais por isso.
+ const pesoRevisita=opts.streetRevisitKm??0.12; // forte demais distorce o km (cenario denso: +1 km)
+ const pesoInversao=opts.streetReversalKm??0.06;
+ const pesoRetorno=opts.streetReturnKm??0.70; // x(-cos-0,45): retorno cheio ~0,50
+ const pesoCruzamento=opts.crossingKm??0.22;
 
  // Custo de uma sequência de índices: entrada -> paradas -> saída (se houver).
  function costKm(seq,entryD,exitD){
@@ -311,6 +324,185 @@ function optimize(start,stops,opts){
    return pen;
  }
  function cost(seq,entryD,exitD){return costKm(seq,entryD,exitD)+penalidades(seq,entryD);}
+
+ // Partes do custo composto separadas para a busca por delta:
+ // avaliar cada movimento pelo custo inteiro (com cruzamento
+ // O(n^2)) era o que limitava a busca a poucas construcoes e quase
+ // nenhuma perturbacao em 77 paradas.
+ function revisitaPen(seq,entryD){
+   let pen=0,acumulado=0;geracaoTrecho++;let anterior=-1;
+   for(let pos=0;pos<seq.length;pos++){
+     const c=cluster[seq[pos]];
+     acumulado+=pos===0?(entryD?entryD[seq[0]]:0):D[seq[pos-1]][seq[pos]];
+     if(c!==anterior){
+       if(anterior>=0)saidaTrecho[anterior]=acumulado;
+       if(vistoTrecho[c]===geracaoTrecho&&acumulado-saidaTrecho[c]>0.45)pen+=pesoRevisita;
+       vistoTrecho[c]=geracaoTrecho;anterior=c;}
+   }
+   return pen;
+ }
+ function triplePen(a,b,c){
+   let pen=0;
+   if(EU[a][b]>0.04&&EU[b][c]>0.04){
+     const cos=UX[a][b]*UX[b][c]+UY[a][b]*UY[b][c];
+     if(cos<-0.45)pen+=pesoRetorno*(-cos-0.45);}
+   if(cluster[a]===cluster[b]&&cluster[b]===cluster[c]){
+     const na=infos[a].numero,nb=infos[b].numero,nc=infos[c].numero;
+     if(na!=null&&nb!=null&&nc!=null&&(nb-na)*(nc-nb)<0
+        &&Math.abs(nb-na)>=5&&Math.abs(nc-nb)>=5)pen+=pesoInversao;}
+   return pen;
+ }
+ function cruzamSeg(a,b,c,d){
+   const orient=(ax,ay,bx,by,cx,cy)=>(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+   const o1=orient(GX[a],GY[a],GX[b],GY[b],GX[c],GY[c]);
+   const o2=orient(GX[a],GY[a],GX[b],GY[b],GX[d],GY[d]);
+   const o3=orient(GX[c],GY[c],GX[d],GY[d],GX[a],GY[a]);
+   const o4=orient(GX[c],GY[c],GX[d],GY[d],GX[b],GY[b]);
+   return ((o1>0)!==(o2>0))&&((o3>0)!==(o4>0))&&o1&&o2&&o3&&o4;
+ }
+ function cruzamentosSeq(seq){
+   let total=0;
+   for(let i=0;i+1<seq.length;i++)for(let j=i+2;j+1<seq.length;j++)
+     if(cruzamSeg(seq[i],seq[i+1],seq[j],seq[j+1]))total++;
+   return total;
+ }
+ // Objetivo da busca forte: km + volta a rua + retorno + inversao
+ // + cruzamento (janela de horario fica no caminho antigo, que
+ // julga pelo custo completo com janela).
+ function objetivo(seq,entryD,exitD){
+   let pen=revisitaPen(seq,entryD)+pesoCruzamento*cruzamentosSeq(seq);
+   for(let pos=1;pos+1<seq.length;pos++)pen+=triplePen(seq[pos-1],seq[pos],seq[pos+1]);
+   return costKm(seq,entryD,exitD)+pen;
+ }
+ // Metricas da ordem no mesmo criterio do aceite no app: a busca
+ // nao devolve ordem que o decidirAceitarOtimizacao recusaria.
+ function metricasSeq(seq,entryD,exitD){
+   let revisitas=0,acumulado=0;geracaoTrecho++;let anterior=-1;
+   seq.forEach((v,pos)=>{const c=cluster[v];
+     acumulado+=pos===0?entryD[v]:D[seq[pos-1]][v];
+     if(c!==anterior){if(anterior>=0)saidaTrecho[anterior]=acumulado;
+       if(vistoTrecho[c]===geracaoTrecho&&acumulado-saidaTrecho[c]>0.45)revisitas++;
+       vistoTrecho[c]=geracaoTrecho;anterior=c;}});
+   let retornos=0;
+   for(let pos=2;pos<seq.length;pos++){const a=seq[pos-2],b=seq[pos-1],c=seq[pos];
+     if(EU[a][b]>0.04&&EU[b][c]>0.04
+        &&UX[a][b]*UX[b][c]+UY[a][b]*UY[b][c]<-0.45)retornos++;}
+   return{km:costKm(seq,entryD,exitD),revisitasRua:revisitas,retornos,
+     cruzamentos:cruzamentosSeq(seq)};
+ }
+ function costTotal(seq,entryD,exitD){
+   return temJanela?cost(seq,entryD,exitD)+pesoCruzamento*cruzamentosSeq(seq)
+     :objetivo(seq,entryD,exitD);
+ }
+ // Delta de um movimento sem recalcular tudo: km pelas arestas que
+ // mudam, retorno/inversao pelos centros que mudam, volta a rua
+ // recomputada (O(n) barato) e cruzamento so pelos trechos que
+ // entram/saem contra o resto da rota.
+ function deltaObjetivo(seq,nova,entryD,exitD,revisitaAtual){
+   const n=seq.length;let delta=0;
+   const aresta=(arr,i)=>i<0?entryD[arr[0]]
+     :(i>=n-1?(exitD?exitD[arr[n-1]]:0):D[arr[i]][arr[i+1]]);
+   // Arestas que mudam de verdade (par nao ordenado): no 2-opt o
+   // miolo invertido tem os mesmos trechos, so as pontas mudam.
+   const removidas=[],adicionadas=[];
+   for(let i=-1;i<n;i++){
+     const a1=i<0?-1:seq[i],b1=i>=n-1?-2:seq[i+1];
+     const a2=i<0?-1:nova[i],b2=i>=n-1?-2:nova[i+1];
+     if((a1===a2&&b1===b2)||(a1===b2&&b1===a2))continue;
+     delta+=aresta(nova,i)-aresta(seq,i);
+     if(a1>=0&&b1>=0)removidas.push([a1,b1,i]);
+     if(a2>=0&&b2>=0)adicionadas.push([a2,b2,i]);}
+   for(let pos=1;pos+1<n;pos++){
+     if(seq[pos-1]===nova[pos-1]&&seq[pos]===nova[pos]&&seq[pos+1]===nova[pos+1])continue;
+     delta+=triplePen(nova[pos-1],nova[pos],nova[pos+1])
+           -triplePen(seq[pos-1],seq[pos],seq[pos+1]);}
+   delta+=revisitaPen(nova,entryD)
+     -(revisitaAtual!=null?revisitaAtual:revisitaPen(seq,entryD));
+   // Trecho que sai e volta igual (relocar vizinho) nao conta.
+   const chave=(a,b)=>a<b?a*N+b:b*N+a;
+   const chavesRem=new Set(removidas.map(([a,b])=>chave(a,b)));
+   const chavesAdd=new Set(adicionadas.map(([a,b])=>chave(a,b)));
+   let cruzDelta=0;
+   for(const[a,b,i]of adicionadas){if(chavesRem.has(chave(a,b)))continue;
+     for(let j=0;j+1<n;j++){if(Math.abs(j-i)<2)continue;
+       if(cruzamSeg(a,b,nova[j],nova[j+1]))cruzDelta++;}}
+   for(const[a,b,i]of removidas){if(chavesAdd.has(chave(a,b)))continue;
+     for(let j=0;j+1<n;j++){if(Math.abs(j-i)<2)continue;
+       if(cruzamSeg(a,b,seq[j],seq[j+1]))cruzDelta--;}}
+   return delta+pesoCruzamento*cruzDelta;
+ }
+ // Vizinhos mais perto de cada parada: a busca so tenta relocar/
+ // trocar para perto de quem esta perto (vizinhanca granular), o
+ // que multiplica os movimentos avaliados no mesmo tempo.
+ const vizinhos=geo.map((_,i)=>geo.map((_,j)=>j).filter(j=>j!==i)
+   .sort((a,b)=>D[i][a]-D[i][b]).slice(0,Math.min(15,N-1)));
+ function buscaDelta(seqIn,entryD,exitD,leve,completoFeito){
+   let seq=seqIn.slice();const n=seq.length;if(n<2)return seq;
+   let atual=objetivo(seq,entryD,exitD);
+   let revisitaAtual=revisitaPen(seq,entryD);
+   const posDe=new Int32Array(N);
+   const remapear=()=>seq.forEach((v,i)=>posDe[v]=i);remapear();
+   let avaliados=0;
+   const tentar=nova=>{
+     if((++avaliados&511)===0&&Date.now()>limiteBusca+250)return false;
+     const d=deltaObjetivo(seq,nova,entryD,exitD,revisitaAtual);
+     if(d<-1e-9){seq=nova;atual+=d;revisitaAtual=revisitaPen(seq,entryD);remapear();return true;}
+     return false;};
+   let melhorou=true,guard=0,doisOptCompleto=false;
+   while(melhorou&&guard++<(leve?14:60)){melhorou=false;atual=objetivo(seq,entryD,exitD);revisitaAtual=revisitaPen(seq,entryD);
+     if(Date.now()>limiteBusca+250)break;
+     // 2-opt granular (pontas perto de quem esta perto) desfaz
+     // cruzamento/contorno; o completo so entra no refinamento
+     // final quando o granular nao acha mais nada.
+     for(let i=0;i<n-1;i++){
+       const js=new Set();
+       if(doisOptCompleto){for(let j=i+1;j<n;j++)js.add(j);}
+       else{
+         for(let j=i+1;j<Math.min(n,i+4);j++)js.add(j);
+         if(i>0)for(const u of vizinhos[seq[i-1]])js.add(posDe[u]);
+         for(const u of vizinhos[seq[i]])if(posDe[u]>0)js.add(posDe[u]-1);
+       }
+       for(const j of js){
+         if(j<=i||j>=n)continue;
+         const nova=seq.slice(0,i).concat(seq.slice(i,j+1).reverse(),seq.slice(j+1));
+         if(tentar(nova))melhorou=true;}}
+     // Relocar 1 parada para perto dos vizinhos dela (e as pontas):
+     // traz a parada pulada para a passagem sem contorno depois.
+     for(let i=0;i<n;i++){
+       const v=seq[i],alvos=new Set([0,n-1]);
+       for(const u of vizinhos[v]){const p=posDe[u];
+         alvos.add(p>i?p-1:p);alvos.add(p>i?p:p+1);}
+       for(const pos of alvos){
+         if(pos===i||pos<0||pos>=n)continue;
+         const nova=seq.slice();nova.splice(i,1);nova.splice(pos,0,v);
+         if(tentar(nova)){melhorou=true;break;}}}
+     if(leve)continue;
+     // Trocar pares vizinhos e mover trechos de 2-3 (mesma rua/quadra).
+     for(let i=0;i<n;i++)for(const u of vizinhos[seq[i]]){
+       const j=posDe[u];if(j<=i)continue;
+       const nova=seq.slice();const t=nova[i];nova[i]=nova[j];nova[j]=t;
+       if(tentar(nova))melhorou=true;}
+     for(const tam of [2,3])for(let i=0;i+tam<=n;i++){
+       const alvos=new Set([0,n-tam]);
+       for(const u of vizinhos[seq[i]])alvos.add(Math.min(n-tam,posDe[u]));
+       for(const u of vizinhos[seq[i+tam-1]])alvos.add(Math.min(n-tam,posDe[u]));
+       for(const pos of alvos){
+         if(pos===i||pos<0)continue;
+         const nova=seq.slice();const trecho=nova.splice(i,tam);
+         nova.splice(pos,0,...trecho);
+         if(tentar(nova)){melhorou=true;break;}}}
+   }
+   if(!leve&&!completoFeito&&Date.now()<limiteBusca){
+     doisOptCompleto=true;melhorou=true;
+     // Uma rodada completa de 2-opt + relocar sobre o otimo granular.
+     for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){
+       const nova=seq.slice(0,i).concat(seq.slice(i,j+1).reverse(),seq.slice(j+1));
+       if(tentar(nova))melhorou=true;}
+     if(melhorou)return buscaDelta(seq,entryD,exitD,false,true);
+   }
+   // Rede de seguranca: nunca devolver pior que a entrada.
+   return objetivo(seq,entryD,exitD)<=objetivo(seqIn,entryD,exitD)+1e-9?seq:seqIn.slice();
+ }
  // Exato (Held-Karp) para grupo pequeno: melhor ordem garantida.
  function exactSolve(idxs,entryD,exitD){
    const n=idxs.length,size=1<<n;
@@ -367,7 +559,7 @@ function optimize(start,stops,opts){
      if(c+1e-9<atual){atual=c;return true;}return false;};
    let improved=true,guard=0;
    while(improved&&guard++<25){improved=false;
-     if(Date.now()>deadline+1200)break; // teto duro: nunca travar o celular
+     if(Date.now()>limiteBusca+250)break; // teto duro: nunca travar o celular
      // 2-opt (desfaz cruzamento da propria rota)
      for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){
        let l=i,r=j;while(l<r){const t=seq[l];seq[l]=seq[r];seq[r]=t;l++;r--;}
@@ -477,67 +669,108 @@ function optimize(start,stops,opts){
    const entryD=geo.map((_,i)=>distPt(entryPt,i));
    const exitD=exitPt?geo.map((_,i)=>distPt(exitPt,i)):null;
    const porRua=streetSolve(idxs,entryPt);
+   // Janela de horario julga pelo custo completo antigo; sem janela,
+   // a busca por delta avalia muito mais movimentos no mesmo tempo.
+   const refinar=(seq,leve)=>temJanela?localSearch(seq,entryD,exitD,leve)
+     :buscaDelta(seq,entryD,exitD,leve);
    if(idxs.length<=exactLimit){
-     // Grupo pequeno: exato de km disputando com a ordem por rua pelo custo
-     // completo (sem rua identificada, o exato continua sendo o melhor).
      const exato=exactSolve(idxs,entryD,exitD);
-     const base=cost(porRua,entryD,exitD)+1e-9<cost(exato,entryD,exitD)?porRua:exato;
-     // O exato e de km; janela de horario/rua entram no custo completo,
-     // entao a busca local confere a ordem pelo custo inteiro.
-     const refinado=localSearch(base,entryD,exitD);
-     return temJanela||costKm(refinado,entryD,exitD)<=costKm(idxs,entryD,exitD)+0.05?refinado:idxs.slice();
+     const base=costTotal(porRua,entryD,exitD)+1e-9<costTotal(exato,entryD,exitD)?porRua:exato;
+     const refinado=refinar(base);
+     return temJanela||costKm(refinado,entryD,exitD)<=costKm(idxs,entryD,exitD)+0.35
+       ?refinado:idxs.slice();
    }
    const serpentes=[];
-   for(const eixo of [0,1])for(const largura of [0.14,0.28])for(const sentido of [1,-1])
-     serpentes.push(snakeSolve(idxs,eixo,largura,sentido));
-   const candidates=[nnSolve(idxs,entryD),porRua,
+   for(const eixo of [0,1])for(const largura of [0.10,0.14,0.20,0.28,0.40])
+     for(const sentido of [1,-1])serpentes.push(snakeSolve(idxs,eixo,largura,sentido));
+   const candidates=[idxs.slice(),nnSolve(idxs,entryD),porRua,
      sweepSolve(idxs,entryPt,1),sweepSolve(idxs,entryPt,-1),...serpentes];
-   if(idxs.length<=160)candidates.push(cheapestInsertion(idxs,entryD,exitD),cheapestInsertion(idxs,entryD,exitD,true));
-   // NN começando pela parada mais longe da entrada (outra forma de varrer a área)
+   if(idxs.length<=160)candidates.push(cheapestInsertion(idxs,entryD,exitD),
+     cheapestInsertion(idxs,entryD,exitD,true));
+   // Comecar pelas pontas: NN da parada mais longe e dos extremos da
+   // area (rota aberta: a primeira parada nao e fixa, e comecar pela
+   // ponta certa muda a rota inteira quando a partida e afastada).
    let far=idxs[0];for(const i of idxs)if(entryD[i]>entryD[far])far=i;
    candidates.push(nnSolve(idxs,entryD,far));
-   let best=idxs.slice(),bestCost=cost(idxs,entryD,exitD); // nunca pior que a ordem atual
+   const extremos=[...idxs].sort((a,b)=>GX[a]-GX[b]);
+   const extremosY=[...idxs].sort((a,b)=>GY[a]-GY[b]);
+   for(const ponta of [extremos[0],extremos[extremos.length-1],
+       extremosY[0],extremosY[extremosY.length-1]])
+     candidates.push(nnSolve(idxs,entryD,ponta));
+   let best=idxs.slice(),bestCost=costTotal(idxs,entryD,exitD);
    const kmAtual=costKm(idxs,entryD,exitD);
-   const aceitavel=seq=>temJanela||costKm(seq,entryD,exitD)<=kmAtual+0.05; // janela de horario manda no km
-   // Refina as construções mais promissoras (a por rua sempre entra).
+   // Teto de piora de km: retorno/cruzamento a menos vale ate 350 m;
+   // alem disso e km material e a ordem atual fica.
+   const aceitavel=seq=>temJanela||costKm(seq,entryD,exitD)<=kmAtual+0.35;
+   // Refina as construcoes mais promissoras pelo custo composto (a
+   // ordem atual e a por rua sempre entram), sem comer o orcamento
+   // das perturbacoes: construcao ate ~45% do tempo.
+   const limiteConstrucao=inicioBusca+orcamentoMs*0.30;
    const promissoras=candidates
-     .map(cand=>({cand,c:cost(cand,entryD,exitD)}))
-     .sort((a,b)=>a.c-b.c).slice(0,1).map(x=>x.cand);
-   if(!promissoras.includes(porRua))promissoras.push(porRua);
-   const melhorSerpente=serpentes.map(cand=>({cand,c:cost(cand,entryD,exitD)}))
-     .sort((a,b)=>a.c-b.c)[0].cand;
-   if(!promissoras.includes(melhorSerpente))promissoras.push(melhorSerpente);
+     .map(cand=>({cand,c:costTotal(cand,entryD,exitD)}))
+     .sort((a,b)=>a.c-b.c).slice(0,6).map(x=>x.cand);
+   for(const extra of [idxs,porRua])
+     if(!promissoras.some(c=>c===extra))promissoras.push(extra);
+   limiteBusca=Math.min(deadline,limiteConstrucao);
    for(const cand of promissoras){
-     const seq=localSearch(cand,entryD,exitD),c=cost(seq,entryD,exitD);
+     if(Date.now()>limiteConstrucao&&best!==idxs)break;
+     const seq=refinar(cand,true),c=costTotal(seq,entryD,exitD);
      if(c<bestCost&&aceitavel(seq)){bestCost=c;best=seq;}
    }
-   // Perturba e reotimiza (double-bridge) enquanto houver tempo: escapa de ótimo local.
-   let iter=0,semMelhora=0;const limiteSemMelhora=idxs.length<=120?80:30;
-   while(Date.now()<deadline&&iter++<400&&semMelhora<limiteSemMelhora){semMelhora++;
-     const seq=best.slice();const n=seq.length;if(n<8)break;
-     let kicked;
-     const tipo=iter%3;
+   limiteBusca=deadline;
+   const refinadoBest=refinar(best,true);
+   if(costTotal(refinadoBest,entryD,exitD)<bestCost&&aceitavel(refinadoBest)){
+     best=refinadoBest;bestCost=costTotal(best,entryD,exitD);}
+   // Perturba e reotimiza ate o orcamento acabar. Aceita piora
+   // pequena as vezes (temperatura caindo) para sair do otimo local
+   // em vez de chutar sempre da mesma ordem; a melhor fica guardada.
+   let corrente=best.slice(),correnteCost=bestCost;
+   let iter=0,semMelhora=0;
+   while(Date.now()<deadline&&iter++<2000){
+     const n=corrente.length;if(n<8)break;
+     if(semMelhora>70){corrente=best.slice();correnteCost=bestCost;semMelhora=0;}
+     let kicked;const tipo=iter%4;
      if(tipo===0){
        const cuts=[0,0,0].map(()=>1+Math.floor(rnd()*(n-2))).sort((a,b)=>a-b);
        if(cuts[0]===cuts[1]||cuts[1]===cuts[2])continue;
-       kicked=seq.slice(0,cuts[0]).concat(seq.slice(cuts[2]),seq.slice(cuts[1],cuts[2]),seq.slice(cuts[0],cuts[1]));
+       kicked=corrente.slice(0,cuts[0]).concat(corrente.slice(cuts[2]),
+         corrente.slice(cuts[1],cuts[2]),corrente.slice(cuts[0],cuts[1]));
      }else if(tipo===1){
-       // Mover um trecho inteiro (quadra/rua) para outro ponto: desfaz
-       // faixa entregue fora da passagem, que relocar 1 a 1 nao desfaz.
-       const tam=2+Math.floor(rnd()*Math.min(8,n-2));
+       const tam=2+Math.floor(rnd()*Math.min(10,n-2));
        const de=Math.floor(rnd()*(n-tam+1));
-       kicked=seq.slice();const trecho=kicked.splice(de,tam);
+       kicked=corrente.slice();const trecho=kicked.splice(de,tam);
        kicked.splice(Math.floor(rnd()*(kicked.length+1)),0,...trecho);
-     }else{
+     }else if(tipo===2){
        const a=Math.floor(rnd()*(n-2)),b=a+2+Math.floor(rnd()*(n-a-2));
-       kicked=seq.slice();let l=a,r=b;
+       kicked=corrente.slice();let l=a,r=b;
        while(l<r){const t=kicked[l];kicked[l]=kicked[r];kicked[r]=t;l++;r--;}
+     }else{
+       // Embaralhar um trecho curto: quebra o setor que a busca
+       // local sozinha nao desfaz.
+       const tam=5+Math.floor(rnd()*8),de=Math.floor(rnd()*(n-tam+1));
+       kicked=corrente.slice();const trecho=kicked.splice(de,tam);
+       for(let i=trecho.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));
+         const t=trecho[i];trecho[i]=trecho[j];trecho[j]=t;}
+       kicked.splice(de,0,...trecho);
      }
-     const refined=localSearch(kicked,entryD,exitD,true),c=cost(refined,entryD,exitD);
-     if(c+1e-9<bestCost&&aceitavel(refined)){bestCost=c;best=refined;semMelhora=0;}
+     const refined=refinar(kicked,true),c=costTotal(refined,entryD,exitD);
+     semMelhora++;
+     if(c+1e-9<bestCost&&aceitavel(refined)){
+       bestCost=c;best=refined;corrente=refined;correnteCost=c;semMelhora=0;}
+     else if(aceitavel(refined)){
+       const fracao=Math.min(1,(Date.now()-inicioBusca)/Math.max(1,orcamentoMs));
+       const temperatura=0.10*(1-fracao)+0.01;
+       if(c<=correnteCost||rnd()<Math.exp(-(c-correnteCost)/temperatura)){
+         corrente=refined;correnteCost=c;}
+     }
    }
-   const refinado=localSearch(best,entryD,exitD);
-   return cost(refinado,entryD,exitD)<=bestCost+1e-9&&aceitavel(refinado)?refinado:best;
+   const refinado=Date.now()<deadline?refinar(best):best;
+   const escolhido=costTotal(refinado,entryD,exitD)<=bestCost+1e-9
+     &&aceitavel(refinado)?refinado:best;
+   if(temJanela)return escolhido;
+   const dec=decidirAceitarOtimizacao(metricasSeq(idxs,entryD,exitD),
+     metricasSeq(escolhido,entryD,exitD));
+   return dec.aceitar?escolhido:idxs.slice();
  }
  // Prioridade primeiro (alta=0, normal=1, baixa=2); dentro do grupo, melhor ordem.
  const groups=[0,1,2].map(p=>geo.map((s,i)=>i).filter(i=>(geo[i].priority??1)===p)).filter(g=>g.length);
@@ -548,7 +781,7 @@ function optimize(start,stops,opts){
    solved.push(seq);entry=geo[seq[seq.length-1]];
  });
  // Segunda passada ligando os grupos: saída de um grupo mira a entrada do próximo.
- if(groups.length>1){
+ if(groups.length>1&&Date.now()<inicioBusca+orcamentoMs*0.6){
    const totalCost=()=>{
      let c=0,pt=start;
      solved.forEach((seq,gi)=>{

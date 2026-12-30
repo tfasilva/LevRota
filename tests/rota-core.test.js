@@ -319,13 +319,13 @@ t('prints 30/12: grade de quadras com 77 paradas sem pular e voltar depois',()=>
   const inicio={lat:lat0+0.78/ky,lng:lng0+0.95/kx,x:0.95,y:0.78};
   const kmQuadras=ordem=>{let km=0;const pts=[inicio,...ordem];
     for(let i=1;i<pts.length;i++)km+=Math.abs(pts[i].x-pts[i-1].x)+Math.abs(pts[i].y-pts[i-1].y);return km;};
-  const o=R.optimize(inicio,paradas,{timeBudgetMs:3500});
+  const o=R.optimize(inicio,paradas,{}); // orcamento padrao da busca forte
   assert.strictEqual(new Set(o.map(p=>p.id)).size,77,'nenhuma parada perdida');
   assert.ok(kmQuadras(o)<7.6,'km de quadras '+kmQuadras(o).toFixed(2)+' (antes 7,87)');
   const leitura=R.analisarOrdem(inicio,o,{});
   assert.ok(leitura.retornos<=3,'retornos de sentido '+leitura.retornos);
   // Otimizar de novo nunca piora o km de quadras de forma material.
-  const o2=R.optimize(inicio,o,{timeBudgetMs:3500});
+  const o2=R.optimize(inicio,o,{});
   assert.ok(kmQuadras(o2)<=kmQuadras(o)+0.02,
     'segunda otimizacao nao piora: '+kmQuadras(o).toFixed(2)+' -> '+kmQuadras(o2).toFixed(2));
 });
@@ -371,7 +371,8 @@ t('reotimizar rota salva por otimizador antigo: versao invalida e troca aceita',
   // sem ganho nenhum nao troca (botao bloqueia depois).
   const base={km:5,revisitasRua:2,retornos:2,cruzamentos:1};
   assert.strictEqual(R.decidirAceitarOtimizacao(base,{km:5.03,revisitasRua:0,retornos:0,cruzamentos:0}).aceitar,true,'menos voltas sem piora material');
-  assert.strictEqual(R.decidirAceitarOtimizacao(base,{km:5.2,revisitasRua:0,retornos:0,cruzamentos:0}).aceitar,false,'piora material nao aceita');
+  assert.strictEqual(R.decidirAceitarOtimizacao(base,{km:5.2,revisitasRua:0,retornos:0,cruzamentos:0}).aceitar,true,'200 m por 5 voltas/retornos/cruzamentos a menos vale');
+  assert.strictEqual(R.decidirAceitarOtimizacao(base,{km:5.5,revisitasRua:0,retornos:0,cruzamentos:0}).aceitar,false,'piora material de km nao aceita');
   assert.strictEqual(R.decidirAceitarOtimizacao(base,{...base}).melhorou,false,'sem ganho nao troca');
   assert.strictEqual(R.decidirAceitarOtimizacao(base,{km:4.9,revisitasRua:2,retornos:2,cruzamentos:1}).aceitar,true,'ganho de km aceita');
   // Rota salva na ordem ruim antiga -> reotimizar muda para melhor,
@@ -387,6 +388,23 @@ t('reotimizar rota salva por otimizador antigo: versao invalida e troca aceita',
   const o2=R.optimize(inicio,ordenadas,{});
   const depois2=R.analisarOrdem(inicio,o2,{});
   assert.ok(depois2.km<=depois.km+0.05,'segunda sem piora material');
+});
+
+t('busca forte 30/12 11:10: cruzamento no custo, resposta honesta e notificacao em grade',()=>{
+  assert.ok(R.VERSAO_OTIMIZADOR>=4,'otimizador 4');
+  const fs=require('fs'),path=require('path');
+  const core=fs.readFileSync(path.join(__dirname,'..','js','rota-core.js'),'utf8');
+  const app=fs.readFileSync(path.join(__dirname,'..','js','app.js'),'utf8');
+  const css=fs.readFileSync(path.join(__dirname,'..','css','app.css'),'utf8');
+  for(const trecho of ['pesoCruzamento','buscaDelta','deltaObjetivo',
+    'ganhoComposto','limiteBusca'])
+   assert.ok(core.includes(trecho),trecho);
+  for(const trecho of ['toast-detalhes','Conferi e não achei ordem melhor',
+    'ainda restam','Conferido em','Otimizando… conferindo'])
+   assert.ok(app.includes(trecho),trecho);
+  assert.ok(css.includes('.toast-grade')&&css.includes('border-radius:18px'),
+    'notificacao cartao contido, nao oval');
+  assert.ok(!/\.toast\{[^}]*border-radius:99px/.test(css),'sem oval gigante');
 });
 
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
