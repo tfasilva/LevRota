@@ -103,13 +103,30 @@ function nomeExibicao(nome,email,reserva){return nomeValido(nome,email)||nomeVal
 // continua o aviso simples de sempre.
 function toast(msg,opcoes){
  const t=$('toast');const o=opcoes||{};
- t.className='toast'+(o.tipo?' '+o.tipo:'');
+ // Aceita texto simples ou {titulo,detalhes:[[rotulo,valor]],rodape}:
+ // numeros comparados em grade, nao espremidos numa frase (30/12 11:11).
+ const estruturado=msg&&typeof msg==='object';
+ t.className='toast'+(o.tipo?' '+o.tipo:'')+(estruturado?' toast-grade':'');
  t.innerHTML='';
+ const corpo=document.createElement('div');corpo.className='toast-corpo';
  const texto=document.createElement(o.aoTocar?'button':'span');
- texto.className='toast-texto';texto.textContent=msg;
+ texto.className='toast-texto';texto.textContent=estruturado?msg.titulo:msg;
  if(o.aoTocar){texto.type='button';texto.title='Ver a parada';
   texto.onclick=()=>{t.classList.add('oculto');o.aoTocar();};}
- t.appendChild(texto);
+ corpo.appendChild(texto);
+ if(estruturado&&msg.detalhes&&msg.detalhes.length){
+  const grade=document.createElement('div');grade.className='toast-detalhes';
+  for(const[rotulo,valor]of msg.detalhes){
+   const linha=document.createElement('div');linha.className='toast-linha';
+   const r=document.createElement('span');r.textContent=rotulo;
+   const v=document.createElement('strong');v.textContent=valor;
+   linha.append(r,v);grade.appendChild(linha);}
+  corpo.appendChild(grade);}
+ if(estruturado&&msg.rodape){
+  const rodape=document.createElement('small');rodape.className='toast-rodape';
+  rodape.textContent=msg.rodape;corpo.appendChild(rodape);}
+ t.appendChild(corpo);
+ t.onclick=e=>{if(e.target===t||e.target===corpo)t.classList.add('oculto');};
  if(o.acaoRotulo&&o.acao){
   const btn=document.createElement('button');
   btn.type='button';btn.className='toast-acao';btn.textContent=o.acaoRotulo;
@@ -117,7 +134,7 @@ function toast(msg,opcoes){
   t.appendChild(btn);}
  t.classList.remove('oculto');
  clearTimeout(t._h);
- t._h=setTimeout(()=>t.classList.add('oculto'),o.acao?6000:3400);
+ t._h=setTimeout(()=>t.classList.add('oculto'),o.acao?6000:(estruturado?9000:3400));
 }
 function fotoParada(p){return{status:p.status,doneAt:p.doneAt,entregueEm:p.entregueEm,
  duracaoMinReal:p.duracaoMinReal,recebedor:p.recebedor,motivoFalha:p.motivoFalha};}
@@ -952,7 +969,9 @@ function otimizarRota(){
   const resumoOpts={roadFactor:estado.cfg.fator,returnToStart:false,
     inicioEm:Date.now(),velocidadeKmh:estado.cfg.velocidade,paradaMin:estado.cfg.paradaMin};
   const antes=RotaCore.analisarOrdem(partidaEfetiva,pendentes,resumoOpts);
+  const inicioOtimizacao=Date.now();
   const ordenadas=RotaCore.optimize(partidaEfetiva,pendentes,resumoOpts);
+  const tempoMs=Date.now()-inicioOtimizacao;
   const depois=RotaCore.analisarOrdem(partidaEfetiva,ordenadas,resumoOpts);
   // Aceita ganho de km ou, sem piora material de km, menos
   // voltas/retornos/cruzamentos. Sem ganho medido mantem a ordem
@@ -966,19 +985,32 @@ function otimizarRota(){
   // Melhorou: botao continua liberado para tentar mais. Nao achou
   // mais nada: bloqueia neste cenario (assinatura acima).
   estado.otimizacaoEsgotadaAssinatura=melhorou?null:assinaturaOtimizacao();
-  return{antes,depois,melhorou};
+  return{antes,depois,melhorou,tempoMs};
 }
 function textoOtimizacao(stats){
   const economiaKm=stats.antes.km-stats.depois.km;
-  const numeros=`km ${fmtDist(stats.antes.km)} → ${fmtDist(stats.depois.km)} · voltas à mesma rua ${stats.antes.revisitasRua} → ${stats.depois.revisitasRua} · retornos ${stats.antes.retornos||0} → ${stats.depois.retornos||0} · cruzamentos ${stats.antes.cruzamentos||0} → ${stats.depois.cruzamentos||0}`;
-  const versao=' ('+rotuloVersao()+')';
+  const segundos=stats.tempoMs!=null
+    ?(stats.tempoMs/1000).toFixed(1).replace('.',',')+' s':null;
+  const detalhes=[
+    ['Km',fmtDist(stats.antes.km)+' → '+fmtDist(stats.depois.km)],
+    ['Voltas à mesma rua',stats.antes.revisitasRua+' → '+stats.depois.revisitasRua],
+    ['Retornos',(stats.antes.retornos||0)+' → '+(stats.depois.retornos||0)],
+    ['Cruzamentos',(stats.antes.cruzamentos||0)+' → '+(stats.depois.cruzamentos||0)]];
+  const rodape=(segundos?'Conferido em '+segundos+' · ':'')+rotuloVersao();
   if(economiaKm>0.01){
     const economiaMin=economiaKm/(estado.cfg.velocidade||28)*60;
-    return `✨ Rota otimizada: ${numeros} · economia de ${fmtDist(economiaKm)} (~${RotaCore.fmtMin(economiaMin)} a menos).`+versao;
+    return{titulo:'✨ Rota otimizada — economia de '+fmtDist(economiaKm)
+      +' (~'+RotaCore.fmtMin(economiaMin)+' a menos)',detalhes,rodape};
   }
   if(stats.melhorou)
-    return `✨ Rota reorganizada seguindo em frente: ${numeros}.`+versao;
-  return `✨ Conferi e a ordem atual já é a melhor encontrada: ${numeros}.`+versao;
+    return{titulo:'✨ Rota reorganizada seguindo em frente',detalhes,rodape};
+  // Honesto: "melhor encontrada nesta conferencia", sem vender como
+  // perfeita quando ainda restam retornos/cruzamentos.
+  const restam=(stats.depois.retornos||0)+(stats.depois.cruzamentos||0);
+  return{titulo:'✨ Conferi e não achei ordem melhor que a atual'
+    +(restam?' — ainda restam '+(stats.depois.retornos||0)+' retornos e '
+      +(stats.depois.cruzamentos||0)+' cruzamentos':''),
+    detalhes,rodape};
 }
 const btnAgora=$('btnOtimizarAgora');if(btnAgora)btnAgora.onclick=()=>acionarOtimizar();
 // Verificar atualizacao de verdade: limpa o cache do app e recarrega
@@ -1004,6 +1036,7 @@ function acionarOtimizar(){
   if(pendentes.length<2){toast('Precisa de pelo menos 2 paradas pendentes para otimizar.');return;}
   const botao=$('btnOtimizar'),textoBotao=botao.innerHTML;
   botao.disabled=true;botao.innerHTML='<span aria-hidden="true">⏳</span>';botao.title='Otimizando rota…';botao.setAttribute('aria-label','Otimizando rota');
+  toast('✨ Otimizando… conferindo a melhor ordem, leva alguns segundos.');
   // Deixa a tela mostrar o aviso antes da conta pesada (100+ paradas).
   setTimeout(()=>{
     try{const stats=otimizarRota();render();
@@ -1190,11 +1223,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-botao-vivo')return;
-   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-botao-vivo');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-busca-forte')return;
+   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-busca-forte');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261230-levrota-botao-vivo',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261230-levrota-busca-forte',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
