@@ -1,6 +1,11 @@
 (function(root,factory){const api=factory();if(typeof module!=='undefined'&&module.exports)module.exports=api;root.RotaCore=api;})(typeof self!=='undefined'?self:this,function(){
 'use strict';
 const rad=d=>d*Math.PI/180;
+// Versao do otimizador: rota salva otimizada por versao antiga nao
+// conta como otimizada pela nova (prints 30/12 10:39: ordem identica
+// depois da atualizacao, porque o "ja otimizada" salvo nao tinha
+// versao e o botao seguia bloqueado). Subir a cada mudanca de custo.
+const VERSAO_OTIMIZADOR=2;
 // Ponto de verdade: número finito. lat/lng null NÃO é ponto — isFinite(null)
 // é true (null vira 0) e a partida sem localização virava a coordenada 0,0,
 // gerando milhares de km (print de 28/12: 8.272,5 km que faltam).
@@ -184,7 +189,27 @@ function analisarOrdem(start,stops,opts){
    const ax=x[b]-x[a],ay=y[b]-y[a],bx=x[c]-x[b],by=y[c]-y[b];
    const la=Math.hypot(ax,ay),lb=Math.hypot(bx,by);
    if(la>0.04&&lb>0.04&&(ax*bx+ay*by)/(la*lb)<-0.45)retornos++;}
- return{km:routeKm(pts,road).total,revisitasRua:revisitas,retornos,paradas:geo.length};
+ // Cruzamentos da propria rota: trecho que cruza trecho anterior
+ // (nao vizinho) e vai-e-volta desenhado no mapa.
+ let cruzamentos=0;
+ const seg=(i)=>[x[i],y[i],x[i+1],y[i+1]];
+ const orient=(ax,ay,bx,by,cx,cy)=>(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+ for(let i=0;i+1<geo.length;i++)for(let j=i+2;j+1<geo.length;j++){
+   const[a,b,c,d]=seg(i),[e,f,g,h]=seg(j);
+   const o1=orient(a,b,c,d,e,f),o2=orient(a,b,c,d,g,h),
+         o3=orient(e,f,g,h,a,b),o4=orient(e,f,g,h,c,d);
+   if(((o1>0)!==(o2>0))&&((o3>0)!==(o4>0))&&o1&&o2&&o3&&o4)cruzamentos++;}
+ return{km:routeKm(pts,road).total,revisitasRua:revisitas,retornos,cruzamentos,paradas:geo.length};
+}
+// Aceitar a ordem nova da reotimizacao: ganho de km, ou km sem piora
+// material (ate 50 m) com menos voltas/retornos/cruzamentos. Sem
+// ganho medido, mantem a ordem atual (nao troca so por trocar) e o
+// botao bloqueia como ja otimizada neste cenario/versao.
+function decidirAceitarOtimizacao(antes,depois){
+ const voltas=a=>(a.revisitasRua||0)+(a.retornos||0)+(a.cruzamentos||0);
+ const ganhoKm=antes.km-depois.km,ganhoVoltas=voltas(antes)-voltas(depois);
+ const aceitar=ganhoKm>0.01||(ganhoKm>=-0.05&&ganhoVoltas>0);
+ return{aceitar,melhorou:aceitar&&(ganhoKm>0.01||ganhoVoltas>0),ganhoKm,ganhoVoltas};
 }
 function optimize(start,stops,opts){
  opts=opts||{};const road=opts.roadFactor||1.3;
@@ -900,5 +925,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,distanciaRuaKm,pontoValido,corrigirPonto,enderecoBusca,decidirPontoEndereco,complementoEndereco,enderecoSemComplemento,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,distanciaRuaKm,pontoValido,corrigirPonto,enderecoBusca,decidirPontoEndereco,complementoEndereco,enderecoSemComplemento,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,decidirAceitarOtimizacao,VERSAO_OTIMIZADOR,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });

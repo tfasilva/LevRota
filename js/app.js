@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const CHAVE='levRota.v1';
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
-function padrao(){return{data:hoje(),nomeRota:'',partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
+function padrao(){return{data:hoje(),nomeRota:'',partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizadorVersao:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
  cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,gpsPadrao:'maps',gpsPadraoEscolhido:false,avancoParada:'automatico',unidadeDistancia:'km',mapaSatelite:false,evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'sistema'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
@@ -19,6 +19,12 @@ function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))r
  m.cfg.unidadeDistancia=(e.cfg&&e.cfg.unidadeDistancia==='milhas')?'milhas':'km';
  m.cfg.mapaSatelite=!!(e.cfg&&e.cfg.mapaSatelite);
  m.nomeRota=typeof e.nomeRota==='string'?e.nomeRota:'';
+ // Otimizador novo nao herda o "ja otimizada" do antigo: rota salva
+ // por versao anterior (ou sem versao) volta a poder reotimizar sem
+ // reimportar, sem apagar rota nem entregas. Selo sai ate reotimizar.
+ if(typeof RotaCore!=='undefined'&&m.otimizadorVersao!==RotaCore.VERSAO_OTIMIZADOR){
+  m.otimizacaoEsgotadaAssinatura=null;
+  if(m.paradas.length)m.otimizadaEm=null;}
  // Tema (video, Ajustes): Sistema acompanha o aparelho; claro/escuro
  // escolhidos antes continuam valendo, sem virar sozinho.
  m.tema=['sistema','claro','escuro'].includes(e.tema)?e.tema:'sistema';
@@ -896,7 +902,8 @@ $('btnRastrear').onclick=()=>{
 function assinaturaOtimizacao(){
  const pendentes=estado.paradas.filter(p=>p.status==='pendente');
  const ponto=p=>temPonto(p)?p.lat.toFixed(5)+','+p.lng.toFixed(5):'sem-ponto';
- return [temPonto(estado.partida)?ponto(estado.partida):'sem-partida',
+ return ['otimizador-v'+(typeof RotaCore!=='undefined'?RotaCore.VERSAO_OTIMIZADOR:0),
+  temPonto(estado.partida)?ponto(estado.partida):'sem-partida',
   estado.cfg.fator,...pendentes.map(p=>p.id+'@'+ponto(p))].join('|');
 }
 function atualizarBotaoOtimizar(){
@@ -933,14 +940,15 @@ function otimizarRota(){
   const antes=RotaCore.analisarOrdem(partidaEfetiva,pendentes,resumoOpts);
   const ordenadas=RotaCore.optimize(partidaEfetiva,pendentes,resumoOpts);
   const depois=RotaCore.analisarOrdem(partidaEfetiva,ordenadas,resumoOpts);
-  // Melhorou e ganho medido (km, voltas a mesma rua ou retornos de
-  // sentido), nao so ordem diferente: ordem trocando sem ganho
-  // mantinha o botao liberado para sempre, sem nunca bloquear.
-  const melhorou=antes.km-depois.km>0.01
-    ||depois.revisitasRua<antes.revisitasRua
-    ||(depois.retornos||0)<(antes.retornos||0);
-  estado.paradas=feitas.concat(ordenadas);
+  // Aceita ganho de km ou, sem piora material de km, menos
+  // voltas/retornos/cruzamentos. Sem ganho medido mantem a ordem
+  // atual: trocar so por trocar mantinha o botao liberado para
+  // sempre, sem nunca bloquear.
+  const decisao=RotaCore.decidirAceitarOtimizacao(antes,depois);
+  const melhorou=decisao.melhorou;
+  if(decisao.aceitar)estado.paradas=feitas.concat(ordenadas);
   estado.otimizadaEm=Date.now();
+  estado.otimizadorVersao=RotaCore.VERSAO_OTIMIZADOR;
   // Melhorou: botao continua liberado para tentar mais. Nao achou
   // mais nada: bloqueia neste cenario (assinatura acima).
   estado.otimizacaoEsgotadaAssinatura=melhorou?null:assinaturaOtimizacao();
@@ -953,8 +961,8 @@ function textoOtimizacao(stats){
     const economiaMin=economiaKm/(estado.cfg.velocidade||28)*60;
     return `✨ Rota otimizada: ${fmtDist(stats.antes.km)} → ${fmtDist(stats.depois.km)} · economia de ${fmtDist(economiaKm)} (~${RotaCore.fmtMin(economiaMin)} a menos) · ${voltas}.`;
   }
-  if(stats.depois.revisitasRua<stats.antes.revisitasRua)
-    return `✨ Rota reorganizada para não voltar à mesma rua: ${voltas} · ${fmtDist(stats.depois.km)} nas pendentes.`;
+  if(stats.melhorou)
+    return `✨ Rota reorganizada seguindo em frente: ${voltas} · retornos ${stats.antes.retornos||0} → ${stats.depois.retornos||0} · cruzamentos ${stats.antes.cruzamentos||0} → ${stats.depois.cruzamentos||0} · ${fmtDist(stats.depois.km)} nas pendentes.`;
   return `✨ A ordem atual já é a melhor encontrada: ${fmtDist(stats.depois.km)} nas pendentes · ${voltas}.`;
 }
 $('btnOtimizar').onclick=()=>{
@@ -1149,11 +1157,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-seguir-em-frente')return;
-   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-seguir-em-frente');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-reotimizar-novo')return;
+   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-reotimizar-novo');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261230-levrota-seguir-em-frente',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261230-levrota-reotimizar-novo',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();

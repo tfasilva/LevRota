@@ -344,5 +344,50 @@ t('parada no caminho entra na passagem, reotimizar do meio nao volta atras',()=>
   assert.strictEqual(o2[0].id,'adiante','reotimiza partindo de onde esta');
 });
 
+t('reotimizar rota salva por otimizador antigo: versao invalida e troca aceita',()=>{
+  // Prints 30/12 10:39: ordem identica apos atualizar. Causa: estado
+  // salvo "ja otimizada" sem versao do otimizador bloqueava o botao.
+  assert.ok(Number.isInteger(R.VERSAO_OTIMIZADOR)&&R.VERSAO_OTIMIZADOR>=2,'versao gravavel');
+  const fs=require('fs'),path=require('path');
+  const app=fs.readFileSync(path.join(__dirname,'..','js','app.js'),'utf8');
+  for(const trecho of ['otimizadorVersao:null',
+    'm.otimizadorVersao!==RotaCore.VERSAO_OTIMIZADOR',
+    'm.otimizacaoEsgotadaAssinatura=null',
+    "'otimizador-v'+",
+    'estado.otimizadorVersao=RotaCore.VERSAO_OTIMIZADOR',
+    'RotaCore.decidirAceitarOtimizacao(antes,depois)',
+    'if(decisao.aceitar)estado.paradas=feitas.concat(ordenadas)'])
+   assert.ok(app.includes(trecho),trecho);
+  // Cruzamento desenhado (gravata) conta 1; ordem em volta conta 0.
+  const lat0=-20.44,lng0=-54.64,kx=111.32*Math.cos(lat0*Math.PI/180),ky=110.57;
+  const pt=(id,x,y,rua)=>({id,enderecoBase:rua+', 100',lat:lat0+y/ky,lng:lng0+x/kx,
+    priority:1,status:'pendente',packages:1});
+  const a=pt('a',0,0,'Rua Alfa'),b=pt('b',0.2,0.2,'Rua Beta'),
+        c=pt('c',0.2,0,'Rua Gama'),d=pt('d',0,0.2,'Rua Delta');
+  const inicio={lat:lat0,lng:lng0-0.05/kx};
+  assert.strictEqual(R.analisarOrdem(inicio,[a,b,c,d],{}).cruzamentos,1,'gravata cruza');
+  assert.strictEqual(R.analisarOrdem(inicio,[a,c,b,d],{}).cruzamentos,0,'volta sem cruzar');
+  // Decisao: km igual com menos voltas aceita; piora material nao;
+  // sem ganho nenhum nao troca (botao bloqueia depois).
+  const base={km:5,revisitasRua:2,retornos:2,cruzamentos:1};
+  assert.strictEqual(R.decidirAceitarOtimizacao(base,{km:5.03,revisitasRua:0,retornos:0,cruzamentos:0}).aceitar,true,'menos voltas sem piora material');
+  assert.strictEqual(R.decidirAceitarOtimizacao(base,{km:5.2,revisitasRua:0,retornos:0,cruzamentos:0}).aceitar,false,'piora material nao aceita');
+  assert.strictEqual(R.decidirAceitarOtimizacao(base,{...base}).melhorou,false,'sem ganho nao troca');
+  assert.strictEqual(R.decidirAceitarOtimizacao(base,{km:4.9,revisitasRua:2,retornos:2,cruzamentos:1}).aceitar,true,'ganho de km aceita');
+  // Rota salva na ordem ruim antiga -> reotimizar muda para melhor,
+  // status preservado; segunda vez sem ganho material.
+  const feita=pt('feita',-0.05,0,'Rua Alfa');feita.status='entregue';
+  const paradas=[feita,b,c,d,a].map(p=>({...p}));
+  const pendentes=paradas.filter(p=>p.status==='pendente');
+  const antes=R.analisarOrdem(inicio,pendentes,{});
+  const ordenadas=R.optimize(inicio,pendentes,{});
+  const depois=R.analisarOrdem(inicio,ordenadas,{});
+  assert.strictEqual(R.decidirAceitarOtimizacao(antes,depois).aceitar,true,'troca para a melhor');
+  assert.strictEqual(paradas[0].status,'entregue','entrega preservada');
+  const o2=R.optimize(inicio,ordenadas,{});
+  const depois2=R.analisarOrdem(inicio,o2,{});
+  assert.ok(depois2.km<=depois.km+0.05,'segunda sem piora material');
+});
+
 console.log(`\n${total} testes no total, ${pass} passando, ${total-pass} falhando`);
 process.exit(pass===total?0:1);
