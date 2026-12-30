@@ -5,7 +5,39 @@ const VERSAO_APP='30/12';
 const rotuloVersao=()=>'Versão '+VERSAO_APP+' · otimizador '+(typeof RotaCore!=='undefined'?RotaCore.VERSAO_OTIMIZADOR:'?');
 const CHAVE_USUARIOS='levRota.usuarios.v1';
 const hoje=()=>new Date().toLocaleDateString('pt-BR');
-function padrao(){return{data:hoje(),nomeRota:'',partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizadorVersao:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
+// Nome da rota = dia dela (30/12 12:26): nasce com a data da rota em
+// DD/MM/AAAA e o titulo e "Rota de DD/MM/AAAA" em todo lugar. Campo
+// continua editavel; nome que e uma data sempre acompanha o dia da
+// rota, nunca herda a data da rota anterior.
+const ehDataBR=v=>/^\d{2}\/\d{2}\/\d{4}$/.test(String(v||'').trim());
+// Mais de uma rota/arquivo no mesmo dia ganha versao (30/12 12:27):
+// primeira do dia e a data pura, seguintes V2, V3... sem renomear
+// as anteriores nem repetir versao.
+const analisarNomeRota=nome=>{
+ const m=String(nome||'').trim()
+  .match(/^(?:Rota de )?(\d{2}\/\d{2}\/\d{4})(?:\s*·\s*V(\d+))?$/i);
+ return m?{dia:m[1],versao:m[2]?parseInt(m[2],10):1}:null;};
+const nomeComVersao=(dia,versao)=>dia+(versao>1?' · V'+versao:'');
+const nomePadraoRota=data=>ehDataBR(data)?String(data).trim():hoje();
+const tituloRota=(data,nome)=>{
+ const dia=nomePadraoRota(data),n=String(nome||'').trim(),a=analisarNomeRota(n);
+ if(a)return 'Rota de '+nomeComVersao(dia,a.versao);
+ return n||'Rota de '+dia;};
+// Proxima versao livre daquele dia, contando relatorios e rotas
+// salvas daquele dia (e a rota atual, quando ela vai ser arquivada).
+function proximaVersaoRota(dia,incluirAtual){
+ let maior=0;
+ const contar=nome=>{const a=analisarNomeRota(nome);
+  if(a&&a.dia===dia)maior=Math.max(maior,a.versao);};
+ Object.values((typeof estado!=='undefined'&&estado.historico)||{})
+  .forEach(h=>{if(h&&h.data===dia)contar(h.nome||h.data);});
+ Object.keys((typeof estado!=='undefined'&&estado.rotasSalvas)||{}).forEach(contar);
+ if(incluirAtual&&typeof estado!=='undefined'&&estado.data===dia&&estado.paradas.length)
+  contar(estado.nomeRota||estado.data);
+ return maior+1;}
+const nomeNovaRotaDoDia=(dia,incluirAtual)=>
+ nomeComVersao(dia,proximaVersaoRota(dia,incluirAtual));
+function padrao(){return{data:hoje(),nomeRota:hoje(),partida:{label:'',lat:null,lng:null},partidaPadrao:null,paradas:[],percorridoGpsKm:0,paradasPorSaco:10,otimizadaEm:null,otimizadorVersao:null,otimizacaoEsgotadaAssinatura:null,viradaPerguntadaEm:null,
  cfg:{velocidade:28,paradaMin:2,fator:1.3,voltar:false,cidade:'',pausaMin:0,pausaApos:0,combustivel:0,consumo:10,gpsPadrao:'maps',gpsPadraoEscolhido:false,avancoParada:'automatico',unidadeDistancia:'km',mapaSatelite:false,evitarPedagio:false,evitarBalsa:false,vibrar:true,telaLigada:false},historico:{},rotasSalvas:{},tema:'sistema'};}
 function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))return d;
  const m=Object.assign(d,e);m.cfg=Object.assign({},d.cfg,e.cfg||{});
@@ -20,7 +52,10 @@ function normalizarEstado(e){const d=padrao();if(!e||!Array.isArray(e.paradas))r
  m.cfg.avancoParada=(e.cfg&&e.cfg.avancoParada==='manual')?'manual':'automatico';
  m.cfg.unidadeDistancia=(e.cfg&&e.cfg.unidadeDistancia==='milhas')?'milhas':'km';
  m.cfg.mapaSatelite=!!(e.cfg&&e.cfg.mapaSatelite);
- m.nomeRota=typeof e.nomeRota==='string'?e.nomeRota:'';
+ m.data=ehDataBR(e.data)?e.data:hoje();
+ const nomeAnalisado=analisarNomeRota(e.nomeRota);
+ m.nomeRota=nomeAnalisado?nomeComVersao(m.data,nomeAnalisado.versao)
+  :(typeof e.nomeRota==='string'&&e.nomeRota.trim()?e.nomeRota.trim():m.data);
  // Otimizador novo nao herda o "ja otimizada" do antigo: rota salva
  // por versao anterior (ou sem versao) volta a poder reotimizar sem
  // reimportar, sem apagar rota nem entregas. Selo sai ate reotimizar.
@@ -354,7 +389,7 @@ function render(){
    :'☀️ <span><strong>Tema</strong><small>Claro</small></span>';
   $('dataHoje').textContent='Entregas de '+estado.data+(estado.data!==hoje()?' · hoje é '+hoje():'');
   const tituloHoje=$('tituloRotaHoje');
-  if(tituloHoje)tituloHoje.textContent=estado.data===hoje()?'🚚 Rota de hoje':'🚚 Rota de '+estado.data;
+  if(tituloHoje)tituloHoje.textContent='🚚 '+tituloRota(estado.data,estado.nomeRota);
   const usuario=usuarioAtual();
   const nomeTopo=nomeExibicao(usuario.nome,usuario.email,perfilFirebase&&perfilFirebase.nome);
   $('usuarioNome').textContent=nomeTopo;const menuNome=$('menuUsuarioNome');if(menuNome)menuNome.textContent=nomeTopo;
@@ -642,8 +677,7 @@ function renderLista(r){
     const m=String(estado.data||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     const diaSemana=m?new Date(+m[3],+m[2]-1,+m[1])
       .toLocaleDateString('pt-BR',{weekday:'long'}):'';
-    tituloPlan.textContent=estado.nomeRota
-      ||(diaSemana?diaSemana[0].toUpperCase()+diaSemana.slice(1)+' · '+estado.data:'Rota do dia');
+    tituloPlan.textContent=tituloRota(estado.data,estado.nomeRota);
     $('planejamentoResumo').textContent=estado.paradas.length
       ?plural(estado.paradas.length,'parada')+' · '+fmtDist(r.totalKm):'';
     const linhaPartida=$('partidaLinhaTempo');
@@ -691,7 +725,7 @@ function htmlHistorico(){
     const detalhe=(h.paradas&&h.paradas.length)
       ?`<details class="historico-detalhe"><summary>Ver paradas (${h.paradas.length})</summary><ol>${h.paradas.map((x,i)=>
         `<li>${i+1}. ${esc(x.enderecoBase||x.address)} — ${rotuloStatus(x)} · 📦 ${plural(x.packages||1,'pacote')}${x.doneAt?' · '+esc(x.doneAt):''}</li>`).join('')}</ol></details>`:'';
-    return cabMes+`<div class="historico-rota"><p><strong>${esc(h.data||d)}${h.nome?' · '+esc(h.nome):''}</strong> — ${h.entregues}/${h.total} entregues`
+    return cabMes+`<div class="historico-rota"><p><strong>${esc(tituloRota(h.data||d,h.nome))}</strong> — ${h.entregues}/${h.total} entregues`
       +(h.naoEntregues?` · ${h.naoEntregues} não entregues`:'')
       +(h.devolvidos?` · 🏭 ${h.devolvidos} devolvidos ao galpão`:'')
       +` · ${fmtDist(h.km)} · GPS ${fmtDist(h.gpsKm||0)}</p>${detalhe}</div>`;}).join('');
@@ -700,19 +734,19 @@ function renderHistorico(){const el=$('historico');if(el)el.innerHTML=htmlHistor
 // Arquiva a rota atual nos relatórios (histórico detalhado) e libera a
 // página inicial para uma nova importação.
 function arquivarRotaAtual(motivo){
-  if(!estado.paradas.length){estado.data=hoje();render();abrirVista('inicio');return;}
+  if(!estado.paradas.length){estado.data=hoje();estado.nomeRota=nomeNovaRotaDoDia(hoje(),false);render();abrirVista('inicio');return;}
   const r=resumo();
   const chave=estado.historico[estado.data]
     ?estado.data+' '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
     :estado.data;
-  estado.historico[chave]={data:estado.data,nome:estado.nomeRota||'',total:r.totalStops,
+  estado.historico[chave]={data:estado.data,nome:tituloRota(estado.data,estado.nomeRota),total:r.totalStops,
     entregues:estado.paradas.filter(x=>x.status==='entregue').length,
     naoEntregues:estado.paradas.filter(x=>x.status==='falhou').length,
     devolvidos:estado.paradas.filter(x=>x.status==='devolvido').length,
     pacotes:r.packages,km:r.totalKm,gpsKm:estado.percorridoGpsKm||0,
     motivo:motivo||'encerrada',encerradaEm:new Date().toISOString(),
     paradas:estado.paradas.map(x=>({...x}))};
-  estado.data=hoje();estado.paradas=[];estado.nomeRota='';estado.percorridoGpsKm=0;estado.otimizadaEm=null;
+  estado.data=hoje();estado.paradas=[];estado.nomeRota=nomeNovaRotaDoDia(hoje(),false);estado.percorridoGpsKm=0;estado.otimizadaEm=null;
   if(estado.partidaPadrao)estado.partida={...estado.partidaPadrao};
   estado.viradaPerguntadaEm=null;
   render();abrirVista('inicio');
@@ -1223,11 +1257,11 @@ if('serviceWorker' in navigator){
  const jaControlado=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(!jaControlado)return;
-  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-busca-forte')return;
-   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-busca-forte');}catch(e){}
+  try{if(sessionStorage.getItem('levrotaAtualizou')==='20261230-levrota-nome-dia')return;
+   sessionStorage.setItem('levrotaAtualizou','20261230-levrota-nome-dia');}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261230-levrota-busca-forte',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261230-levrota-nome-dia',{updateViaCache:'none'})
   .then(reg=>reg.update()).catch(()=>{});
 }
 render();
@@ -1274,8 +1308,12 @@ function renderRotasSalvas(){
   }).join(' ');
 }
 $('btnSalvarRota').onclick=()=>{
-  const nome=(prompt('Nome da rota (ex.: Shopee segunda, Farmácia):',estado.nomeRota||'')||'').trim();if(!nome)return;
-  estado.rotasSalvas[nome]=JSON.parse(JSON.stringify({partida:estado.partida,paradas:estado.paradas}));
+  let nome=(prompt('Nome da rota (padrão: o dia dela):',tituloRota(estado.data,estado.nomeRota))||'').trim();if(!nome)return;
+  if(estado.rotasSalvas[nome]&&analisarNomeRota(nome)){
+   const a=analisarNomeRota(nome);let v=Math.max(a.versao+1,proximaVersaoRota(a.dia,false));
+   nome='Rota de '+nomeComVersao(a.dia,v);
+   while(estado.rotasSalvas[nome])nome='Rota de '+nomeComVersao(a.dia,++v);}
+  estado.rotasSalvas[nome]=JSON.parse(JSON.stringify({data:estado.data,partida:estado.partida,paradas:estado.paradas}));
   render();renderRotasSalvas();toast('🗂️ Rota "'+nome+'" salva com '+estado.paradas.length+' paradas.');
 };
 $('rotasSalvas').onclick=async e=>{
@@ -1310,9 +1348,10 @@ $('rotasSalvas').onclick=async e=>{
   const btn=e.target.closest('[data-rota]');if(!btn)return;
   const rota=estado.rotasSalvas[btn.dataset.rota];if(!rota)return;
   if(!confirm('Carregar a rota "'+btn.dataset.rota+'" no lugar da lista atual?'))return;
-  estado.partida=rota.partida;estado.nomeRota=btn.dataset.rota;
+  estado.partida=rota.partida;
   estado.paradas=rota.paradas.map(p=>novaParada({...p,status:'pendente',doneAt:'',carregado:false}));
-  estado.data=hoje();render();toast('🗂️ Rota carregada — paradas reabertas para hoje.');
+  estado.data=hoje();
+  estado.nomeRota=analisarNomeRota(btn.dataset.rota)?nomeNovaRotaDoDia(hoje(),false):btn.dataset.rota;render();toast('🗂️ Rota carregada — paradas reabertas para hoje.');
 };
 // Importação Excel (.xlsx) e ODS sem biblioteca: lê o zip e extrai as células
 async function lerZipTexto(arquivo,filtro){
@@ -1717,27 +1756,28 @@ $('btnInicioAdicionar').onclick=()=>{abrirVista('adicionar','📋 Montar a rota'
 $('btnInicioAjustes').onclick=()=>{$('ajustesDetalhes').open=true;abrirVista('ajustes','⚙️ Configurações');};
 $('btnMenuGpsPadrao').onclick=()=>{$('ajustesDetalhes').open=true;abrirVista('ajustes','🧭 GPS padrão');
  setTimeout(()=>{$('cfgGpsPadrao').scrollIntoView({behavior:'smooth',block:'center'});$('cfgGpsPadrao').focus();},120);};
-// Nova rota (video): nome opcional e tempo nas paradas, numa folha
-// propria — sem nome, o planejamento mostra o dia da semana.
+// Nova rota: nome nasce com o dia dela (hoje), editavel se quiser
+// trocar — nunca com a data da rota anterior.
 $('btnNovaRota').onclick=()=>{
  fecharMenu();
- $('novaRotaNome').value='';
+ $('novaRotaNome').value=nomeNovaRotaDoDia(hoje(),true);
  $('novaRotaTempo').value=estado.cfg.paradaMin??2;
  $('novaRotaAviso').textContent=estado.paradas.length
   ?'A rota atual ('+plural(estado.paradas.length,'parada')+') vai para os relatórios e a página inicial fica livre para a nova rota.'
-  :'Nome opcional. Se ficar vazio, o planejamento mostra o dia da semana.';
+  :'O nome da rota é o dia dela — segunda do dia vira V2, terceira V3. Pode trocar se quiser.';
  $('novaRotaDialogo').classList.remove('oculto');
  setTimeout(()=>$('novaRotaNome').focus(),60);
 };
 $('btnCancelarNovaRota').onclick=()=>$('novaRotaDialogo').classList.add('oculto');
 $('btnConfirmarNovaRota').onclick=()=>{
- const nome=$('novaRotaNome').value.trim();
+ const nome=$('novaRotaNome').value.trim()||hoje();
  const tempo=Math.max(0,Math.min(60,parseInt($('novaRotaTempo').value,10)||0));
  $('novaRotaDialogo').classList.add('oculto');
  if(estado.paradas.length)arquivarRotaAtual('encerrada');
- estado.nomeRota=nome;estado.cfg.paradaMin=tempo;estado.data=hoje();
+ estado.nomeRota=analisarNomeRota(nome)?nomeNovaRotaDoDia(hoje(),false):nome;
+ estado.cfg.paradaMin=tempo;estado.data=hoje();
  render();abrirVista('inicio');
- toast('🆕 Nova rota'+(nome?' "'+nome+'"':'')+' pronta — importe a lista ou insira as paradas. Tempo nas paradas: '+tempo+' min.');
+ toast('🆕 '+tituloRota(estado.data,estado.nomeRota)+' pronta — importe a lista ou insira as paradas. Tempo nas paradas: '+tempo+' min.');
 };
 function papelTexto(papel){return papel==='admin'?'🛠️ Administrador':'🚚 Motorista';}
 function renderUsuarios(){
