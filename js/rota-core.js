@@ -61,7 +61,69 @@ function decidirPontoEndereco(pontoArquivo,pontoEndereco){
  return d>1?{ponto:pontoEndereco,corrigiu:true,distanciaKm:d}
            :{ponto:pontoArquivo,corrigiu:false,distanciaKm:d};
 }
-function routeKm(points,roadFactor){let total=0,legs=[];for(let i=1;i<points.length;i++){const d=haversineKm(points[i-1],points[i]);const km=d==null?null:d*(roadFactor||1.3);legs.push(km);if(km!=null)total+=km;}return{total,legs};}
+// Deslocamento por ruas, nao em linha reta (prints 30/12, 77 paradas):
+// em linha reta, atravessar a quadra na diagonal para a rua paralela
+// parece curto e pular a parada que esta no caminho sai quase de graca;
+// depois o contorno para voltar atras e grande. Na grade de quadras o
+// caminho e em L: seguir em frente na rua entregando o que esta no
+// caminho (e dar a volta na quadra) costuma ser menor que pular e
+// voltar. O custo usa a distancia de quadra (Manhattan nos eixos das
+// ruas) misturada com a linha reta, para avenida diagonal nao ser
+// punida como se fosse grade: eixo reto ~1,07x, diagonal ~1,39x a
+// linha reta (antes: 1,30x para tudo, diagonal subestimada).
+function coordsKm(points){
+ const validos=(points||[]).filter(pontoValido);
+ if(!validos.length)return{x:new Float64Array(0),y:new Float64Array(0),lat0:0,lng0:0};
+ const lat0=validos.reduce((a,p)=>a+p.lat,0)/validos.length;
+ const lng0=validos.reduce((a,p)=>a+p.lng,0)/validos.length;
+ const kx=111.32*Math.cos(rad(lat0)),ky=110.57;
+ const x=new Float64Array(points.length),y=new Float64Array(points.length);
+ points.forEach((p,i)=>{if(pontoValido(p)){x[i]=(p.lng-lng0)*kx;y[i]=(p.lat-lat0)*ky;}});
+ return{x,y,lat0,lng0,kx,ky};
+}
+// Eixos das ruas do bairro: pares de paradas da mesma rua apontam o
+// sentido da rua; a media circular (modulo 90 graus, rua e
+// perpendicular contam igual) da a rotacao da grade. Sem rua
+// identificada suficiente, grade norte/leste.
+function anguloGrade(stops,x,y){
+ const porRua=new Map();
+ (stops||[]).forEach((stop,i)=>{const rua=infoRua(stop).rua;
+   if(!rua)return;if(!porRua.has(rua))porRua.set(rua,[]);porRua.get(rua).push(i);});
+ let somaC=0,somaS=0,pesoTotal=0;
+ for(const idxs of porRua.values()){
+   if(idxs.length<2)continue;
+   for(let a=0;a<idxs.length;a++)for(let b=a+1;b<idxs.length;b++){
+     const dx=x[idxs[b]]-x[idxs[a]],dy=y[idxs[b]]-y[idxs[a]];
+     const d=Math.hypot(dx,dy);if(d<0.03||d>0.8)continue;
+     const ang4=4*Math.atan2(dy,dx);
+     somaC+=d*Math.cos(ang4);somaS+=d*Math.sin(ang4);pesoTotal+=d;
+   }
+ }
+ if(pesoTotal<0.3)return 0;
+ let theta=Math.atan2(somaS,somaC)/4;
+ while(theta<0)theta+=Math.PI/2;while(theta>=Math.PI/2)theta-=Math.PI/2;
+ return theta;
+}
+function distanciaQuadras(dx,dy,theta,roadFactor){
+ const c=Math.cos(theta||0),sn=Math.sin(theta||0);
+ const u=Math.abs(dx*c+dy*sn),v=Math.abs(-dx*sn+dy*c);
+ const base=0.78*(u+v)+0.286*Math.hypot(dx,dy);
+ return base*((roadFactor||1.3)/1.3);
+}
+function distanciaRuaKm(a,b,roadFactor,theta){
+ if(!pontoValido(a)||!pontoValido(b))return null;
+ const lat0=(a.lat+b.lat)/2,kx=111.32*Math.cos(rad(lat0)),ky=110.57;
+ return distanciaQuadras((b.lng-a.lng)*kx,(b.lat-a.lat)*ky,theta||0,roadFactor);
+}
+function routeKm(points,roadFactor){
+ const{x,y}=coordsKm(points);
+ const theta=anguloGrade(points,x,y);
+ let total=0,legs=[];
+ for(let i=1;i<points.length;i++){
+   const km=(!pontoValido(points[i-1])||!pontoValido(points[i]))?null
+     :distanciaQuadras(x[i]-x[i-1],y[i]-y[i-1],theta,roadFactor);
+   legs.push(km);if(km!=null)total+=km;}
+ return{total,legs};}
 // Rua e número da casa a partir do endereço: é o que permite enxergar
 // "voltei para a mesma rua" — distância sozinha não enxerga isso.
 function infoRua(stop){
@@ -94,7 +156,7 @@ function clustersRua(stops){
  for(let i=0;i<stops.length;i++)for(let j=i+1;j<stops.length;j++){
    if(!infos[i].rua||infos[i].rua!==infos[j].rua)continue;
    const d=haversineKm(stops[i],stops[j]);
-   if(d!=null&&d<=0.6)pai[raiz(i)]=raiz(j);
+   if(d!=null&&d<=0.3)pai[raiz(i)]=raiz(j); // trecho: mesma rua a ate 300 m
  }
  return{infos,cluster:stops.map((s,i)=>infos[i].rua?raiz(i):100000+i)};
 }
@@ -106,10 +168,23 @@ function analisarOrdem(start,stops,opts){
  const pts=[];if(pontoValido(start))pts.push(start);pts.push(...geo);
  if(opts.returnToStart&&pontoValido(start)&&geo.length)pts.push(start);
  const{cluster}=clustersRua(geo);
- let revisitas=0;const vistas=new Set();let anterior=-1;
+ const legsKm=routeKm(pts,road).legs;
+ let revisitas=0,acumulado=0;const vistas=new Set(),saida=new Map();let anterior=-1;
  geo.forEach((s,i)=>{const c=cluster[i];
-   if(c!==anterior){if(vistas.has(c))revisitas++;vistas.add(c);anterior=c;}});
- return{km:routeKm(pts,road).total,revisitasRua:revisitas,paradas:geo.length};
+   acumulado+=legsKm[pontoValido(start)?i:i-1]||0;
+   if(c!==anterior){
+     if(anterior>=0)saida.set(anterior,acumulado);
+     if(vistas.has(c)&&acumulado-(saida.get(c)??acumulado)>0.45)revisitas++;
+     vistas.add(c);anterior=c;}});
+ const{x,y}=coordsKm(geo);let retornos=0;
+ const seqPts=[];if(pontoValido(start))seqPts.push(null);geo.forEach((s,i)=>seqPts.push(i));
+ for(let i=2;i<seqPts.length;i++){
+   const a=seqPts[i-2],b=seqPts[i-1],c=seqPts[i];
+   if(a==null||b==null||c==null)continue;
+   const ax=x[b]-x[a],ay=y[b]-y[a],bx=x[c]-x[b],by=y[c]-y[b];
+   const la=Math.hypot(ax,ay),lb=Math.hypot(bx,by);
+   if(la>0.04&&lb>0.04&&(ax*bx+ay*by)/(la*lb)<-0.45)retornos++;}
+ return{km:routeKm(pts,road).total,revisitasRua:revisitas,retornos,paradas:geo.length};
 }
 function optimize(start,stops,opts){
  opts=opts||{};const road=opts.roadFactor||1.3;
@@ -118,9 +193,20 @@ function optimize(start,stops,opts){
  if(!pontoValido(start)||geo.length<2)return stops.slice();
  // Matriz de distâncias uma vez só (km de rua estimados): busca rápida mesmo com 100+ paradas.
  const N=geo.length;
+ const{x:GX,y:GY,lat0:GLAT,lng0:GLNG,kx:GKX,ky:GKY}=coordsKm(geo);
+ const theta=anguloGrade(geo,GX,GY);
  const D=Array.from({length:N},()=>new Float64Array(N));
- for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const d=haversineKm(geo[i],geo[j])*road;D[i][j]=d;D[j][i]=d;}
- const distPt=(p,i)=>haversineKm(p,geo[i])*road;
+ const DX=Array.from({length:N},()=>new Float64Array(N));
+ const DY=Array.from({length:N},()=>new Float64Array(N));
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){if(i===j)continue;
+   DX[i][j]=GX[j]-GX[i];DY[i][j]=GY[j]-GY[i];
+   D[i][j]=distanciaQuadras(DX[i][j],DY[i][j],theta,road);}
+ const distPt=(p,i)=>distanciaQuadras(GX[i]-(p.lng-GLNG)*GKX,GY[i]-(p.lat-GLAT)*GKY,theta,road);
+ const UX=Array.from({length:N},()=>new Float64Array(N));
+ const UY=Array.from({length:N},()=>new Float64Array(N));
+ const EU=Array.from({length:N},()=>new Float64Array(N));
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){const d=Math.hypot(DX[i][j],DY[i][j]);
+   EU[i][j]=d;if(d>0){UX[i][j]=DX[i][j]/d;UY[i][j]=DY[i][j]/d;}}
  // RNG com semente fixa: mesmo resultado a cada toque, sem depender de sorte.
  let seed=123456789;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
  const exactLimit=opts.exactLimit??12;
@@ -135,12 +221,18 @@ function optimize(start,stops,opts){
  const mapaCluster=new Map();const cluster=clusterBruto.map(c=>{
    if(!mapaCluster.has(c))mapaCluster.set(c,mapaCluster.size);return mapaCluster.get(c);});
  const vistoTrecho=new Int32Array(mapaCluster.size);let geracaoTrecho=0;
+ const saidaTrecho=new Float64Array(mapaCluster.size);
  const janelas=geo.map(s=>janelaMinutos(s.window));
  const temJanela=janelas.some(Boolean);
  const inicioMin=opts.inicioEm?(()=>{const d=new Date(opts.inicioEm);return d.getHours()*60+d.getMinutes();})():null;
  const velocidadeKmh=opts.velocidadeKmh||28,paradaMin=opts.paradaMin??2;
- const pesoRevisita=opts.streetRevisitKm??0.15;
- const pesoInversao=opts.streetReversalKm??0.08;
+ // Penalidade e desempate, nao manda no km: voltar a rua ja custa o
+ // deslocamento de volta no D; penalidade grande fazia a busca aceitar
+ // desvio maior que o retorno que ela evitava (km exibido piorava ao
+ // reotimizar). Valores pequenos so desempatam ordens de km parecido.
+ const pesoRevisita=opts.streetRevisitKm??0.10;
+ const pesoInversao=opts.streetReversalKm??0.04;
+ const pesoRetorno=opts.streetReturnKm??0.12;
 
  // Custo de uma sequência de índices: entrada -> paradas -> saída (se houver).
  function costKm(seq,entryD,exitD){
@@ -150,10 +242,27 @@ function optimize(start,stops,opts){
    return c;
  }
  function penalidades(seq,entryD){
-   let pen=0;geracaoTrecho++;let anterior=-1;
+   let pen=0,acumulado=0;geracaoTrecho++;let anterior=-1;
    for(let pos=0;pos<seq.length;pos++){
      const c=cluster[seq[pos]];
-     if(c!==anterior){if(vistoTrecho[c]===geracaoTrecho)pen+=pesoRevisita;vistoTrecho[c]=geracaoTrecho;anterior=c;}
+     acumulado+=pos===0?(entryD?entryD[seq[0]]:0):D[seq[pos-1]][seq[pos]];
+     if(c!==anterior){
+       if(anterior>=0)saidaTrecho[anterior]=acumulado;
+       // Volta longa ao trecho ja entregue (setor passado, faixa que
+       // cruza de novo depois de rodar): paga. Cruzar a rua vizinha
+       // na grade, entregando no caminho, nao e vai-e-volta.
+       if(vistoTrecho[c]===geracaoTrecho&&acumulado-saidaTrecho[c]>0.45)pen+=pesoRevisita;
+       vistoTrecho[c]=geracaoTrecho;anterior=c;}
+     if(pos>=2){
+       // Seguir em frente e barato; inverter o sentido do deslocamento
+       // (voltar para tras/contornar para parada pulada) custa alem do
+       // km: manobra e procura de novo. Curva de 90 graus, normal na
+       // grade, nao paga nada.
+       const a=seq[pos-2],b=seq[pos-1],d=seq[pos];
+       if(EU[a][b]>0.04&&EU[b][d]>0.04){
+         const cos=UX[a][b]*UX[b][d]+UY[a][b]*UY[b][d];
+         if(cos<-0.45)pen+=pesoRetorno*(-cos-0.45);}
+     }
      if(pos>=2&&cluster[seq[pos-2]]===c&&cluster[seq[pos-1]]===c){
        const a=infos[seq[pos-2]].numero,b=infos[seq[pos-1]].numero,d=infos[seq[pos]].numero;
        if(a!=null&&b!=null&&d!=null&&(b-a)*(d-b)<0&&Math.abs(b-a)>=5&&Math.abs(d-b)>=5)
@@ -224,39 +333,44 @@ function optimize(start,stops,opts){
  // Busca local até não melhorar: 2-opt + relocar 1 parada + trocar pares.
  // Todo movimento é julgado pelo custo completo (km + voltas de rua), não
  // só pelo trecho mexido: é isso que desfaz o vai-e-volta na mesma rua.
- function localSearch(seqIn,entryD,exitD){
+ function localSearch(seqIn,entryD,exitD,leve){
    const seq=seqIn.slice();const n=seq.length;if(n<2)return seq;
    const janela=n>350?20:(n>220?40:n);
+   const janelaCurta=Math.min(janela,30);
    let atual=cost(seq,entryD,exitD);
+   const tentar=()=>{const c=cost(seq,entryD,exitD);
+     if(c+1e-9<atual){atual=c;return true;}return false;};
    let improved=true,guard=0;
-   while(improved&&guard++<40){improved=false;
-     if(Date.now()>deadline+1500)break; // teto duro: nunca travar o celular
-     // 2-opt
+   while(improved&&guard++<25){improved=false;
+     if(Date.now()>deadline+1200)break; // teto duro: nunca travar o celular
+     // 2-opt (desfaz cruzamento da propria rota)
      for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){
-       const cand=seq.slice();let l=i,r=j;
-       while(l<r){const t=cand[l];cand[l]=cand[r];cand[r]=t;l++;r--;}
-       const c=cost(cand,entryD,exitD);
-       if(c+1e-9<atual){seq.splice(0,n,...cand);atual=c;improved=true;}
+       let l=i,r=j;while(l<r){const t=seq[l];seq[l]=seq[r];seq[r]=t;l++;r--;}
+       if(tentar())improved=true;
+       else{let l2=i,r2=j;while(l2<r2){const t=seq[l2];seq[l2]=seq[r2];seq[r2]=t;l2++;r2--;}}
      }
-     for(let i=0;i<n;i++)for(let pos=Math.max(0,i-janela);pos<Math.min(n,i+janela+1);pos++){
+     // Relocar 1 parada para qualquer posicao: e o movimento que traz
+     // a parada pulada de volta para a passagem, sem contorno depois.
+     for(let i=0;i<n;i++)for(let pos=0;pos<n;pos++){
        if(pos===i)continue;
-       const cand=seq.slice();const idx=cand.splice(i,1)[0];cand.splice(pos,0,idx);
-       const c=cost(cand,entryD,exitD);
-       if(c+1e-9<atual){seq.splice(0,n,...cand);atual=c;improved=true;}
+       const idx=seq.splice(i,1)[0];seq.splice(pos,0,idx);
+       if(tentar())improved=true;
+       else{seq.splice(pos,1);seq.splice(i,0,idx);}
      }
-     for(let i=0;i<n-1;i++)for(let j=i+1;j<Math.min(n,i+janela+1);j++){
-       const cand=seq.slice();const t=cand[i];cand[i]=cand[j];cand[j]=t;
-       const c=cost(cand,entryD,exitD);
-       if(c+1e-9<atual){seq.splice(0,n,...cand);atual=c;improved=true;}
+     if(leve)continue;
+     for(let i=0;i<n-1;i++)for(let j=i+1;j<Math.min(n,i+janelaCurta+1);j++){
+       const t=seq[i];seq[i]=seq[j];seq[j]=t;
+       if(tentar())improved=true;
+       else{const t2=seq[i];seq[i]=seq[j];seq[j]=t2;}
      }
      // Or-opt: mover 2-3 paradas vizinhas juntas (mesma rua/quadra)
      // para outro ponto da rota, sem desfazer o trecho.
      for(const tam of [2,3])for(let i=0;i+tam<=n;i++)
-       for(let pos=Math.max(0,i-janela);pos<Math.min(n-tam+1,i+janela+1);pos++){
+       for(let pos=Math.max(0,i-janelaCurta);pos<Math.min(n-tam+1,i+janelaCurta+1);pos++){
          if(pos===i)continue;
-         const cand=seq.slice();const trecho=cand.splice(i,tam);cand.splice(pos,0,...trecho);
-         const c=cost(cand,entryD,exitD);
-         if(c+1e-9<atual){seq.splice(0,n,...cand);atual=c;improved=true;}
+         const trecho=seq.splice(i,tam);seq.splice(pos,0,...trecho);
+         if(tentar())improved=true;
+         else{const volta=seq.splice(pos,tam);seq.splice(i,0,...volta);}
        }
    }
    return seq;
@@ -294,7 +408,7 @@ function optimize(start,stops,opts){
    while(trechos.length){
      let bt=0,bRev=false,bd=Infinity;
      trechos.forEach((t,ti)=>{
-       const d1=haversineKm(atualPt,geo[t[0]]),d2=haversineKm(atualPt,geo[t[t.length-1]]);
+       const d1=distPt(atualPt,t[0]),d2=distPt(atualPt,t[t.length-1]);
        if(d1<bd){bd=d1;bt=ti;bRev=false;}
        if(d2<bd){bd=d2;bt=ti;bRev=true;}
      });
@@ -314,7 +428,24 @@ function optimize(start,stops,opts){
    const inicio=angulo(entryPt);
    const volta=a=>{let d=(a-inicio)*sentido;while(d<0)d+=2*Math.PI;while(d>=2*Math.PI)d-=2*Math.PI;return d;};
    return idxs.slice().sort((a,b)=>volta(angulo(geo[a]))-volta(angulo(geo[b]))
-     ||haversineKm(entryPt,geo[a])-haversineKm(entryPt,geo[b]));
+     ||distPt(entryPt,a)-distPt(entryPt,b));
+ }
+ // Serpente por faixas da grade: varre faixa a faixa (rua a rua),
+ // entregando o que esta no caminho e dando a volta na quadra no fim
+ // da faixa, em vez de pular parada e contornar para voltar depois.
+ // Variantes: dois eixos, duas larguras de faixa, dois sentidos.
+ function snakeSolve(idxs,eixo,largura,sentido){
+   const c=Math.cos(theta),sn=Math.sin(theta);
+   const u=i=>GX[i]*c+GY[i]*sn,v=i=>-GX[i]*sn+GY[i]*c;
+   const faixa=i=>Math.floor((eixo===0?v(i):u(i))/largura);
+   const aoLongo=i=>eixo===0?u(i):v(i);
+   const faixas=[...new Set(idxs.map(faixa))].sort((a,b)=>sentido*(a-b));
+   const seq=[];
+   faixas.forEach((f,fi)=>{
+     const daFaixa=idxs.filter(i=>faixa(i)===f)
+       .sort((a,b)=>(fi%2===0?1:-1)*(aoLongo(a)-aoLongo(b)));
+     seq.push(...daFaixa);});
+   return seq;
  }
  function solveGroup(idxs,entryPt,exitPt){
    if(!idxs.length)return[];
@@ -328,35 +459,60 @@ function optimize(start,stops,opts){
      const base=cost(porRua,entryD,exitD)+1e-9<cost(exato,entryD,exitD)?porRua:exato;
      // O exato e de km; janela de horario/rua entram no custo completo,
      // entao a busca local confere a ordem pelo custo inteiro.
-     return localSearch(base,entryD,exitD);
+     const refinado=localSearch(base,entryD,exitD);
+     return temJanela||costKm(refinado,entryD,exitD)<=costKm(idxs,entryD,exitD)+0.05?refinado:idxs.slice();
    }
+   const serpentes=[];
+   for(const eixo of [0,1])for(const largura of [0.14,0.28])for(const sentido of [1,-1])
+     serpentes.push(snakeSolve(idxs,eixo,largura,sentido));
    const candidates=[nnSolve(idxs,entryD),porRua,
-     sweepSolve(idxs,entryPt,1),sweepSolve(idxs,entryPt,-1)];
+     sweepSolve(idxs,entryPt,1),sweepSolve(idxs,entryPt,-1),...serpentes];
    if(idxs.length<=160)candidates.push(cheapestInsertion(idxs,entryD,exitD),cheapestInsertion(idxs,entryD,exitD,true));
    // NN começando pela parada mais longe da entrada (outra forma de varrer a área)
    let far=idxs[0];for(const i of idxs)if(entryD[i]>entryD[far])far=i;
    candidates.push(nnSolve(idxs,entryD,far));
    let best=idxs.slice(),bestCost=cost(idxs,entryD,exitD); // nunca pior que a ordem atual
+   const kmAtual=costKm(idxs,entryD,exitD);
+   const aceitavel=seq=>temJanela||costKm(seq,entryD,exitD)<=kmAtual+0.05; // janela de horario manda no km
    // Refina as construções mais promissoras (a por rua sempre entra).
    const promissoras=candidates
      .map(cand=>({cand,c:cost(cand,entryD,exitD)}))
-     .sort((a,b)=>a.c-b.c).slice(0,3).map(x=>x.cand);
+     .sort((a,b)=>a.c-b.c).slice(0,1).map(x=>x.cand);
    if(!promissoras.includes(porRua))promissoras.push(porRua);
+   const melhorSerpente=serpentes.map(cand=>({cand,c:cost(cand,entryD,exitD)}))
+     .sort((a,b)=>a.c-b.c)[0].cand;
+   if(!promissoras.includes(melhorSerpente))promissoras.push(melhorSerpente);
    for(const cand of promissoras){
      const seq=localSearch(cand,entryD,exitD),c=cost(seq,entryD,exitD);
-     if(c<bestCost){bestCost=c;best=seq;}
+     if(c<bestCost&&aceitavel(seq)){bestCost=c;best=seq;}
    }
    // Perturba e reotimiza (double-bridge) enquanto houver tempo: escapa de ótimo local.
    let iter=0,semMelhora=0;const limiteSemMelhora=idxs.length<=120?80:30;
    while(Date.now()<deadline&&iter++<400&&semMelhora<limiteSemMelhora){semMelhora++;
      const seq=best.slice();const n=seq.length;if(n<8)break;
-     const cuts=[0,0,0].map(()=>1+Math.floor(rnd()*(n-2))).sort((a,b)=>a-b);
-     if(cuts[0]===cuts[1]||cuts[1]===cuts[2])continue;
-     const kicked=seq.slice(0,cuts[0]).concat(seq.slice(cuts[2]),seq.slice(cuts[1],cuts[2]),seq.slice(cuts[0],cuts[1]));
-     const refined=localSearch(kicked,entryD,exitD),c=cost(refined,entryD,exitD);
-     if(c+1e-9<bestCost){bestCost=c;best=refined;semMelhora=0;}
+     let kicked;
+     const tipo=iter%3;
+     if(tipo===0){
+       const cuts=[0,0,0].map(()=>1+Math.floor(rnd()*(n-2))).sort((a,b)=>a-b);
+       if(cuts[0]===cuts[1]||cuts[1]===cuts[2])continue;
+       kicked=seq.slice(0,cuts[0]).concat(seq.slice(cuts[2]),seq.slice(cuts[1],cuts[2]),seq.slice(cuts[0],cuts[1]));
+     }else if(tipo===1){
+       // Mover um trecho inteiro (quadra/rua) para outro ponto: desfaz
+       // faixa entregue fora da passagem, que relocar 1 a 1 nao desfaz.
+       const tam=2+Math.floor(rnd()*Math.min(8,n-2));
+       const de=Math.floor(rnd()*(n-tam+1));
+       kicked=seq.slice();const trecho=kicked.splice(de,tam);
+       kicked.splice(Math.floor(rnd()*(kicked.length+1)),0,...trecho);
+     }else{
+       const a=Math.floor(rnd()*(n-2)),b=a+2+Math.floor(rnd()*(n-a-2));
+       kicked=seq.slice();let l=a,r=b;
+       while(l<r){const t=kicked[l];kicked[l]=kicked[r];kicked[r]=t;l++;r--;}
+     }
+     const refined=localSearch(kicked,entryD,exitD,true),c=cost(refined,entryD,exitD);
+     if(c+1e-9<bestCost&&aceitavel(refined)){bestCost=c;best=refined;semMelhora=0;}
    }
-   return best;
+   const refinado=localSearch(best,entryD,exitD);
+   return cost(refinado,entryD,exitD)<=bestCost+1e-9&&aceitavel(refinado)?refinado:best;
  }
  // Prioridade primeiro (alta=0, normal=1, baixa=2); dentro do grupo, melhor ordem.
  const groups=[0,1,2].map(p=>geo.map((s,i)=>i).filter(i=>(geo[i].priority??1)===p)).filter(g=>g.length);
@@ -397,10 +553,10 @@ function inserirMelhorPosicao(inicio,pendentes,nova,opts){
  for(let pos=0;pos<=lista.length;pos++){
    const antes=pos>0?lista[pos-1]:inicio,depois=pos<lista.length?lista[pos]:null;
    let custo=0;
-   if(pontoValido(antes))custo+=haversineKm(antes,nova)*road;
+   if(pontoValido(antes))custo+=distanciaRuaKm(antes,nova,road);
    if(depois&&pontoValido(depois)){
-     custo+=haversineKm(nova,depois)*road;
-     if(pontoValido(antes))custo-=haversineKm(antes,depois)*road;
+     custo+=distanciaRuaKm(nova,depois,road);
+     if(pontoValido(antes))custo-=distanciaRuaKm(antes,depois,road);
    }
    const prioNova=nova.priority??1;
    if(pos>0&&(lista[pos-1].priority??1)>prioNova)custo+=1000;
@@ -744,5 +900,5 @@ function entradasZip(buf){
  }
  return entradas;
 }
-return{haversineKm,pontoValido,corrigirPonto,enderecoBusca,decidirPontoEndereco,complementoEndereco,enderecoSemComplemento,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
+return{haversineKm,distanciaRuaKm,pontoValido,corrigirPonto,enderecoBusca,decidirPontoEndereco,complementoEndereco,enderecoSemComplemento,agruparParadas,organizarSacos,parseCoords,janelaMinutos,inserirMelhorPosicao,routeKm,optimize,summarize,analisarOrdem,infoRua,ordensPacote,parseImport,detectarColunas,parseImportRows,parseImportDetalhado,parseCsvRows,parseXlsxRows,fmtKm,fmtMin,entradasZip};
 });
